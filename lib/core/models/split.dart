@@ -1,7 +1,25 @@
 import 'user_profile.dart';
 
 /// Exercises the camera can track for rep counting and form checks.
-enum TrackedMovement { squat, pushUp, bicepCurl, shoulderPress, lunge }
+/// Specs (thresholds, cues, camera position) live in
+/// `features/workout/pose/exercise_specs.dart`.
+enum TrackedMovement {
+  squat,
+  lunge,
+  pushUp,
+  bicepCurl,
+  shoulderPress,
+  lateralRaise,
+  frontRaise,
+  tricepPushdown,
+  latPulldown,
+  seatedRow,
+  legCurl,
+  legExtension,
+  crunch,
+  chestFly,
+  shrugs,
+}
 
 class Exercise {
   const Exercise({

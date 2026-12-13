@@ -1,3 +1,4 @@
+import '../../features/workout/pose/exercise_specs.dart';
 import '../../features/workout/pose/rep_counter.dart';
 
 /// Lightweight bilingual strings (Arabic first, English second).
@@ -97,6 +98,21 @@ class S {
         FormIssue.elbowsFlaring => _t('قفل كوعك جنبك', 'Tuck your elbows'),
         FormIssue.swinging => _t('ثبت كوعك ومتمرجحش', "Keep elbows still, don't swing"),
         FormIssue.partialLockout => _t('افرد دراعك للآخر', 'Lock out fully'),
+        FormIssue.armsUneven => _t('حرّك دراعاتك مع بعض', 'Keep arms moving together'),
+        FormIssue.elbowsAwayFromBody => _t('خلي كوعك لازق في جسمك', 'Keep elbows close to your body'),
+        FormIssue.elbowsNotUnderShoulders => _t('كوعك يبقى تحت كتفك', 'Keep elbows in line with shoulders'),
+        FormIssue.raisingTooHigh => _t('متطلعش أعلى من كتفك', "Don't raise above shoulder level"),
+        FormIssue.elbowsTooNarrow => _t('وسّع كوعك شوية', 'Keep elbows wider apart'),
+        FormIssue.hipMoving => _t('ثبت وسطك، حرك رجلك بس', 'Keep hips still, move only the leg'),
+        FormIssue.extendFully => _t('افرد رجلك للآخر', 'Extend your leg fully'),
+        FormIssue.neckPulling => _t('متشدش من رقبتك، استخدم بطنك', "Don't pull with your neck, use your abs"),
+        FormIssue.armsNotShoulderHeight => _t('خلي دراعك في مستوى كتفك', 'Keep arms at shoulder height'),
+        FormIssue.shrugHigher => _t('ارفع كتفك أكتر', 'Raise your shoulders higher'),
+      };
+
+  String viewHint(CameraView v) => switch (v) {
+        CameraView.front => _t('قف في وش الكاميرا وخلي جسمك كله باين', 'Face the camera, whole body in frame'),
+        CameraView.side => _t('قف بجنبك للكاميرا وخلي جسمك كله باين', 'Stand sideways to the camera, whole body in frame'),
       };
 
   // ---- Gym app ----
