@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/sign_in_screen.dart';
+import '../features/coach/coach_dashboard_screen.dart';
 import '../features/gym/gym_home_screen.dart';
 import '../features/gym/my_gym_screen.dart';
 import '../features/home/home_shell.dart';
@@ -44,6 +45,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', builder: (_, _) => const HomeShell()),
       GoRoute(path: '/gym', builder: (_, _) => const GymHomeScreen()),
       GoRoute(path: '/my-gym', builder: (_, _) => const MyGymScreen()),
+      GoRoute(path: '/coach', builder: (_, _) => const CoachDashboardScreen()),
       GoRoute(
         path: '/split/:id',
         builder: (_, s) => SplitDetailScreen(splitId: s.pathParameters['id']!),

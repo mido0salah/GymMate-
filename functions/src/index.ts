@@ -3,10 +3,18 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import * as functionsV1 from "firebase-functions/v1";
-import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { HttpsError, onCall, onRequest } from "firebase-functions/v2/https";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { getMessaging } from "firebase-admin/messaging";
-import { defineSecret } from "firebase-functions/params";
+import { defineSecret, defineString } from "firebase-functions/params";
+import { getAuth } from "firebase-admin/auth";
+import {
+  buildIntentionBody,
+  splitCommission,
+  subscriptionIdFromTransaction,
+  verifyTransactionHmac,
+} from "./paymob.js";
 import { logger } from "firebase-functions";
 import { z } from "zod";
 
@@ -230,5 +238,219 @@ export const renewalReminders = onSchedule(
       await doc.ref.update({ reminderSentFor: endKey });
     }
     logger.info("Renewal reminders", { candidates: snap.size, sent });
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Coach app: payments (Paymob), subscriptions, chat, reviews
+// ---------------------------------------------------------------------------
+
+const PAYMOB_SECRET_KEY = defineSecret("PAYMOB_SECRET_KEY");
+const PAYMOB_PUBLIC_KEY = defineSecret("PAYMOB_PUBLIC_KEY");
+const PAYMOB_HMAC_SECRET = defineSecret("PAYMOB_HMAC_SECRET");
+/** Comma-separated Paymob integration IDs to offer (e.g. card, wallet). */
+const PAYMOB_INTEGRATION_IDS = defineString("PAYMOB_INTEGRATION_IDS");
+const PAYMOB_API_BASE = defineString("PAYMOB_API_BASE", { default: "https://accept.paymob.com" });
+const PAYMOB_CHECKOUT_BASE = defineString("PAYMOB_CHECKOUT_BASE", { default: "https://eg.checkout.paymob.com/" });
+/** Public URL of the paymobWebhook function (shown after first deploy). */
+const PAYMOB_WEBHOOK_URL = defineString("PAYMOB_WEBHOOK_URL");
+/** Platform commission (must match platformCommissionPct in the app). */
+const COMMISSION_RATE = 0.15;
+
+const DURATION_DAYS: Record<string, number> = { monthly: 30, quarterly: 90, session: 7 };
+
+/**
+ * Starts a coach package purchase: creates a pending subscription and a
+ * Paymob payment intention, and returns the hosted checkout URL.
+ * The subscription is activated only by the verified webhook.
+ */
+export const createCoachCheckout = onCall(
+  { region: REGION, secrets: [PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY] },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+    const coachId = String(request.data?.coachId ?? "");
+    const packageId = String(request.data?.packageId ?? "");
+    if (!coachId || !packageId || coachId.includes("/") || packageId.includes("/")) {
+      throw new HttpsError("invalid-argument", "Missing coach or package.");
+    }
+    if (coachId === uid) throw new HttpsError("failed-precondition", "You can't subscribe to yourself.");
+
+    const coachRef = db.collection("coaches").doc(coachId);
+    const [coach, pkg, client, authUser] = await Promise.all([
+      coachRef.get(),
+      coachRef.collection("packages").doc(packageId).get(),
+      db.collection("users").doc(uid).get(),
+      getAuth().getUser(uid),
+    ]);
+    if (!coach.exists || !coach.get("published")) throw new HttpsError("not-found", "Coach not found.");
+    if (!pkg.exists || pkg.get("active") === false) throw new HttpsError("not-found", "Package not available.");
+
+    const price = Number(pkg.get("price"));
+    if (!Number.isFinite(price) || price < 10) throw new HttpsError("failed-precondition", "Invalid price.");
+    const { commission, coachEarnings } = splitCommission(price, COMMISSION_RATE);
+    const clientName: string = client.get("name") ?? "";
+
+    const subRef = db.collection("subscriptions").doc();
+    await subRef.set({
+      coachId,
+      coachName: coach.get("displayName") ?? "",
+      clientUid: uid,
+      clientName,
+      packageId,
+      packageName: pkg.get("name") ?? "",
+      packageType: pkg.get("type") ?? "monthly",
+      price,
+      commission,
+      coachEarnings,
+      status: "pending",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+
+    const [firstName, ...rest] = clientName.split(" ");
+    const body = buildIntentionBody({
+      amountEgp: price,
+      integrationIds: PAYMOB_INTEGRATION_IDS.value().split(",").map((x) => Number(x.trim())).filter(Boolean),
+      itemName: String(pkg.get("name") ?? "Coaching"),
+      subscriptionId: subRef.id,
+      customer: { firstName, lastName: rest.join(" "), email: authUser.email ?? "", phone: authUser.phoneNumber ?? "" },
+      notificationUrl: PAYMOB_WEBHOOK_URL.value(),
+    });
+
+    const res = await fetch(`${PAYMOB_API_BASE.value()}/v1/intention/`, {
+      method: "POST",
+      headers: { Authorization: `Token ${PAYMOB_SECRET_KEY.value()}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      logger.error("Paymob intention failed", { status: res.status, body: await res.text() });
+      await subRef.update({ status: "cancelled" });
+      throw new HttpsError("unavailable", "Payment provider error.");
+    }
+    const intention = (await res.json()) as { id?: string; client_secret?: string };
+    if (!intention.client_secret) throw new HttpsError("unavailable", "Payment provider error.");
+    await subRef.update({ paymobIntentionId: intention.id ?? null });
+
+    const url = new URL(PAYMOB_CHECKOUT_BASE.value());
+    url.searchParams.set("publicKey", PAYMOB_PUBLIC_KEY.value());
+    url.searchParams.set("clientSecret", intention.client_secret);
+    return { subscriptionId: subRef.id, checkoutUrl: url.toString() };
+  },
+);
+
+/**
+ * Paymob "transaction processed" webhook. Verifies the HMAC, then activates
+ * the subscription, grants the coach access to the client's progress, and
+ * opens their chat. Idempotent: repeated callbacks are ignored.
+ */
+export const paymobWebhook = onRequest({ region: REGION, secrets: [PAYMOB_HMAC_SECRET] }, async (req, res) => {
+  if (req.method !== "POST") {
+    res.status(405).send("Method not allowed");
+    return;
+  }
+  const obj = req.body?.obj;
+  const hmac = (req.query.hmac as string | undefined) ?? req.body?.hmac;
+  if (req.body?.type !== "TRANSACTION" || !obj || !verifyTransactionHmac(obj, hmac, PAYMOB_HMAC_SECRET.value())) {
+    logger.warn("Rejected Paymob callback", { type: req.body?.type });
+    res.status(401).send("Invalid signature");
+    return;
+  }
+
+  const subId = subscriptionIdFromTransaction(obj);
+  if (!subId) {
+    res.status(200).send("No reference");
+    return;
+  }
+  const subRef = db.collection("subscriptions").doc(subId);
+
+  await db.runTransaction(async (tx) => {
+    const sub = await tx.get(subRef);
+    if (!sub.exists) return;
+    const data = sub.data()!;
+    const clientRef = db.collection("users").doc(data.clientUid);
+    const client = await tx.get(clientRef);
+    const alreadyClient = ((client.get("activeCoaches") as string[] | undefined) ?? []).includes(data.coachId);
+    tx.set(subRef.collection("transactions").doc(String(obj.id)), {
+      success: obj.success === true,
+      pending: obj.pending === true,
+      amountCents: obj.amount_cents,
+      receivedAt: FieldValue.serverTimestamp(),
+    });
+    if (data.status !== "pending") return; // already processed
+    if (obj.success !== true || obj.pending === true) {
+      if (obj.success === false && obj.pending === false) tx.update(subRef, { status: "cancelled" });
+      return;
+    }
+    if (Math.round(Number(data.price) * 100) !== Number(obj.amount_cents)) {
+      logger.error("Amount mismatch", { subId, expected: data.price, got: obj.amount_cents });
+      return;
+    }
+
+    const now = new Date();
+    const days = DURATION_DAYS[data.packageType] ?? 30;
+    tx.update(subRef, {
+      status: "active",
+      paidAt: FieldValue.serverTimestamp(),
+      startDate: Timestamp.fromDate(now),
+      endDate: Timestamp.fromDate(new Date(now.getTime() + days * 86_400_000)),
+      paymobTransactionId: String(obj.id),
+    });
+    tx.set(
+      clientRef,
+      { activeCoaches: FieldValue.arrayUnion(data.coachId), coachHistory: FieldValue.arrayUnion(data.coachId) },
+      { merge: true },
+    );
+    tx.set(
+      db.collection("chats").doc(`${data.coachId}_${data.clientUid}`),
+      { participants: [data.coachId, data.clientUid], coachId: data.coachId, clientUid: data.clientUid, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true },
+    );
+    if (!alreadyClient) {
+      tx.set(db.collection("coaches").doc(data.coachId), { activeClients: FieldValue.increment(1) }, { merge: true });
+    }
+  });
+  res.status(200).send("OK");
+});
+
+/** Keeps a coach's rating average in sync with their reviews. */
+export const onCoachReviewWritten = onDocumentWritten(
+  { region: REGION, document: "coaches/{coachId}/reviews/{clientUid}" },
+  async (event) => {
+    const coachRef = db.collection("coaches").doc(event.params.coachId);
+    const reviews = await coachRef.collection("reviews").get();
+    const ratings = reviews.docs.map((d) => Number(d.get("rating"))).filter((r) => r >= 1 && r <= 5);
+    const avg = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
+    await coachRef.set({ ratingAvg: Math.round(avg * 10) / 10, ratingCount: ratings.length }, { merge: true });
+  },
+);
+
+/** Daily: expires finished coach subscriptions and revokes the coach's access. */
+export const expireCoachSubscriptions = onSchedule(
+  { region: REGION, schedule: "30 0 * * *", timeZone: "Africa/Cairo" },
+  async () => {
+    const snap = await db
+      .collection("subscriptions")
+      .where("status", "==", "active")
+      .where("endDate", "<=", Timestamp.now())
+      .get();
+    for (const doc of snap.docs) {
+      const { coachId, clientUid } = doc.data();
+      const stillActive = await db
+        .collection("subscriptions")
+        .where("coachId", "==", coachId)
+        .where("clientUid", "==", clientUid)
+        .where("status", "==", "active")
+        .where("endDate", ">", Timestamp.now())
+        .limit(1)
+        .get();
+      const batch = db.batch();
+      batch.update(doc.ref, { status: "expired" });
+      if (stillActive.empty) {
+        batch.set(db.collection("users").doc(clientUid), { activeCoaches: FieldValue.arrayRemove(coachId) }, { merge: true });
+        batch.set(db.collection("coaches").doc(coachId), { activeClients: FieldValue.increment(-1) }, { merge: true });
+      }
+      await batch.commit();
+    }
+    logger.info("Expired coach subscriptions", { count: snap.size });
   },
 );

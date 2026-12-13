@@ -18,7 +18,12 @@ beforeEach(async () => {
     await setDoc(doc(db, "gyms/g1"), { name: "Gym", ownerUid: "owner" });
     await setDoc(doc(db, "gyms/g1/members/m1"), { name: "Ali", uid: "trainee", qrToken: "t", endDate: Timestamp.now() });
     await setDoc(doc(db, "gyms/g1/members/m2"), { name: "Omar", uid: null, qrToken: "t" });
-    await setDoc(doc(db, "users/trainee"), { name: "Ali", role: "trainee" });
+    await setDoc(doc(db, "users/trainee"), { name: "Ali", role: "trainee", activeCoaches: ["coach"], coachHistory: ["coach"] });
+    await setDoc(doc(db, "users/trainee/sessions/s1"), { sets: [], date: Timestamp.now() });
+    await setDoc(doc(db, "coaches/coach"), { displayName: "Coach", published: true, ratingAvg: 4.5, ratingCount: 2 });
+    await setDoc(doc(db, "coaches/hidden"), { displayName: "Hidden", published: false });
+    await setDoc(doc(db, "subscriptions/sub1"), { coachId: "coach", clientUid: "trainee", status: "active" });
+    await setDoc(doc(db, "chats/coach_trainee"), { participants: ["coach", "trainee"] });
   });
 });
 
@@ -77,5 +82,58 @@ describe("gyms", () => {
     await assertFails(updateDoc(doc(as("trainee"), "gyms/g1/members/m1"), { endDate: Timestamp.now() }));
     await assertFails(getDoc(doc(as("trainee"), "gyms/g1/plans/p1")));
     await assertFails(addDoc(collection(as("trainee"), "gyms/g1/checkins"), { memberId: "m1" }));
+  });
+});
+
+describe("coach app", () => {
+  it("published coaches are public; unpublished only to themselves", async () => {
+    await assertSucceeds(getDoc(doc(as("x"), "coaches/coach")));
+    await assertFails(getDoc(doc(as("x"), "coaches/hidden")));
+    await assertSucceeds(getDoc(doc(as("hidden"), "coaches/hidden")));
+  });
+  it("coach edits own profile but not rating or counts", async () => {
+    await assertSucceeds(updateDoc(doc(as("coach"), "coaches/coach"), { bio: "hi" }));
+    await assertFails(updateDoc(doc(as("coach"), "coaches/coach"), { ratingAvg: 5 }));
+    await assertFails(updateDoc(doc(as("x"), "coaches/coach"), { bio: "hacked" }));
+    await assertFails(setDoc(doc(as("newcoach"), "coaches/newcoach"), { displayName: "n", ratingAvg: 5 }));
+    await assertSucceeds(setDoc(doc(as("newcoach"), "coaches/newcoach"), { displayName: "n", published: false }));
+  });
+  it("packages: coach only, valid price and type", async () => {
+    await assertSucceeds(setDoc(doc(as("coach"), "coaches/coach/packages/p1"), { name: "M", type: "monthly", price: 500 }));
+    await assertFails(setDoc(doc(as("coach"), "coaches/coach/packages/p2"), { name: "M", type: "monthly", price: 1 }));
+    await assertFails(setDoc(doc(as("x"), "coaches/coach/packages/p3"), { name: "M", type: "monthly", price: 500 }));
+  });
+  it("only paying clients can review, once, with a valid rating", async () => {
+    await assertSucceeds(setDoc(doc(as("trainee"), "coaches/coach/reviews/trainee"), { rating: 5, text: "great", clientName: "Ali" }));
+    await assertFails(setDoc(doc(as("trainee"), "coaches/coach/reviews/trainee"), { rating: 9, text: "", clientName: "Ali" }));
+    await assertFails(setDoc(doc(as("x"), "coaches/coach/reviews/x"), { rating: 5, text: "", clientName: "X" }));
+    await assertFails(setDoc(doc(as("trainee"), "coaches/coach/reviews/other"), { rating: 5, text: "", clientName: "X" }));
+  });
+  it("clients cannot grant coaches access or fake history", async () => {
+    await assertFails(updateDoc(doc(as("trainee"), "users/trainee"), { activeCoaches: ["coach", "evil"] }));
+    await assertFails(updateDoc(doc(as("trainee"), "users/trainee"), { coachHistory: ["coach", "other"] }));
+    await assertFails(setDoc(doc(as("n2"), "users/n2"), { name: "n", coachHistory: ["coach"] }));
+  });
+  it("active coach reads client sessions; others cannot", async () => {
+    await assertSucceeds(getDoc(doc(as("coach"), "users/trainee/sessions/s1")));
+    await assertFails(getDoc(doc(as("hidden"), "users/trainee/sessions/s1")));
+  });
+  it("subscriptions are readable by the two parties and written by the backend only", async () => {
+    await assertSucceeds(getDoc(doc(as("trainee"), "subscriptions/sub1")));
+    await assertSucceeds(getDoc(doc(as("coach"), "subscriptions/sub1")));
+    await assertFails(getDoc(doc(as("x"), "subscriptions/sub1")));
+    await assertFails(updateDoc(doc(as("trainee"), "subscriptions/sub1"), { status: "active" }));
+    await assertFails(setDoc(doc(as("trainee"), "subscriptions/fake"), { coachId: "coach", clientUid: "trainee", status: "active" }));
+  });
+  it("chat: participants only, sender must be self", async () => {
+    const msgs = (uid) => collection(as(uid), "chats/coach_trainee/messages");
+    await assertSucceeds(addDoc(msgs("trainee"), { senderUid: "trainee", text: "hi", createdAt: Timestamp.now() }));
+    await assertSucceeds(addDoc(msgs("coach"), { senderUid: "coach", text: "hello", createdAt: Timestamp.now() }));
+    await assertFails(addDoc(msgs("trainee"), { senderUid: "coach", text: "spoof", createdAt: Timestamp.now() }));
+    await assertFails(addDoc(msgs("x"), { senderUid: "x", text: "hi", createdAt: Timestamp.now() }));
+    await assertFails(getDoc(doc(as("x"), "chats/coach_trainee")));
+    await assertSucceeds(updateDoc(doc(as("trainee"), "chats/coach_trainee"), { lastMessage: "hi", lastSenderUid: "trainee" }));
+    await assertFails(updateDoc(doc(as("trainee"), "chats/coach_trainee"), { participants: ["trainee", "x"] }));
+    await assertFails(setDoc(doc(as("x"), "chats/x_y"), { participants: ["x", "y"] }));
   });
 });

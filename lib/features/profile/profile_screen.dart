@@ -67,6 +67,13 @@ class ProfileScreen extends ConsumerWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.push('/gym'),
         ),
+        ListTile(
+          leading: const Icon(Icons.sports),
+          title: Text(s.coachDashboard),
+          subtitle: Text(s.coachDashboardSub),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/coach'),
+        ),
         const Divider(),
         ListTile(
           leading: const Icon(Icons.language),

@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/l10n/strings.dart';
 import '../core/models/user_profile.dart';
 import '../core/models/workout_session.dart';
+import '../core/models/coach.dart';
 import '../core/models/gym.dart';
+import '../core/services/coach_repository.dart';
 import '../core/services/gym_repository.dart';
 import '../core/services/repositories.dart';
 
@@ -103,3 +105,31 @@ final myMembershipsProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
   if (user == null) return Stream.value(const []);
   return ref.watch(gymRepoProvider).watchMyMemberships(user.uid);
 });
+
+// ---- Coach app ----
+final coachRepoProvider = Provider(
+  (_) => CoachRepository(FirebaseFirestore.instance, FirebaseFunctions.instance),
+);
+
+final publishedCoachesProvider = StreamProvider<List<CoachProfile>>(
+  (ref) => ref.watch(coachRepoProvider).watchPublishedCoaches(),
+);
+
+final coachProvider = StreamProvider.family<CoachProfile?, String>(
+  (ref, uid) => ref.watch(coachRepoProvider).watchCoach(uid),
+);
+
+final mySubscriptionsProvider = StreamProvider<List<CoachSubscription>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(const []);
+  return ref.watch(coachRepoProvider).watchMySubscriptions(user.uid);
+});
+
+final coachSubscriptionsProvider = StreamProvider<List<CoachSubscription>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value(const []);
+  return ref.watch(coachRepoProvider).watchCoachSubscriptions(user.uid);
+});
+
+/// Commission the platform keeps, shown to coaches. Must match the backend.
+const platformCommissionPct = 15;

@@ -8,7 +8,7 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
 |---|---|---|
 | 1. Trainee MVP | Sign-up, profile, ready splits, workout logging, camera rep counting + form cues, Arabic/English voice coach, macro targets, AI meal plan, progress charts, account deletion | ✅ Code done, needs Firebase project + device testing |
 | 2. Gym app | Branches, membership plans, members, QR check-in, attendance history, renewal push alerts (3 days before), revenue dashboard, members-at-risk list, trainees link their membership with a code | ✅ Code done, needs device testing |
-| 3. Coach app | Profile, packages, payments + commission, chat, client tracking, reports | Planned |
+| 3. Coach app | Coach profiles + marketplace, packages (monthly / 3 months / session), Paymob checkout with 15% platform commission, client progress tracking, chat, reviews, earnings reports | ✅ Code done, needs Paymob account + device testing |
 | 4. Launch | Payments, store listings, privacy policy, analytics/crash reporting | Planned |
 
 ## Architecture
@@ -19,6 +19,9 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
 - `functions/` – Cloud Functions (TypeScript): `generateMealPlan` calls Claude with the API key kept server-side, with a 5-plans/day quota per user; `onUserDeleted` erases a deleted user's data
 - `lib/features/gym` – gym owner dashboard (open it from Profile → Gym dashboard) and the trainee's "My gym membership" QR screen
 - `functions/` also has `claimMembership` (links a member to an app account with the join code) and `renewalReminders` (daily 10:00 Cairo push to members whose subscription ends within 3 days)
+- `lib/features/coach` – coach marketplace (Coaches tab), coach profile + checkout, chat, and the coach dashboard (Profile → Coach dashboard)
+- `functions/src/paymob.ts` – Paymob intention body, HMAC-SHA512 callback verification and commission split (unit tested)
+- `functions/` coach flow: `createCoachCheckout` → Paymob hosted checkout → `paymobWebhook` (verifies HMAC and amount, activates the subscription, gives the coach access to the client's progress, opens the chat) → `expireCoachSubscriptions` (daily). `onCoachReviewWritten` keeps ratings in sync.
 - `firestore.rules` – users only see their own data and can't change their role; gym data is visible only to the gym owner, plus a linked member's own membership; payments and check-ins can't be edited or deleted
 
 ## Setup
@@ -37,7 +40,17 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
    (cd functions && npm install)
    firebase deploy --only firestore,functions   # rules, indexes and functions
    ```
-5. Run on a real phone (the camera features need a physical device):
+5. Paymob (coach payments):
+   - In the Paymob dashboard, get your **secret key**, **public key**, **HMAC secret** and the **integration IDs** (card, wallet, …).
+   - ```sh
+     firebase functions:secrets:set PAYMOB_SECRET_KEY
+     firebase functions:secrets:set PAYMOB_PUBLIC_KEY
+     firebase functions:secrets:set PAYMOB_HMAC_SECRET
+     ```
+   - On first deploy, Firebase asks for `PAYMOB_INTEGRATION_IDS` (comma separated, e.g. `4097558,4097559`) and `PAYMOB_WEBHOOK_URL`. Use the `paymobWebhook` URL printed by the deploy (deploy once, then set it in `functions/.env` and deploy again).
+   - Also set that URL as the transaction processed callback for each integration in the Paymob dashboard.
+   - Test with Paymob test credentials first. The platform keeps 15% (`COMMISSION_RATE` in `functions/src/index.ts`, `platformCommissionPct` in the app). Coach payouts are paid out manually from your Paymob balance for now. Each subscription stores `coachEarnings`.
+6. Run on a real phone (the camera features need a physical device):
    ```sh
    flutter pub get
    flutter run
@@ -48,7 +61,7 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
 ```sh
 flutter analyze
 flutter test
-(cd functions && npm run build)
+(cd functions && npm test)                   # builds + Paymob/commission tests
 (cd rules-test && npm install && npm test)   # security rules on the Firestore emulator (needs Java)
 ```
 
