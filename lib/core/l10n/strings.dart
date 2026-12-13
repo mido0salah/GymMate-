@@ -1,4 +1,5 @@
 import '../../features/workout/pose/exercise_specs.dart';
+import '../services/meal_planner.dart';
 import '../../features/workout/pose/rep_counter.dart';
 
 /// Lightweight bilingual strings (Arabic first, English second).
@@ -214,4 +215,18 @@ class S {
   String commissionNote(int pct) => _t('التطبيق بياخد $pct٪ عمولة من كل اشتراك، والباقي ليك.', 'The app keeps a $pct% commission on each subscription; the rest is yours.');
   String get clientProgress => _t('تطور العميل', 'Client progress');
   String get lastWorkout => _t('آخر تمرين', 'Last workout');
+
+  // ---- Weekly meal planner ----
+  String get weeklyPlan => _t('خطة الأكل الأسبوعية', 'Weekly meal plan');
+  String get newPlan => _t('خطة جديدة', 'New plan');
+  String get aiPlanOptional => _t('أو جرب خطة بالذكاء الاصطناعي', 'Or try an AI-written plan');
+  String mealName(MealType t) => switch (t) {
+        MealType.breakfast => _t('الفطار', 'Breakfast'),
+        MealType.lunch => _t('الغدا', 'Lunch'),
+        MealType.snack => _t('سناك', 'Snack'),
+        MealType.dinner => _t('العشا', 'Dinner'),
+      };
+  String get dayTotal => _t('إجمالي اليوم', 'Day total');
+  String macroSplit(int p, int c, int f) => _t('بروتين $p٪ · كارب $c٪ · دهون $f٪', 'Protein $p% · Carbs $c% · Fat $f%');
+  String get grams => _t('جم', 'g');
 }

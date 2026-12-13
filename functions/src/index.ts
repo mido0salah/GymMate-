@@ -58,20 +58,20 @@ const ACTIVITY: Record<Profile["activity"], number> = {
   veryActive: 1.9,
 };
 
-/** Same formula as the app's NutritionCalculator, so numbers match on screen. */
+/** Same formula as the app's NutritionCalculator (from the diet-plan notebook). */
 export function macroTargets(p: Profile) {
   const base = 10 * p.weightKg + 6.25 * p.heightCm - 5 * p.age;
   const bmr = p.sex === "male" ? base + 5 : base - 161;
   const tdee = bmr * ACTIVITY[p.activity];
-  const calories = p.goal === "cut" ? tdee * 0.8 : p.goal === "bulk" ? tdee * 1.1 : tdee;
-  const protein = p.weightKg * (p.goal === "cut" ? 2.2 : p.goal === "bulk" ? 1.8 : 2.0);
-  const fat = (calories * 0.25) / 9;
-  const carbs = Math.max(0, (calories - protein * 4 - fat * 9) / 4);
+  let calories = p.goal === "cut" ? tdee - 500 : p.goal === "bulk" ? tdee + 500 : tdee;
+  calories = Math.max(calories, p.sex === "male" ? 1500 : 1200, bmr);
+  const split =
+    p.goal === "cut" ? [0.4, 0.3, 0.3] : p.goal === "bulk" ? [0.3, 0.5, 0.2] : [0.3, 0.4, 0.3];
   return {
     calories: Math.round(calories),
-    proteinG: Math.round(protein),
-    carbsG: Math.round(carbs),
-    fatG: Math.round(fat),
+    proteinG: Math.round((calories * split[0]) / 4),
+    carbsG: Math.round((calories * split[1]) / 4),
+    fatG: Math.round((calories * split[2]) / 9),
   };
 }
 
