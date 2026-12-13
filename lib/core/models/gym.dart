@@ -2,7 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// One gym branch. An owner can run several branches (multi-branch support).
 class Gym {
-  const Gym({required this.id, required this.name, required this.ownerUid, this.city = '', this.currency = 'EGP'});
+  const Gym({
+    required this.id,
+    required this.name,
+    required this.ownerUid,
+    this.city = '',
+    this.currency = 'EGP',
+    this.staffNames = const {},
+  });
 
   final String id;
   final String name;
@@ -10,7 +17,20 @@ class Gym {
   final String city;
   final String currency;
 
-  Map<String, dynamic> toMap() => {'name': name, 'ownerUid': ownerUid, 'city': city, 'currency': currency};
+  /// Receptionists / staff: uid -> display name. Staff can add members,
+  /// renew and scan entries, but can't see revenue, edit plans or delete.
+  final Map<String, String> staffNames;
+
+  bool isOwner(String uid) => ownerUid == uid;
+
+  Map<String, dynamic> toMap() => {
+        'name': name,
+        'ownerUid': ownerUid,
+        'city': city,
+        'currency': currency,
+        'staffUids': staffNames.keys.toList(),
+        'staffNames': staffNames,
+      };
 
   factory Gym.fromMap(String id, Map<String, dynamic> m) => Gym(
         id: id,
@@ -18,6 +38,9 @@ class Gym {
         ownerUid: m['ownerUid'] as String? ?? '',
         city: m['city'] as String? ?? '',
         currency: m['currency'] as String? ?? 'EGP',
+        staffNames: {
+          for (final e in ((m['staffNames'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}',
+        },
       );
 }
 

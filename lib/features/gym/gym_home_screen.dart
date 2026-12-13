@@ -7,9 +7,10 @@ import 'gym_dashboard_tab.dart';
 import 'members_tab.dart';
 import 'plans_tab.dart';
 import 'scan_tab.dart';
+import 'staff_sheet.dart';
 
-/// Entry point for gym owners. Lets them create a gym (or more branches) and
-/// switch between branches.
+/// Entry point for gym owners and their staff. Owners create a gym (or more
+/// branches) and switch between branches; staff join with the owner's code.
 class GymHomeScreen extends ConsumerStatefulWidget {
   const GymHomeScreen({super.key});
   @override
@@ -49,9 +50,44 @@ class _GymHomeScreenState extends ConsumerState<GymHomeScreen> {
     city.dispose();
   }
 
+  Future<void> _joinAsStaff() async {
+    final s = ref.read(stringsProvider);
+    final code = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.joinAsStaff),
+        content: TextField(controller: code, decoration: InputDecoration(labelText: s.staffCode)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, code.text.trim().isNotEmpty), child: Text(s.confirm)),
+        ],
+      ),
+    );
+    final text = code.text;
+    code.dispose();
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final id = await ref.read(gymRepoProvider).joinAsStaff(text);
+      ref.read(selectedGymIdProvider.notifier).select(id);
+      messenger.showSnackBar(SnackBar(content: Text(s.joinedAsStaff)));
+    } on Exception catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  void _openStaff(Gym gym) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => StaffSheet(gym: gym),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
+    final uid = ref.watch(authRepoProvider).currentUser?.uid ?? '';
     final gymsAsync = ref.watch(ownedGymsProvider);
     final gyms = gymsAsync.value ?? const <Gym>[];
     final gym = ref.watch(currentGymProvider);
@@ -71,17 +107,27 @@ class _GymHomeScreenState extends ConsumerState<GymHomeScreen> {
               Text(s.gymDashboardSub, textAlign: TextAlign.center),
               const SizedBox(height: 24),
               FilledButton.icon(onPressed: _createGym, icon: const Icon(Icons.add), label: Text(s.createGym)),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(onPressed: _joinAsStaff, icon: const Icon(Icons.badge_outlined), label: Text(s.joinAsStaff)),
             ]),
           ),
         ),
       );
     }
 
+    final owner = gym.isOwner(uid);
+    // Staff (receptionists) get the desk tools only: members and scanning.
+    final pages = <(Widget, NavigationDestination)>[
+      if (owner) (GymDashboardTab(gym: gym), NavigationDestination(icon: const Icon(Icons.dashboard), label: s.tabDashboard)),
+      (MembersTab(gym: gym), NavigationDestination(icon: const Icon(Icons.people), label: s.tabMembers)),
+      (ScanTab(gym: gym, active: false), NavigationDestination(icon: const Icon(Icons.qr_code_scanner), label: s.tabScan)),
+      if (owner) (PlansTab(gym: gym), NavigationDestination(icon: const Icon(Icons.sell), label: s.tabPlans)),
+    ];
+    final scanIndex = owner ? 2 : 1;
+    final tab = _tab.clamp(0, pages.length - 1);
     final tabs = [
-      GymDashboardTab(gym: gym),
-      MembersTab(gym: gym),
-      ScanTab(gym: gym, active: _tab == 2),
-      PlansTab(gym: gym),
+      for (var i = 0; i < pages.length; i++)
+        i == scanIndex ? ScanTab(gym: gym, active: tab == scanIndex) : pages[i].$1,
     ];
 
     return Scaffold(
@@ -95,19 +141,15 @@ class _GymHomeScreenState extends ConsumerState<GymHomeScreen> {
               )
             : Text(gym.name),
         actions: [
+          if (owner) IconButton(tooltip: s.staff, icon: const Icon(Icons.badge_outlined), onPressed: () => _openStaff(gym)),
           IconButton(tooltip: s.addBranch, icon: const Icon(Icons.add_business), onPressed: _createGym),
         ],
       ),
-      body: IndexedStack(index: _tab, children: tabs),
+      body: IndexedStack(index: tab, children: tabs),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
+        selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.dashboard), label: s.tabDashboard),
-          NavigationDestination(icon: const Icon(Icons.people), label: s.tabMembers),
-          NavigationDestination(icon: const Icon(Icons.qr_code_scanner), label: s.tabScan),
-          NavigationDestination(icon: const Icon(Icons.sell), label: s.tabPlans),
-        ],
+        destinations: [for (final p in pages) p.$2],
       ),
     );
   }

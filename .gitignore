@@ -52,3 +52,8 @@ app.*.map.json
 firebase-debug.log
 functions/node_modules/
 functions/lib/
+
+# Release signing secrets
+/android/key.properties
+*.jks
+*.keystore

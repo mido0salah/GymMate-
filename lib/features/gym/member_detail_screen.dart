@@ -77,7 +77,8 @@ class MemberDetailScreen extends ConsumerWidget {
         final code = m.joinCode(gym.id);
         return Scaffold(
           appBar: AppBar(title: Text(m.name), actions: [
-            IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context, ref, m)),
+            if (gym.isOwner(ref.read(authRepoProvider).currentUser?.uid ?? ''))
+              IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _delete(context, ref, m)),
           ]),
           body: ListView(padding: const EdgeInsets.all(16), children: [
             Card(

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc, Timestamp } from "firebase/firestore";
+import { query, where, or, getDocs, doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc, Timestamp } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 let env;
@@ -15,7 +15,9 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    await setDoc(doc(db, "gyms/g1"), { name: "Gym", ownerUid: "owner" });
+    await setDoc(doc(db, "gyms/g1"), { name: "Gym", ownerUid: "owner", staffUids: ["desk"], staffNames: { desk: "Desk" } });
+    await setDoc(doc(db, "gyms/g1/private/staffInvite"), { token: "secret" });
+    await setDoc(doc(db, "gyms/g1/payments/pay0"), { amount: 100 });
     await setDoc(doc(db, "gyms/g1/members/m1"), { name: "Ali", uid: "trainee", qrToken: "t", endDate: Timestamp.now() });
     await setDoc(doc(db, "gyms/g1/members/m2"), { name: "Omar", uid: null, qrToken: "t" });
     await setDoc(doc(db, "users/trainee"), { name: "Ali", role: "trainee", activeCoaches: ["coach"], coachHistory: ["coach"] });
@@ -75,6 +77,34 @@ describe("gyms", () => {
   it("owner cannot re-link a membership to another account", async () => {
     await assertFails(updateDoc(doc(as("owner"), "gyms/g1/members/m1"), { uid: "someone" }));
     await assertFails(updateDoc(doc(as("owner"), "gyms/g1/members/m2"), { uid: "someone" }));
+  });
+  it("staff work the desk but cannot see revenue, edit plans or delete", async () => {
+    const db = as("desk");
+    await assertSucceeds(getDoc(doc(db, "gyms/g1")));
+    await assertSucceeds(getDoc(doc(db, "gyms/g1/members/m1")));
+    await assertSucceeds(setDoc(doc(db, "gyms/g1/members/m3"), { name: "New", qrToken: "x" }));
+    await assertSucceeds(updateDoc(doc(db, "gyms/g1/members/m1"), { lastCheckIn: Timestamp.now() }));
+    await assertFails(updateDoc(doc(db, "gyms/g1/members/m1"), { uid: "someone" }));
+    await assertFails(deleteDoc(doc(db, "gyms/g1/members/m1")));
+    await assertSucceeds(addDoc(collection(db, "gyms/g1/payments"), { amount: 500 }));
+    await assertFails(getDoc(doc(db, "gyms/g1/payments/pay0")));
+    await assertSucceeds(addDoc(collection(db, "gyms/g1/checkins"), { memberId: "m1" }));
+    await assertFails(setDoc(doc(db, "gyms/g1/plans/p1"), { name: "Free", durationDays: 999, price: 0 }));
+    await assertFails(getDoc(doc(db, "gyms/g1/private/staffInvite")));
+    await assertFails(updateDoc(doc(db, "gyms/g1"), { name: "Mine now" }));
+  });
+  it("my-gyms query (owner OR staff) is allowed", async () => {
+    for (const uid of ["owner", "desk", "nobody"]) {
+      const q = query(collection(as(uid), "gyms"), or(where("ownerUid", "==", uid), where("staffUids", "array-contains", uid)));
+      await assertSucceeds(getDocs(q));
+    }
+  });
+  it("staff join only via the backend; owner can remove but not add staff", async () => {
+    await assertFails(updateDoc(doc(as("x"), "gyms/g1"), { staffUids: ["desk", "x"] }));
+    await assertFails(updateDoc(doc(as("owner"), "gyms/g1"), { staffUids: ["desk", "x"] }));
+    await assertSucceeds(updateDoc(doc(as("owner"), "gyms/g1"), { staffUids: [], staffNames: {} }));
+    await assertFails(setDoc(doc(as("u3"), "gyms/g5"), { name: "G", ownerUid: "u3", staffUids: ["x"] }));
+    await assertSucceeds(getDoc(doc(as("owner"), "gyms/g1/private/staffInvite")));
   });
   it("linked trainee reads only their own membership", async () => {
     await assertSucceeds(getDoc(doc(as("trainee"), "gyms/g1/members/m1")));

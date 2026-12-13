@@ -22,6 +22,13 @@ class S {
   String get resetSent => _t('بعتنالك لينك على الإيميل', 'Reset link sent to your email');
   String get signOut => _t('تسجيل الخروج', 'Sign out');
   String get deleteAccount => _t('حذف الحساب', 'Delete account');
+  String get privacyPolicy => _t('سياسة الخصوصية', 'Privacy policy');
+  String get terms => _t('الشروط والأحكام', 'Terms of use');
+  String get agreePrefix => _t('بإنشاء حساب انت موافق على', 'By creating an account you agree to the');
+  String get and => _t('و', 'and');
+  String get healthNotice => _t(
+      'GymMate مش بديل عن الدكتور. استشير دكتور قبل أي برنامج تمارين أو نظام أكل.',
+      'GymMate is not a substitute for a doctor. Consult one before starting any workout or diet program.');
   String get deleteAccountConfirm => _t('هيتم حذف حسابك وكل بياناتك نهائياً. متأكد؟', 'This permanently deletes your account and all data. Are you sure?');
   String get cancel => _t('إلغاء', 'Cancel');
   String get confirm => _t('تأكيد', 'Confirm');
@@ -122,6 +129,16 @@ class S {
   String get myGym => _t('اشتراكي في الجيم', 'My gym membership');
   String get createGym => _t('سجّل جيمك', 'Register your gym');
   String get addBranch => _t('إضافة فرع', 'Add branch');
+  String get staff => _t('الموظفين', 'Staff');
+  String get staffCode => _t('كود الموظفين', 'Staff code');
+  String get staffCodeHelp => _t(
+      'الموظف (الريسيبشن) يفتح لوحة الجيم ويدوس "انضم كموظف" ويكتب الكود ده. يقدر يضيف أعضاء ويجدد ويسجل الدخول، لكن مش هيشوف الإيرادات.',
+      'Your receptionist opens the gym dashboard, taps "Join as staff" and enters this code. Staff can add members, renew and scan entries, but cannot see revenue.');
+  String get newCode => _t('كود جديد', 'New code');
+  String get noStaff => _t('مفيش موظفين لسه', 'No staff yet');
+  String get joinAsStaff => _t('انضم كموظف في جيم', 'Join a gym as staff');
+  String get joinedAsStaff => _t('تمام، انت دلوقتي موظف في الجيم', 'Done, you are now staff at this gym');
+  String get remove => _t('إزالة', 'Remove');
   String get gymName => _t('اسم الجيم / الفرع', 'Gym / branch name');
   String get city => _t('المدينة', 'City');
   String get create => _t('إنشاء', 'Create');

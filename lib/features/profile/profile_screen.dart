@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/legal/legal_links.dart';
 import '../onboarding/profile_setup_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -88,6 +89,19 @@ class ProfileScreen extends ConsumerWidget {
                 ref.read(userRepoProvider).saveProfile(p.copyWith(languageCode: v.first)),
           ),
         ),
+        ListTile(
+          leading: const Icon(Icons.privacy_tip_outlined),
+          title: Text(s.privacyPolicy),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => LegalLinks.open(LegalLinks.privacy),
+        ),
+        ListTile(
+          leading: const Icon(Icons.description_outlined),
+          title: Text(s.terms),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => LegalLinks.open(LegalLinks.terms),
+        ),
+        const Divider(),
         ListTile(
           leading: const Icon(Icons.logout),
           title: Text(s.signOut),

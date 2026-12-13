@@ -19,6 +19,17 @@ Payment pay(double amount, DateTime date) =>
     Payment(id: '', memberId: 'm', memberName: 'm', amount: amount, date: date, planName: 'p');
 
 void main() {
+  group('Gym staff', () {
+    test('staff round-trips and only the owner is owner', () {
+      const g = Gym(id: 'g', name: 'G', ownerUid: 'o', staffNames: {'d': 'Desk'});
+      final back = Gym.fromMap('g', g.toMap());
+      expect(back.staffNames, {'d': 'Desk'});
+      expect(g.toMap()['staffUids'], ['d']);
+      expect(back.isOwner('o'), isTrue);
+      expect(back.isOwner('d'), isFalse);
+    });
+  });
+
   group('Member status', () {
     test('active, expiring within 3 days, expired', () {
       expect(member('a', end: now.add(const Duration(days: 10))).statusAt(now), MemberStatus.active);

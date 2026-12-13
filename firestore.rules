@@ -108,40 +108,63 @@ service cloud.firestore {
     }
 
     // ---- Gym app ----
+    function isGymTeam(gymId) {
+      let gym = get(/databases/$(database)/documents/gyms/$(gymId)).data;
+      return signedIn()
+        && (gym.ownerUid == request.auth.uid || request.auth.uid in gym.get('staffUids', []));
+    }
+
     function isGymOwner(gymId) {
       return signedIn()
         && get(/databases/$(database)/documents/gyms/$(gymId)).data.ownerUid == request.auth.uid;
     }
 
     match /gyms/{gymId} {
-      allow read, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      // Owner and staff (receptionists) can open the gym.
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid
+        || request.auth.uid in resource.data.get('staffUids', []));
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      // Staff join only through the claimStaff function, never directly.
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.get('staffUids', []).size() == 0;
+      // The owner can rename the gym or remove staff, but not add staff uids
+      // directly (adding goes through the invite code).
       allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerUid == resource.data.ownerUid;
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && resource.data.get('staffUids', []).toSet()
+             .hasAll(request.resource.data.get('staffUids', []).toSet());
 
       match /members/{memberId} {
         // A linked trainee can read their own membership (to show the QR).
-        allow read: if isGymOwner(gymId)
+        allow read: if isGymTeam(gymId)
           || (signedIn() && resource.data.uid == request.auth.uid);
-        allow create, delete: if isGymOwner(gymId);
-        // The owner can't re-point a membership at another account.
-        allow update: if isGymOwner(gymId)
+        allow create: if isGymTeam(gymId);
+        allow delete: if isGymOwner(gymId);
+        // Nobody at the gym can re-point a membership at another account.
+        allow update: if isGymTeam(gymId)
           && request.resource.data.get('uid', null) == resource.data.get('uid', null);
       }
 
       match /plans/{planId} {
-        allow read, write: if isGymOwner(gymId);
+        allow read: if isGymTeam(gymId);
+        allow write: if isGymOwner(gymId);
       }
 
       match /payments/{paymentId} {
-        allow read, create: if isGymOwner(gymId);
+        // Staff record payments at the desk; only the owner sees revenue.
+        allow create: if isGymTeam(gymId);
+        allow read: if isGymOwner(gymId);
         allow update, delete: if false; // keep an auditable revenue history
       }
 
       match /checkins/{checkinId} {
-        allow read, create: if isGymOwner(gymId);
+        allow read, create: if isGymTeam(gymId);
         allow update, delete: if false;
+      }
+
+      match /private/{docId} {
+        allow read, write: if isGymOwner(gymId);
       }
     }
   }

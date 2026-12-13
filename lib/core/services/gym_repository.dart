@@ -22,14 +22,41 @@ class GymRepository {
   }
 
   // ---- Gyms / branches ----
+  /// Gyms the user owns or works at as staff.
   Stream<List<Gym>> watchOwnedGyms(String uid) => _gyms
-      .where('ownerUid', isEqualTo: uid)
+      .where(Filter.or(Filter('ownerUid', isEqualTo: uid), Filter('staffUids', arrayContains: uid)))
       .snapshots()
       .map((q) => q.docs.map((d) => Gym.fromMap(d.id, d.data())).toList()..sort((a, b) => a.name.compareTo(b.name)));
 
   Future<String> createGym(Gym g) async {
     final ref = await _gyms.add({...g.toMap(), 'createdAt': FieldValue.serverTimestamp()});
     return ref.id;
+  }
+
+  // ---- Staff ----
+  DocumentReference<Map<String, dynamic>> _staffInvite(String gymId) => _sub(gymId, 'private').doc('staffInvite');
+
+  /// Owner only: the current staff join code (`<gymId>.<token>`), creating one
+  /// the first time.
+  Future<String> staffCode(String gymId, {bool regenerate = false}) async {
+    final ref = _staffInvite(gymId);
+    var token = regenerate ? null : (await ref.get()).data()?['token'] as String?;
+    if (token == null) {
+      token = newToken();
+      await ref.set({'token': token});
+    }
+    return '$gymId.$token';
+  }
+
+  Future<void> removeStaff(String gymId, String uid) => _gyms.doc(gymId).update({
+        'staffUids': FieldValue.arrayRemove([uid]),
+        'staffNames.$uid': FieldValue.delete(),
+      });
+
+  /// Joins a gym as staff with the owner's code (validated server-side).
+  Future<String> joinAsStaff(String code) async {
+    final r = await _functions.httpsCallable('claimStaff').call<Map<String, dynamic>>({'code': code.trim()});
+    return r.data['gymId'] as String;
   }
 
   // ---- Plans ----

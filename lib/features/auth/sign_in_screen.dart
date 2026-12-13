@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/legal/legal_links.dart';
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -114,6 +115,19 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     child: Text(_isSignUp ? s.haveAccount : s.noAccount),
                   ),
                   if (!_isSignUp) TextButton(onPressed: _reset, child: Text(s.forgotPassword)),
+                  if (_isSignUp) ...[
+                    const SizedBox(height: 8),
+                    Text(s.agreePrefix, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton(onPressed: () => LegalLinks.open(LegalLinks.terms), child: Text(s.terms)),
+                        Text(s.and),
+                        TextButton(onPressed: () => LegalLinks.open(LegalLinks.privacy), child: Text(s.privacyPolicy)),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

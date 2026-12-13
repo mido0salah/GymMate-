@@ -17,6 +17,7 @@ import {
 } from "./paymob.js";
 import { logger } from "firebase-functions";
 import { z } from "zod";
+import { timingSafeEqual } from "node:crypto";
 
 initializeApp();
 const db = getFirestore();
@@ -80,7 +81,7 @@ export function macroTargets(p: Profile) {
  * it under users/{uid}/mealPlans. The API key never reaches the app.
  */
 export const generateMealPlan = onCall(
-  { region: REGION, secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, enforceAppCheck: false },
+  { region: REGION, secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 120, enforceAppCheck: true },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
@@ -150,20 +151,75 @@ export const onUserDeleted = functionsV1
   .region(REGION)
   .auth.user()
   .onDelete(async (user) => {
-    await db.recursiveDelete(db.collection("users").doc(user.uid));
-    logger.info("Deleted user data", { uid: user.uid });
+    const uid = user.uid;
+    // Personal data: profile, sessions, meal plans, memberships links.
+    await db.recursiveDelete(db.collection("users").doc(uid));
+    // Coach profile with its packages and reviews (if the user was a coach).
+    await db.recursiveDelete(db.collection("coaches").doc(uid));
+    // Chats the user took part in (both sides lose the thread, as promised in
+    // the privacy policy: deleting an account deletes its messages).
+    const chats = await db.collection("chats").where("participants", "array-contains", uid).get();
+    for (const c of chats.docs) await db.recursiveDelete(c.ref);
+    // Reviews the user wrote on coaches are keyed by the client's uid.
+    const coaches = await db.collection("coaches").select().get();
+    const writer = db.bulkWriter();
+    for (const c of coaches.docs) void writer.delete(c.ref.collection("reviews").doc(uid));
+    // Gym records stay with the gym (they are the gym's business records), but
+    // they are unlinked from the deleted account.
+    const members = await db.collectionGroup("members").where("uid", "==", uid).get();
+    for (const m of members.docs) void writer.update(m.ref, { uid: FieldValue.delete() });
+    const staffAt = await db.collection("gyms").where("staffUids", "array-contains", uid).get();
+    for (const g of staffAt.docs) {
+      void writer.update(g.ref, { staffUids: FieldValue.arrayRemove(uid), [`staffNames.${uid}`]: FieldValue.delete() });
+    }
+    await writer.close();
+    logger.info("Deleted user data", { uid, chats: chats.size, memberships: members.size });
   });
+
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
 
 // ---------------------------------------------------------------------------
 // Gym app
 // ---------------------------------------------------------------------------
 
 /**
+ * Adds the signed-in user as staff (receptionist) of a gym, using the code the
+ * owner shows in the app (`<gymId>.<token>`). Staff can add members, renew and
+ * scan entries; they can't see revenue, edit plans or delete members.
+ */
+export const claimStaff = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  const parts = String(request.data?.code ?? "").trim().split(".");
+  if (parts.length !== 2 || parts.some((p) => !p || p.includes("/"))) {
+    throw new HttpsError("invalid-argument", "Invalid code.");
+  }
+  const [gymId, token] = parts;
+  const gymRef = db.collection("gyms").doc(gymId);
+  const [gym, invite, user] = await Promise.all([
+    gymRef.get(),
+    gymRef.collection("private").doc("staffInvite").get(),
+    db.collection("users").doc(uid).get(),
+  ]);
+  if (!gym.exists || !invite.exists || !safeEqual(String(invite.get("token") ?? ""), token)) {
+    throw new HttpsError("not-found", "Invalid code.");
+  }
+  if (gym.get("ownerUid") === uid) throw new HttpsError("failed-precondition", "You own this gym.");
+  const name = String(user.get("name") ?? request.auth?.token.email ?? "Staff").slice(0, 60);
+  await gymRef.update({ staffUids: FieldValue.arrayUnion(uid), [`staffNames.${uid}`]: name });
+  return { gymId, gymName: gym.get("name") ?? "" };
+});
+
+/**
  * Links a gym membership to the signed-in trainee using the join code the gym
  * gave them (`<gymId>.<memberId>.<token>`). After this the trainee sees their
  * entry QR in the app and receives renewal reminders.
  */
-export const claimMembership = onCall({ region: REGION }, async (request) => {
+export const claimMembership = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
   const uid = request.auth?.uid;
   if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
   const code = String(request.data?.code ?? "").trim();
@@ -265,7 +321,7 @@ const DURATION_DAYS: Record<string, number> = { monthly: 30, quarterly: 90, sess
  * The subscription is activated only by the verified webhook.
  */
 export const createCoachCheckout = onCall(
-  { region: REGION, secrets: [PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY] },
+  { region: REGION, secrets: [PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY], enforceAppCheck: true },
   async (request) => {
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");

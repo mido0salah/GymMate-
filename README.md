@@ -9,7 +9,7 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
 | 1. Trainee MVP | Sign-up, profile, ready splits, workout logging, camera rep counting + form cues, Arabic/English voice coach, macro targets, AI meal plan, progress charts, account deletion | ✅ Code done, needs Firebase project + device testing |
 | 2. Gym app | Branches, membership plans, members, QR check-in, attendance history, renewal push alerts (3 days before), revenue dashboard, members-at-risk list, trainees link their membership with a code | ✅ Code done, needs device testing |
 | 3. Coach app | Coach profiles + marketplace, packages (monthly / 3 months / session), Paymob checkout with 15% platform commission, client progress tracking, chat, reviews, earnings reports | ✅ Code done, needs Paymob account + device testing |
-| 4. Launch | Payments, store listings, privacy policy, analytics/crash reporting | Planned |
+| 4. Your notebooks + launch | Form correction for the notebook's 12 exercises (plus squat, lunge, push-up), the notebook's diet formulas with a weekly Egyptian meal planner, gym staff (receptionist) accounts, Arabic system localization, Crashlytics, App Check, app icon, release signing, privacy policy + terms, full account deletion, CI | ✅ Code done, needs Firebase project + device testing |
 
 ## Architecture
 
@@ -22,7 +22,10 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
 - `lib/features/coach` – coach marketplace (Coaches tab), coach profile + checkout, chat, and the coach dashboard (Profile → Coach dashboard)
 - `functions/src/paymob.ts` – Paymob intention body, HMAC-SHA512 callback verification and commission split (unit tested)
 - `functions/` coach flow: `createCoachCheckout` → Paymob hosted checkout → `paymobWebhook` (verifies HMAC and amount, activates the subscription, gives the coach access to the client's progress, opens the chat) → `expireCoachSubscriptions` (daily). `onCoachReviewWritten` keeps ratings in sync.
-- `firestore.rules` – users only see their own data and can't change their role; gym data is visible only to the gym owner, plus a linked member's own membership; payments and check-ins can't be edited or deleted
+- `lib/features/workout/pose/exercise_specs.dart` – one data-driven spec per exercise (camera side, measured angle, start/peak thresholds, form rules), ported from `FORM_CORRECTION.ipynb`
+- `lib/core/services/meal_planner.dart` + `food_database.dart` – weekly meal plan from the `DIET_PLAN.ipynb` formulas (Mifflin-St Jeor, ±500 kcal, goal macro splits), works offline; the Claude plan is optional
+- `hosting/` – privacy policy and terms (Arabic + English), served by Firebase Hosting and linked in the app
+- `firestore.rules` – users only see their own data and can't change their role; gym data is visible only to the gym owner and their staff (staff can't see revenue, edit plans or delete members), plus a linked member's own membership; payments and check-ins can't be edited or deleted
 
 ## Setup
 
@@ -38,8 +41,10 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
    firebase use <your-project-id>
    firebase functions:secrets:set ANTHROPIC_API_KEY   # key from console.anthropic.com
    (cd functions && npm install)
-   firebase deploy --only firestore,functions   # rules, indexes and functions
+   firebase deploy --only firestore,functions,hosting   # rules, indexes, functions, legal pages
    ```
+   The privacy policy and terms are then at `https://<project-id>.web.app/privacy.html` and `/terms.html` (use these URLs in the store listings). Replace `support@gymmate.app` in `hosting/*.html` with your real support email first.
+4b. App Check: in Firebase → App Check, register the Android app with **Play Integrity** and the iOS app with **App Attest**. Debug builds use the debug provider: run the app once, copy the debug token it prints to the log, and add it under App Check → Manage debug tokens. The callable functions reject requests without a valid App Check token.
 5. Paymob (coach payments):
    - In the Paymob dashboard, get your **secret key**, **public key**, **HMAC secret** and the **integration IDs** (card, wallet, …).
    - ```sh
@@ -56,6 +61,29 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
    flutter run
    ```
 
+## Release
+
+Android:
+```sh
+keytool -genkey -v -keystore ~/gymmate-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+Create `android/key.properties` (git-ignored, never commit it):
+```
+storePassword=...
+keyPassword=...
+keyAlias=upload
+storeFile=/home/you/gymmate-upload.jks
+```
+Then `flutter build appbundle` and upload `build/app/outputs/bundle/release/app-release.aab` to Play Console. Without `key.properties`, release builds fall back to debug keys (fine for testing, rejected by Play).
+
+iOS: open `ios/Runner.xcworkspace`, pick your team under Signing & Capabilities, add the Push Notifications capability, then `flutter build ipa`.
+
+Crash reports appear in Firebase → Crashlytics (release builds only).
+
+## Gym staff
+
+The owner opens the gym dashboard → badge icon → shares the staff code. The receptionist signs up in the app, opens Profile → Gym dashboard → "Join a gym as staff" and enters the code. Staff see only Members and Scan. The owner can remove staff or make a new code at any time.
+
 ## Tests
 
 ```sh
@@ -65,10 +93,11 @@ flutter test
 (cd rules-test && npm install && npm test)   # security rules on the Firestore emulator (needs Java)
 ```
 
+CI (`.github/workflows/ci.yml`) runs all three on every pull request.
+
 ## Before publishing
 
-- Change the bundle/application id (`com.gymmate.gymmate`) to your own in Android and iOS.
-- App icons and splash screen.
-- Android release signing key; iOS signing team in Xcode.
-- Privacy policy URL (camera, health-related data, account deletion are already handled in-app).
-- Turn on Firebase App Check and set `enforceAppCheck: true` in `functions/src/index.ts`.
+- Change the bundle/application id (`com.gymmate.gymmate`) to your own in Android and iOS if you want a different one (do it before `flutterfire configure`).
+- Replace the support email in `hosting/privacy.html` and `hosting/terms.html`, and have the terms reviewed for your business (refund policy, commission).
+- The app icon is generated from `assets/icon/icon.png` (`dart run flutter_launcher_icons` after replacing it).
+- Store listing: data safety form (camera processed on device; account, fitness and health data stored; payments by Paymob), screenshots, and the content rating questionnaire.

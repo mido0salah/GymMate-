@@ -84,6 +84,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _HealthNotice(text: s.healthNotice),
+        const SizedBox(height: 12),
         Text(s.dailyTargets, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         Card(
@@ -206,5 +208,24 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
       if (plan['tips'] is List)
         for (final tip in (plan['tips'] as List)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('💡 $tip')),
     ];
+  }
+}
+
+class _HealthNotice extends StatelessWidget {
+  const _HealthNotice({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(12)),
+      child: Row(children: [
+        Icon(Icons.health_and_safety_outlined, color: cs.onSecondaryContainer),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: TextStyle(color: cs.onSecondaryContainer))),
+      ]),
+    );
   }
 }
