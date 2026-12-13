@@ -1,0 +1,81 @@
+import { readFileSync } from "node:fs";
+import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
+import { doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc, Timestamp } from "firebase/firestore";
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+
+let env;
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "gymmate-rules-test",
+    firestore: { rules: readFileSync("../firestore.rules", "utf8"), host: "127.0.0.1", port: 8080 },
+  });
+});
+afterAll(() => env.cleanup());
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "gyms/g1"), { name: "Gym", ownerUid: "owner" });
+    await setDoc(doc(db, "gyms/g1/members/m1"), { name: "Ali", uid: "trainee", qrToken: "t", endDate: Timestamp.now() });
+    await setDoc(doc(db, "gyms/g1/members/m2"), { name: "Omar", uid: null, qrToken: "t" });
+    await setDoc(doc(db, "users/trainee"), { name: "Ali", role: "trainee" });
+  });
+});
+
+const as = (uid) => env.authenticatedContext(uid).firestore();
+const anon = () => env.unauthenticatedContext().firestore();
+
+describe("users", () => {
+  it("owner reads/updates own profile", async () => {
+    await assertSucceeds(getDoc(doc(as("trainee"), "users/trainee")));
+    await assertSucceeds(updateDoc(doc(as("trainee"), "users/trainee"), { weightKg: 80 }));
+  });
+  it("cannot read others or escalate role", async () => {
+    await assertFails(getDoc(doc(as("x"), "users/trainee")));
+    await assertFails(updateDoc(doc(as("trainee"), "users/trainee"), { role: "gymOwner" }));
+    await assertFails(setDoc(doc(as("new"), "users/new"), { name: "n", role: "coach" }));
+    await assertSucceeds(setDoc(doc(as("new"), "users/new"), { fcmFids: ["f"] }));
+  });
+  it("meal plans and memberships are server-written only", async () => {
+    await assertFails(addDoc(collection(as("trainee"), "users/trainee/mealPlans"), { a: 1 }));
+    await assertFails(setDoc(doc(as("trainee"), "users/trainee/memberships/g1"), { gymId: "g1" }));
+  });
+  it("sessions: create own, no edits", async () => {
+    const ref = await assertSucceeds(addDoc(collection(as("trainee"), "users/trainee/sessions"), { sets: [], date: Timestamp.now() }));
+    await assertFails(updateDoc(ref, { sets: [1] }));
+    await assertFails(addDoc(collection(as("x"), "users/trainee/sessions"), { sets: [], date: Timestamp.now() }));
+  });
+});
+
+describe("gyms", () => {
+  it("anyone signed in can register a gym for themselves only", async () => {
+    await assertSucceeds(setDoc(doc(as("u2"), "gyms/g2"), { name: "Mine", ownerUid: "u2" }));
+    await assertFails(setDoc(doc(as("u2"), "gyms/g3"), { name: "Theirs", ownerUid: "owner" }));
+    await assertFails(setDoc(doc(anon(), "gyms/g4"), { name: "x", ownerUid: "x" }));
+  });
+  it("owner cannot transfer ownership; others cannot read", async () => {
+    await assertFails(updateDoc(doc(as("owner"), "gyms/g1"), { ownerUid: "x" }));
+    await assertFails(getDoc(doc(as("x"), "gyms/g1")));
+  });
+  it("owner manages members, plans, payments, checkins", async () => {
+    const db = as("owner");
+    await assertSucceeds(getDoc(doc(db, "gyms/g1/members/m1")));
+    await assertSucceeds(updateDoc(doc(db, "gyms/g1/members/m1"), { lastCheckIn: Timestamp.now() }));
+    await assertSucceeds(setDoc(doc(db, "gyms/g1/plans/p1"), { name: "Month", durationDays: 30, price: 500 }));
+    const pay = await assertSucceeds(addDoc(collection(db, "gyms/g1/payments"), { amount: 500 }));
+    await assertFails(updateDoc(pay, { amount: 1 }));
+    await assertFails(deleteDoc(pay));
+    await assertSucceeds(addDoc(collection(db, "gyms/g1/checkins"), { memberId: "m1" }));
+  });
+  it("owner cannot re-link a membership to another account", async () => {
+    await assertFails(updateDoc(doc(as("owner"), "gyms/g1/members/m1"), { uid: "someone" }));
+    await assertFails(updateDoc(doc(as("owner"), "gyms/g1/members/m2"), { uid: "someone" }));
+  });
+  it("linked trainee reads only their own membership", async () => {
+    await assertSucceeds(getDoc(doc(as("trainee"), "gyms/g1/members/m1")));
+    await assertFails(getDoc(doc(as("trainee"), "gyms/g1/members/m2")));
+    await assertFails(updateDoc(doc(as("trainee"), "gyms/g1/members/m1"), { endDate: Timestamp.now() }));
+    await assertFails(getDoc(doc(as("trainee"), "gyms/g1/plans/p1")));
+    await assertFails(addDoc(collection(as("trainee"), "gyms/g1/checkins"), { memberId: "m1" }));
+  });
+});

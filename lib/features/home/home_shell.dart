@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/services/push_service.dart';
 import '../nutrition/nutrition_screen.dart';
 import '../profile/profile_screen.dart';
 import '../progress/progress_screen.dart';
@@ -15,6 +16,13 @@ class HomeShell extends ConsumerStatefulWidget {
 
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = ref.read(authRepoProvider).currentUser?.uid;
+    if (uid != null) PushService.register(uid);
+  }
 
   @override
   Widget build(BuildContext context) {

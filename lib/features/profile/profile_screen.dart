@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -51,6 +52,20 @@ class ProfileScreen extends ConsumerWidget {
               MaterialPageRoute(builder: (_) => ProfileSetupScreen(existing: p)),
             ),
           ),
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.qr_code_2),
+          title: Text(s.myGym),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/my-gym'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.storefront),
+          title: Text(s.gymDashboard),
+          subtitle: Text(s.gymDashboardSub),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/gym'),
         ),
         const Divider(),
         ListTile(

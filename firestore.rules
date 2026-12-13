@@ -27,6 +27,50 @@ service cloud.firestore {
         allow read: if isOwner(uid);
         allow write: if false;
       }
+
+      // Written only by the claimMembership Cloud Function.
+      match /memberships/{gymId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    // ---- Gym app ----
+    function isGymOwner(gymId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/gyms/$(gymId)).data.ownerUid == request.auth.uid;
+    }
+
+    match /gyms/{gymId} {
+      allow read, delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid;
+
+      match /members/{memberId} {
+        // A linked trainee can read their own membership (to show the QR).
+        allow read: if isGymOwner(gymId)
+          || (signedIn() && resource.data.uid == request.auth.uid);
+        allow create, delete: if isGymOwner(gymId);
+        // The owner can't re-point a membership at another account.
+        allow update: if isGymOwner(gymId)
+          && request.resource.data.get('uid', null) == resource.data.get('uid', null);
+      }
+
+      match /plans/{planId} {
+        allow read, write: if isGymOwner(gymId);
+      }
+
+      match /payments/{paymentId} {
+        allow read, create: if isGymOwner(gymId);
+        allow update, delete: if false; // keep an auditable revenue history
+      }
+
+      match /checkins/{checkinId} {
+        allow read, create: if isGymOwner(gymId);
+        allow update, delete: if false;
+      }
     }
   }
 }

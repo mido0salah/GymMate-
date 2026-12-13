@@ -1,9 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { initializeApp } from "firebase-admin/app";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import * as functionsV1 from "firebase-functions/v1";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { getMessaging } from "firebase-admin/messaging";
 import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions";
 import { z } from "zod";
@@ -143,3 +145,90 @@ export const onUserDeleted = functionsV1
     await db.recursiveDelete(db.collection("users").doc(user.uid));
     logger.info("Deleted user data", { uid: user.uid });
   });
+
+// ---------------------------------------------------------------------------
+// Gym app
+// ---------------------------------------------------------------------------
+
+/**
+ * Links a gym membership to the signed-in trainee using the join code the gym
+ * gave them (`<gymId>.<memberId>.<token>`). After this the trainee sees their
+ * entry QR in the app and receives renewal reminders.
+ */
+export const claimMembership = onCall({ region: REGION }, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in first.");
+  const code = String(request.data?.code ?? "").trim();
+  const parts = code.split(".");
+  if (parts.length !== 3 || parts.some((p) => !p || p.includes("/"))) {
+    throw new HttpsError("invalid-argument", "Invalid code.");
+  }
+  const [gymId, memberId, token] = parts;
+  const gymRef = db.collection("gyms").doc(gymId);
+  const memberRef = gymRef.collection("members").doc(memberId);
+
+  await db.runTransaction(async (tx) => {
+    const [gym, member] = await Promise.all([tx.get(gymRef), tx.get(memberRef)]);
+    if (!gym.exists || !member.exists || member.get("qrToken") !== token) {
+      throw new HttpsError("not-found", "Invalid code.");
+    }
+    const linked = member.get("uid");
+    if (linked && linked !== uid) throw new HttpsError("already-exists", "Code already used.");
+    tx.update(memberRef, { uid });
+    tx.set(db.collection("users").doc(uid).collection("memberships").doc(gymId), {
+      gymId,
+      memberId,
+      gymName: gym.get("name") ?? "",
+      linkedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  return { ok: true };
+});
+
+/**
+ * Daily at 10:00 Cairo time: notifies members whose subscription ends within
+ * the next 3 days. Each member is reminded once per subscription period.
+ */
+export const renewalReminders = onSchedule(
+  { region: REGION, schedule: "0 10 * * *", timeZone: "Africa/Cairo" },
+  async () => {
+    const now = new Date();
+    const in3Days = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+    const snap = await db
+      .collectionGroup("members")
+      .where("endDate", ">", Timestamp.fromDate(now))
+      .where("endDate", "<=", Timestamp.fromDate(in3Days))
+      .get();
+
+    let sent = 0;
+    for (const doc of snap.docs) {
+      const m = doc.data();
+      const endKey = (m.endDate as Timestamp).toMillis();
+      if (!m.uid || m.reminderSentFor === endKey) continue;
+
+      const user = await db.collection("users").doc(m.uid).get();
+      const fids: string[] = user.get("fcmFids") ?? [];
+      const arabic = (user.get("languageCode") ?? "ar") === "ar";
+      const gymName = (await doc.ref.parent.parent!.get()).get("name") ?? "GymMate";
+      const days = Math.max(1, Math.ceil((endKey - now.getTime()) / (24 * 60 * 60 * 1000)));
+
+      if (fids.length > 0) {
+        const res = await getMessaging().sendEachForMulticast({
+          fids,
+          notification: arabic
+            ? { title: gymName, body: `اشتراكك هينتهي بعد ${days} يوم. جدد دلوقتي عشان متقطعش تمرينك 💪` }
+            : { title: gymName, body: `Your membership ends in ${days} day(s). Renew now to keep training 💪` },
+        });
+        sent += res.successCount;
+        // Drop installations that no longer exist.
+        const dead = fids.filter((_, i) => {
+          const code = res.responses[i].error?.code;
+          return code === "messaging/registration-token-not-registered" || code === "messaging/invalid-argument";
+        });
+        if (dead.length) await user.ref.update({ fcmFids: FieldValue.arrayRemove(...dead) });
+      }
+      await doc.ref.update({ reminderSentFor: endKey });
+    }
+    logger.info("Renewal reminders", { candidates: snap.size, sent });
+  },
+);
