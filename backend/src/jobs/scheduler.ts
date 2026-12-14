@@ -21,8 +21,20 @@ export async function runMembershipJobs(db: Db, today?: string) {
   });
 }
 
+/** Deletes data we no longer need: old read notifications, old AI logs, and dead device tokens. */
+export async function runRetentionJobs(db: Db, retentionDays: number) {
+  const cutoff = sql<Date>`now() - make_interval(days => ${retentionDays})`;
+  const [n, a, d] = await Promise.all([
+    db.deleteFrom("notifications").where((eb) => eb.or([eb.and([eb("read_at", "is not", null), eb("created_at", "<", cutoff)]), eb("created_at", "<", sql<Date>`now() - make_interval(days => ${retentionDays * 2})`)])).executeTakeFirst(),
+    db.deleteFrom("ai_requests").where("created_at", "<", cutoff).executeTakeFirst(),
+    db.deleteFrom("push_devices").where("last_seen_at", "<", cutoff).executeTakeFirst(),
+  ]);
+  return { notifications: Number(n.numDeletedRows), aiRequests: Number(a.numDeletedRows), devices: Number(d.numDeletedRows) };
+}
+
 /** Runs the jobs now and then every `everyMs`. Returns a stop function. */
-export function startScheduler(db: Db, log: FastifyBaseLogger, everyMs = 10 * 60_000): () => void {
+export function startScheduler(db: Db, log: FastifyBaseLogger, everyMs = 10 * 60_000, retentionDays = 180): () => void {
+  let lastRetention = 0;
   let stopped = false;
   const tick = async () => {
     if (stopped) return;
@@ -32,6 +44,10 @@ export function startScheduler(db: Db, log: FastifyBaseLogger, everyMs = 10 * 60
       if (r) {
         const p = await runPaymentJobs(db);
         if (p.expiredOrders || p.endedSubscriptions || p.reminders) log.info({ jobs: p }, "payment jobs");
+        if (Date.now() - lastRetention > 24 * 3600_000) {
+          lastRetention = Date.now();
+          log.info({ jobs: await runRetentionJobs(db, retentionDays) }, "retention jobs");
+        }
       }
     } catch (err) {
       log.error({ err }, "membership jobs failed");

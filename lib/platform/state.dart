@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api/api_client.dart';
 import 'api/models.dart';
+import 'auth/supabase_auth.dart';
 
 /// Server address (dev builds can set it at build time with
 /// --dart-define=API_URL=http://192.168.1.20:8080, or type it on sign-in).
@@ -20,17 +21,78 @@ class Session {
   bool get signedIn => token != null && userId != null;
 }
 
+/// Production sign-in when the build has a Supabase project; otherwise the dev email sign-in.
+final supabaseAuthProvider = Provider<SupabaseAuth>((ref) => SupabaseAuth(url: supabaseUrl, anonKey: supabaseAnonKey));
+
 class SessionNotifier extends AsyncNotifier<Session> {
-  static const _kUrl = 'api.baseUrl', _kToken = 'api.token', _kUser = 'api.userId';
+  static const _kUrl = 'api.baseUrl', _kToken = 'api.token', _kUser = 'api.userId', _kRefresh = 'api.refresh', _kExpires = 'api.expires';
+  Timer? _timer;
 
   @override
   Future<Session> build() async {
+    ref.onDispose(() => _timer?.cancel());
     final p = await SharedPreferences.getInstance();
-    return Session(
-      baseUrl: p.getString(_kUrl) ?? defaultApiUrl,
-      token: p.getString(_kToken),
-      userId: p.getString(_kUser),
-    );
+    var s = Session(baseUrl: p.getString(_kUrl) ?? defaultApiUrl, token: p.getString(_kToken), userId: p.getString(_kUser));
+    final refresh = p.getString(_kRefresh);
+    final expires = DateTime.tryParse(p.getString(_kExpires) ?? '');
+    if (s.signedIn && refresh != null && expires != null) {
+      if (expires.isBefore(DateTime.now().add(const Duration(minutes: 2)))) {
+        try {
+          s = await _store(await ref.read(supabaseAuthProvider).refresh(refresh), s.baseUrl);
+        } on ApiException catch (e) {
+          // Offline: keep the old token and try later. Refused: sign in again.
+          if (!e.isNetwork) return Session(baseUrl: s.baseUrl);
+          _schedule(DateTime.now().add(const Duration(minutes: 1)));
+        }
+      } else {
+        _schedule(expires);
+      }
+    }
+    return s;
+  }
+
+  void _schedule(DateTime expiresAt) {
+    _timer?.cancel();
+    final wait = expiresAt.difference(DateTime.now()) - const Duration(minutes: 2);
+    _timer = Timer(wait.isNegative ? Duration.zero : wait, () => refreshToken());
+  }
+
+  Future<Session> _store(AuthTokens t, String baseUrl) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kUrl, baseUrl);
+    await p.setString(_kToken, t.accessToken);
+    await p.setString(_kUser, t.userId);
+    await p.setString(_kRefresh, t.refreshToken);
+    await p.setString(_kExpires, t.expiresAt.toIso8601String());
+    _schedule(t.expiresAt);
+    return Session(baseUrl: baseUrl, token: t.accessToken, userId: t.userId);
+  }
+
+  /// Gets a new access token. Returns false when the person must sign in again.
+  Future<bool> refreshToken() async {
+    final p = await SharedPreferences.getInstance();
+    final refresh = p.getString(_kRefresh);
+    if (refresh == null) return false;
+    try {
+      state = AsyncData(await _store(await ref.read(supabaseAuthProvider).refresh(refresh), state.value?.baseUrl ?? defaultApiUrl));
+      return true;
+    } on ApiException catch (e) {
+      if (e.isNetwork) {
+        _schedule(DateTime.now().add(const Duration(minutes: 3)));
+        return false;
+      }
+      await signOut();
+      return false;
+    }
+  }
+
+  /// Production: send a one-time code to an email or phone.
+  Future<void> sendCode(String target) => ref.read(supabaseAuthProvider).sendCode(target);
+
+  /// Production: check the code and keep the session.
+  Future<void> verifyCode(String target, String code) async {
+    final t = await ref.read(supabaseAuthProvider).verify(target, code);
+    state = AsyncData(await _store(t, defaultApiUrl));
   }
 
   /// Development sign-in: the server must run with DEV_LOGIN=true.
@@ -48,9 +110,13 @@ class SessionNotifier extends AsyncNotifier<Session> {
   }
 
   Future<void> signOut() async {
+    _timer?.cancel();
     final p = await SharedPreferences.getInstance();
-    await p.remove(_kToken);
-    await p.remove(_kUser);
+    final token = p.getString(_kToken);
+    if (token != null && p.getString(_kRefresh) != null) unawaited(ref.read(supabaseAuthProvider).signOut(token));
+    for (final k in [_kToken, _kUser, _kRefresh, _kExpires]) {
+      await p.remove(k);
+    }
     state = AsyncData(Session(baseUrl: state.value?.baseUrl ?? defaultApiUrl));
   }
 }
@@ -73,7 +139,8 @@ final meProvider = FutureProvider<Me?>((ref) async {
     return Me(await ref.watch(apiProvider).get('/me') as Map<String, dynamic>);
   } on ApiException catch (e) {
     if (e.status == 401) {
-      await ref.read(sessionProvider.notifier).signOut();
+      // An expired token is refreshed (which rebuilds this provider); otherwise sign in again.
+      if (!await ref.read(sessionProvider.notifier).refreshToken()) await ref.read(sessionProvider.notifier).signOut();
       return null;
     }
     rethrow;
@@ -384,6 +451,6 @@ final myOrdersProvider = FutureProvider<List<Order>>((ref) async {
 
 /// `coach` or a gym id.
 final walletProvider = FutureProvider.family<Wallet, String>((ref, account) async {
-  final path = account == 'coach' ? '/coach/wallet' : '/gyms/$account/wallet';
+  final path = account == 'coach' ? '/coach/wallet' : account == 'seller' ? '/seller/wallet' : '/gyms/$account/wallet';
   return Wallet(await ref.watch(apiProvider).get(path) as Map<String, dynamic>);
 });

@@ -344,7 +344,7 @@ class WalletScreen extends ConsumerWidget {
     );
     if (ok != true) return;
     try {
-      final path = account == 'coach' ? '/coach/payouts' : '/gyms/$account/payouts';
+      final path = account == 'coach' ? '/coach/payouts' : account == 'seller' ? '/seller/payouts' : '/gyms/$account/payouts';
       await ref.read(apiProvider).post(path, {'amount': double.parse(amount.text.trim()), 'method': method, 'destination': dest.text.trim()});
       ref.invalidate(walletProvider(account));
       if (context.mounted) toast(context, tr(lang, 'طلب السحب اتبعت للمراجعة', 'Withdrawal requested'));
