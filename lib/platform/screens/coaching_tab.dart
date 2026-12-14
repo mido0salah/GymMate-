@@ -6,6 +6,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'chat_screen.dart';
 import 'checkin_screen.dart';
+import '../payments/payments.dart';
 
 /// Member side of coaching: my coach, invites, and finding a coach.
 class CoachingTab extends ConsumerStatefulWidget {
@@ -223,6 +224,7 @@ class _CoachDetailScreenState extends ConsumerState<CoachDetailScreen> {
         Wrap(spacing: 6, runSpacing: 6, children: [for (final s in c.specialties) Chip(label: Text(specialtyName(s, lang)))]),
         const SizedBox(height: 16),
         Text(c.bio),
+        CoachPackagesSection(coachId: c.userId),
         const SizedBox(height: 24),
         for (final m in c.modes)
           Padding(

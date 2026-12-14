@@ -12,7 +12,7 @@ The new app runs against the new GymMate server on your own computer. No account
 1. **Get the code** (in the project folder):
    ```sh
    git fetch origin
-   git checkout phase-4-gym-system
+   git checkout phase-5-payments
    ```
    (Once the pull requests are merged, use `main` instead.)
 
@@ -70,6 +70,14 @@ To try both sides at the same time, run the app on a second phone or an emulator
 5. **Yasmin Tarek** is a ready Power Zone member with an active membership, if you want to skip steps 2–3.
 6. Scanning the gym's own code from the member side (**My gym → Scan the gym code**) asks for your location, because it only works inside the gym. Allow it when asked.
 7. Notifications (bell on **Train**): membership reminders and check-in results appear there.
+
+**Paying in the app (test checkout, no real money):**
+1. As your own account, open **Coach → Karim Samir**. Under **Packages**, press **Subscribe and pay**. A test payment page opens in the browser: press **Pay**, then go back to the app. It confirms by itself in a few seconds, and Karim becomes your coach.
+2. **Me → My gym → Renew or buy online** sells the gym's online plans the same way (Yasmin is a ready member to try it with).
+3. **Me → My payments** lists everything you paid.
+4. As **Karim**, the coach dashboard has two new buttons at the top: **My packages** (add or change prices) and **Earnings** (each sale is held 7 days before it can be withdrawn; the 15% platform commission is already taken off).
+5. As **Ahmed (owner)**: **Gym dashboard → Plans**, tap a plan to sell it online or at the front desk only. The overview has **Online sales and withdrawals**.
+6. Press **Decline** on the test page to see a failed payment.
 
 ## إيقاف · Stopping
 Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.

@@ -9,6 +9,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'member_detail.dart';
 import 'my_gym_screen.dart';
+import '../payments/payments.dart';
 
 String money(num v, String currency) => '${v % 1 == 0 ? v.toInt() : v.toStringAsFixed(2)} ${currency == 'EGP' ? 'ج.م' : currency}';
 
@@ -121,6 +122,11 @@ class _Overview extends ConsumerWidget {
                 const SizedBox(width: 8),
                 StatTile(tr(lang, 'الشهر ده', 'This month'), money(rev['thisMonth'] as num, gym.currency)),
               ]),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WalletScreen(account: gym.id))),
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                label: Text(tr(lang, 'أرباح البيع أونلاين والسحب', 'Online sales and withdrawals')),
+              ),
             ],
             SectionTitle(tr(lang, 'أوقات الزحمة (آخر ٣٠ يوم)', 'Busy hours (last 30 days)')),
             SizedBox(
@@ -561,6 +567,24 @@ class _Plans extends ConsumerWidget {
     }
   }
 
+  Future<void> _toggleOnline(BuildContext context, WidgetRef ref, Plan p) async {
+    final lang = ref.read(langProvider);
+    final on = await showDialog<bool>(
+      context: context,
+      builder: (c) => SimpleDialog(title: Text(p.name(lang)), children: [
+        SimpleDialogOption(onPressed: () => Navigator.pop(c, true), child: Text(tr(lang, 'اعرضها للأعضاء يشتروها من الأبلكيشن', 'Let members buy it in the app'))),
+        SimpleDialogOption(onPressed: () => Navigator.pop(c, false), child: Text(tr(lang, 'من الريسبشن بس', 'Front desk only'))),
+      ]),
+    );
+    if (on == null || on == p.sellOnline) return;
+    try {
+      await ref.read(apiProvider).patch('/gyms/${gym.id}/plans/${p.id}', {'sellOnline': on});
+      ref.invalidate(plansProvider(gym.id));
+    } catch (e) {
+      if (context.mounted) showError(context, ref, e);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(langProvider);
@@ -578,8 +602,10 @@ class _Plans extends ConsumerWidget {
                   tr(lang, '${p.durationDays} يوم', '${p.durationDays} days'),
                   if (p.maxFreezeDays > 0) tr(lang, 'تجميد ${p.maxFreezeDays} يوم', '${p.maxFreezeDays} freeze days'),
                   if (p.visitLimit != null) tr(lang, '${p.visitLimit} زيارة', '${p.visitLimit} visits'),
+                  if (p.sellOnline) tr(lang, 'بتتباع أونلاين', 'Sold online'),
                 ].join(' · ')),
                 trailing: Text(money(p.price, gym.currency), style: Theme.of(context).textTheme.titleMedium),
+                onTap: () => _toggleOnline(context, ref, p),
               ),
             ),
         ]),

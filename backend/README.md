@@ -60,6 +60,15 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - `GET /gyms/:gymId/reports/overview`: active/expiring/expired counts, check-ins, revenue (owner or gym-wide revenue permission), busy hours and churn risk.
 - Daily membership jobs (`run_membership_jobs`) expire, unfreeze and start memberships and send 3-day reminders. They run every 10 minutes in the API (`JOBS=true`, one instance at a time through an advisory lock) or once with `npm run jobs` from a scheduler.
 
+## Payments (phase 5)
+- Providers sit behind one interface (`src/payments/provider.ts`): **Paymob** (Intention API + Unified Checkout, HMAC-verified callbacks, refunds) and a **test** checkout page for development (`PAYMENTS_PROVIDER=test`, refused in staging/production). With no provider set, checkout answers 503 `payments_unavailable`.
+- `POST /checkout` creates an order (idempotent per key) with the price and commission frozen, and returns `checkoutUrl`. The app opens it and polls `GET /me/orders/:id`.
+- `POST /payments/paymob/callback` stores every callback in `payment_events` (append-only); only verified ones change an order. Duplicates are ignored, wrong amounts are flagged, a late success after expiry still delivers.
+- Delivery: a coach package activates the coach link and adds a paid period (`coach_subscriptions`); a gym plan creates the gym member if needed and sells the membership (queued after a running one).
+- Money: `ledger_entries` (append-only) holds each coach's and gym's share, held `PAYOUT_HOLD_DAYS` before it can be withdrawn, and the platform commission (`COMMISSION_COACH`, `COMMISSION_GYM`). Payout requests reserve the amount; admins mark them sent or reject them (`/admin/payouts`). Admin refunds go through the provider and reverse the ledger and the delivery.
+- Jobs: abandoned checkouts expire after 2 hours; paid coaching periods end and remind 3 days before.
+- Paymob setup: in the dashboard set the transaction processed callback to `https://<api>/api/v1/payments/paymob/callback` and the redirection URL to `https://<api>/api/v1/payments/return`, then set the env vars in `.env.example`.
+
 ## Try it on your phone (no accounts needed)
 
 `docker compose up --build` starts Postgres and the API with `DEV_LOGIN=true`: `POST /api/v1/dev/login {"email": "..."}` returns a token for that email, and demo accounts are seeded (for example `karim.samir@demo.gymmate.app`, a published coach, and `ahmed.fathy@demo.gymmate.app`, owner of the Power Zone gym). Dev sign-in refuses to start unless `NODE_ENV=development`, so it can't be switched on in staging or production.

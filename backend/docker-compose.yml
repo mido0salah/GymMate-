@@ -26,6 +26,8 @@ services:
       DATABASE_URL: postgres://gymmate:gymmate@db:5432/gymmate_dev
       SUPABASE_JWT_SECRET: local-dev-secret-not-for-production-0001
       DEV_LOGIN: "true"
+      # Test checkout page instead of Paymob: no real money moves.
+      PAYMENTS_PROVIDER: test
       LOG_LEVEL: info
     ports: ["8080:8080"]
     # Migrates, adds demo gyms/coaches once, then starts the API.

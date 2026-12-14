@@ -365,6 +365,7 @@ export interface MembershipPlansTable {
   max_freeze_days: Generated<number>;
   visit_limit: number | null;
   status: Generated<"active" | "archived">;
+  sell_online: Generated<boolean>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -452,7 +453,104 @@ export interface NotificationsTable {
   created_at: Timestamp;
 }
 
+export type Money = ColumnType<string, number | string, number | string>;
+export interface CoachPackagesTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  title_en: string;
+  title_ar: string;
+  description: Generated<string>;
+  mode: Generated<"online" | "in_gym">;
+  duration_days: number;
+  price: Money;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export type OrderStatus = "pending" | "paid" | "failed" | "expired" | "refunded";
+export interface OrdersTable {
+  id: Generated<string>;
+  user_id: string;
+  kind: "coach_package" | "gym_plan";
+  coach_package_id: string | null;
+  plan_id: string | null;
+  payee_type: "coach" | "gym";
+  payee_id: string;
+  title: string;
+  amount: Money;
+  currency: Generated<string>;
+  commission_rate: Money;
+  commission_amount: Money;
+  payee_amount: Money;
+  status: Generated<OrderStatus>;
+  provider: "paymob" | "test";
+  provider_ref: string | null;
+  provider_txn_id: string | null;
+  checkout_url: string | null;
+  idempotency_key: string;
+  failure_reason: string | null;
+  paid_at: Date | null;
+  refunded_at: Date | null;
+  fulfilled_ref: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface PaymentEventsTable {
+  id: Generated<string>;
+  provider: string;
+  order_id: string | null;
+  txn_id: string | null;
+  type: string;
+  success: boolean | null;
+  verified: boolean;
+  payload: Json;
+  received_at: Timestamp;
+}
+export interface CoachSubscriptionsTable {
+  id: Generated<string>;
+  coach_client_id: string;
+  package_id: string;
+  order_id: string;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  status: Generated<"active" | "ended" | "refunded">;
+  created_at: Timestamp;
+}
+export type AccountType = "coach" | "gym" | "platform";
+export interface LedgerEntriesTable {
+  id: Generated<string>;
+  account_type: AccountType;
+  account_id: string | null;
+  order_id: string | null;
+  payout_id: string | null;
+  kind: "sale" | "commission" | "refund" | "payout" | "payout_reversal";
+  amount: Money;
+  available_at: Timestamp;
+  created_at: Timestamp;
+}
+export interface PayoutsTable {
+  id: Generated<string>;
+  account_type: "coach" | "gym";
+  account_id: string;
+  amount: Money;
+  method: "instapay" | "bank_transfer" | "mobile_wallet";
+  destination: string;
+  status: Generated<"requested" | "paid" | "rejected">;
+  reference: string | null;
+  note: string | null;
+  requested_by: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
 export interface DB {
+  coach_packages: CoachPackagesTable;
+  orders: OrdersTable;
+  payment_events: PaymentEventsTable;
+  coach_subscriptions: CoachSubscriptionsTable;
+  ledger_entries: LedgerEntriesTable;
+  payouts: PayoutsTable;
   membership_plans: MembershipPlansTable;
   gym_members: GymMembersTable;
   memberships: MembershipsTable;

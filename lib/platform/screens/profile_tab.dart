@@ -7,6 +7,7 @@ import '../gym/my_gym_screen.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'profile_setup_screen.dart';
+import '../payments/payments.dart';
 
 class ProfileTab extends ConsumerWidget {
   const ProfileTab({super.key});
@@ -64,6 +65,14 @@ class ProfileTab extends ConsumerWidget {
           subtitle: Text(tr(lang, 'اشتراكك وكود الدخول', 'Your membership and entry code')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGymScreen())),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.receipt_long),
+          title: Text(tr(lang, 'مدفوعاتي', 'My payments')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyOrdersScreen())),
         ),
       ),
       if (roles.intersection({'gym_owner', 'gym_manager', 'receptionist', 'branch_manager', 'gym_coach'}).isNotEmpty)

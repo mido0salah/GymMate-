@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../db/database.js";
+import { runPaymentJobs } from "../services/payments.js";
 
 const LOCK_ID = 727_001; // advisory lock: one runner at a time across instances
 
@@ -28,6 +29,10 @@ export function startScheduler(db: Db, log: FastifyBaseLogger, everyMs = 10 * 60
     try {
       const r = await runMembershipJobs(db);
       if (r && (r.activated || r.expired || r.unfrozen || r.reminded)) log.info({ jobs: r }, "membership jobs");
+      if (r) {
+        const p = await runPaymentJobs(db);
+        if (p.expiredOrders || p.endedSubscriptions || p.reminders) log.info({ jobs: p }, "payment jobs");
+      }
     } catch (err) {
       log.error({ err }, "membership jobs failed");
     }

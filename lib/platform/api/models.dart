@@ -251,6 +251,7 @@ class Plan {
   int get maxFreezeDays => json['maxFreezeDays'] as int;
   int? get visitLimit => json['visitLimit'] as int?;
   String get status => json['status'] as String;
+  bool get sellOnline => json['sellOnline'] as bool? ?? false;
 }
 
 class GymMember {
@@ -287,4 +288,68 @@ class AppNotification {
   String get body => json['body'] as String;
   bool get read => json['read'] as bool? ?? false;
   DateTime get createdAt => _t(json['createdAt'])!;
+}
+
+// ------------------------------------------------------------------ payments
+
+class CoachPackage {
+  CoachPackage(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String get coachUserId => json['coachUserId'] as String;
+  String title(String lang) => (lang == 'ar' ? json['titleAr'] : json['titleEn']) as String;
+  String get titleEn => json['titleEn'] as String;
+  String get titleAr => json['titleAr'] as String;
+  String get description => json['description'] as String? ?? '';
+  String get mode => json['mode'] as String;
+  int get durationDays => json['durationDays'] as int;
+  double get price => _d(json['price'])!;
+  String get status => json['status'] as String;
+}
+
+class OnlinePlan {
+  OnlinePlan(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String name(String lang) => (lang == 'ar' ? json['nameAr'] : json['nameEn']) as String;
+  int get durationDays => json['durationDays'] as int;
+  double get price => _d(json['price'])!;
+  int? get visitLimit => json['visitLimit'] as int?;
+}
+
+class Order {
+  Order(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String get kind => json['kind'] as String;
+  String get title => json['title'] as String;
+  double get amount => _d(json['amount'])!;
+  String get status => json['status'] as String;
+  String? get checkoutUrl => json['checkoutUrl'] as String?;
+  String? get failureReason => json['failureReason'] as String?;
+  bool get delivered => json['delivered'] as bool? ?? false;
+  DateTime get createdAt => _t(json['createdAt'])!;
+  DateTime? get paidAt => _t(json['paidAt']);
+  bool get isFinal => status != 'pending';
+}
+
+class LedgerEntry {
+  LedgerEntry(this.json);
+  final Map<String, dynamic> json;
+  String get kind => json['kind'] as String;
+  double get amount => _d(json['amount'])!;
+  String? get title => json['title'] as String?;
+  DateTime get availableAt => _t(json['availableAt'])!;
+  DateTime get createdAt => _t(json['createdAt'])!;
+}
+
+class Wallet {
+  Wallet(this.json);
+  final Map<String, dynamic> json;
+  double get available => _d(json['available'])!;
+  double get pending => _d(json['pending'])!;
+  double get lifetimeSales => _d(json['lifetimeSales'])!;
+  int get holdDays => json['holdDays'] as int;
+  Map<String, dynamic>? get openPayout => json['openPayout'] as Map<String, dynamic>?;
+  List<LedgerEntry> get entries => [for (final e in json['entries'] as List) LedgerEntry(e as Map<String, dynamic>)];
 }

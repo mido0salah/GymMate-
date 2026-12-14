@@ -132,6 +132,21 @@ await db.transaction().execute(async (tx) => {
   }
   console.log(`seeded ${members} gym members with memberships, payments and check-ins`);
 });
+
+// Things to buy in the app: coaching packages and gym plans sold online.
+await db.transaction().execute(async (tx) => {
+  const coachIds = [ids[2]!, ids[6]!];
+  const have = await tx.selectFrom("coach_packages").select("id").where("coach_user_id", "in", coachIds).executeTakeFirst();
+  if (have) return;
+  await tx.insertInto("coach_packages").values([
+    { coach_user_id: ids[2]!, title_en: "Monthly strength coaching", title_ar: "متابعة قوة شهرية", description: "A program built for you, updated every week, chat and weekly check-ins.", mode: "online", duration_days: 30, price: 1200 },
+    { coach_user_id: ids[2]!, title_en: "3-month powerlifting block", title_ar: "برنامج باورليفتنج ٣ شهور", description: "Peaking block for your first meet, video form reviews.", mode: "online", duration_days: 90, price: 3000 },
+    { coach_user_id: ids[6]!, title_en: "Fat loss month", title_ar: "شهر تخسيس", description: "Egyptian meal plan, home or gym workouts, weekly check-in.", mode: "online", duration_days: 30, price: 900 },
+  ]).execute();
+  const gymIds = (await tx.selectFrom("gyms").select("id").where("slug", "in", gyms.map((x) => x.slug)).execute()).map((g) => g.id);
+  if (gymIds.length) await tx.updateTable("membership_plans").set({ sell_online: true }).where("gym_id", "in", gymIds).where("name_en", "in", ["Monthly", "3 months"]).execute();
+  console.log("seeded coaching packages and online gym plans");
+});
 await db.destroy();
 
 /** Small deterministic PRNG so demo data looks the same on every machine. */

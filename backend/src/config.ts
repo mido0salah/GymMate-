@@ -24,6 +24,20 @@ const Env = z
     QR_SECRET: z.string().min(32).optional(),
     /** Run membership status jobs (expiry, freezes, reminders) in this process. */
     JOBS: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+    /** Public https URL of this API (payment callbacks and return page). */
+    PUBLIC_API_URL: z.string().url().optional(),
+    /** `paymob` for real payments; `test` (development/test only) for a fake checkout page. Unset: payments off. */
+    PAYMENTS_PROVIDER: z.enum(["paymob", "test"]).optional(),
+    PAYMOB_SECRET_KEY: z.string().min(10).optional(),
+    PAYMOB_PUBLIC_KEY: z.string().min(10).optional(),
+    PAYMOB_HMAC_SECRET: z.string().min(10).optional(),
+    /** Comma-separated integration ids (card, wallet, ...). */
+    PAYMOB_INTEGRATION_IDS: z.string().regex(/^\d+(,\d+)*$/).optional(),
+    /** Platform commission on coach sales and gym sales (0.15 = 15%). */
+    COMMISSION_COACH: z.coerce.number().min(0).max(0.5).default(0.15),
+    COMMISSION_GYM: z.coerce.number().min(0).max(0.5).default(0.05),
+    /** Days a sale is held (refund window) before it can be paid out. */
+    PAYOUT_HOLD_DAYS: z.coerce.number().int().min(0).max(60).default(7),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .refine((e) => e.SUPABASE_URL || e.SUPABASE_JWT_SECRET, {
@@ -47,5 +61,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (parsed.data.DEV_LOGIN && (parsed.data.NODE_ENV !== "development" || !parsed.data.SUPABASE_JWT_SECRET)) {
     throw new Error("DEV_LOGIN works only with NODE_ENV=development and SUPABASE_JWT_SECRET.");
   }
-  return parsed.data;
+  const d = parsed.data;
+  if (d.PAYMENTS_PROVIDER === "test" && !["development", "test"].includes(d.NODE_ENV)) {
+    throw new Error("PAYMENTS_PROVIDER=test works only in development and test.");
+  }
+  if (d.PAYMENTS_PROVIDER === "paymob" && !(d.PAYMOB_SECRET_KEY && d.PAYMOB_PUBLIC_KEY && d.PAYMOB_HMAC_SECRET && d.PAYMOB_INTEGRATION_IDS && d.PUBLIC_API_URL)) {
+    throw new Error("PAYMENTS_PROVIDER=paymob needs PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_HMAC_SECRET, PAYMOB_INTEGRATION_IDS and PUBLIC_API_URL.");
+  }
+  return d;
 }

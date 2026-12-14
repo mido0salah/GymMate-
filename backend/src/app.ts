@@ -37,6 +37,10 @@ import { EventHub } from "./lib/events.js";
 import { gymOpsRoutes } from "./routes/gym-ops.js";
 import { myGymRoutes } from "./routes/my-gyms.js";
 import { startScheduler } from "./jobs/scheduler.js";
+import { paymentRoutes } from "./routes/payments.js";
+import type { PaymentProvider } from "./payments/provider.js";
+import { PaymobProvider } from "./payments/paymob.js";
+import { TestProvider } from "./payments/test-provider.js";
 import { randomBytes } from "node:crypto";
 import { MemoryStorage, SupabaseStorage, type ObjectStorage } from "./lib/storage.js";
 
@@ -52,7 +56,20 @@ export function storageFor(config: Config): ObjectStorage | null {
   return config.NODE_ENV === "test" || config.NODE_ENV === "development" ? new MemoryStorage() : null;
 }
 
-export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean; jobs?: boolean } = {}) {
+export function paymentProviderFor(config: Config): PaymentProvider | null {
+  if (config.PAYMENTS_PROVIDER === "test") return new TestProvider();
+  if (config.PAYMENTS_PROVIDER === "paymob") {
+    const base = config.PUBLIC_API_URL!.replace(/\/$/, "");
+    return new PaymobProvider({
+      secretKey: config.PAYMOB_SECRET_KEY!, publicKey: config.PAYMOB_PUBLIC_KEY!, hmacSecret: config.PAYMOB_HMAC_SECRET!,
+      integrationIds: config.PAYMOB_INTEGRATION_IDS!.split(",").map(Number),
+      notificationUrl: `${base}/api/v1/payments/paymob/callback`, redirectionUrl: `${base}/api/v1/payments/return`,
+    });
+  }
+  return null;
+}
+
+export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean; jobs?: boolean; payments?: PaymentProvider | null } = {}) {
   const storage = opts.storage !== undefined ? opts.storage : storageFor(config);
   const app = Fastify({
     logger: {
@@ -155,6 +172,10 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(chatRoutes, { db, events });
       await v1.register(gymOpsRoutes, { db, qrSecret });
       await v1.register(myGymRoutes, { db, qrSecret });
+      await v1.register(paymentRoutes, {
+        db, provider: opts.payments !== undefined ? opts.payments : paymentProviderFor(config), publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, ""),
+        settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, holdDays: config.PAYOUT_HOLD_DAYS },
+      });
       if (config.DEV_LOGIN && config.SUPABASE_JWT_SECRET) await v1.register(devRoutes, { db, secret: config.SUPABASE_JWT_SECRET });
       // The member's own data under /me, and the same read endpoints for
       // their coaches under /coach/clients/:clientId.

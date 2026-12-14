@@ -359,3 +359,31 @@ final gymMemberProvider = FutureProvider.family<GymMember, ({String gymId, Strin
 final gymReportProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, gymId) async {
   return await ref.watch(apiProvider).get('/gyms/$gymId/reports/overview') as Map<String, dynamic>;
 });
+
+// ------------------------------------------------------------------ payments
+
+final coachPackagesProvider = FutureProvider.family<(List<CoachPackage>, bool), String>((ref, coachId) async {
+  final r = await ref.watch(apiProvider).get('/coaches/$coachId/packages') as Map;
+  return ([for (final x in r['items'] as List) CoachPackage(x as Map<String, dynamic>)], r['paymentsEnabled'] as bool);
+});
+
+final myPackagesProvider = FutureProvider<List<CoachPackage>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/coach/packages') as Map;
+  return [for (final x in r['items'] as List) CoachPackage(x as Map<String, dynamic>)];
+});
+
+final onlinePlansProvider = FutureProvider.family<(List<OnlinePlan>, bool), String>((ref, gymId) async {
+  final r = await ref.watch(apiProvider).get('/gyms/$gymId/online-plans') as Map;
+  return ([for (final x in r['items'] as List) OnlinePlan(x as Map<String, dynamic>)], r['paymentsEnabled'] as bool);
+});
+
+final myOrdersProvider = FutureProvider<List<Order>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/me/orders', query: {'limit': 50}) as Map;
+  return [for (final x in r['items'] as List) Order(x as Map<String, dynamic>)];
+});
+
+/// `coach` or a gym id.
+final walletProvider = FutureProvider.family<Wallet, String>((ref, account) async {
+  final path = account == 'coach' ? '/coach/wallet' : '/gyms/$account/wallet';
+  return Wallet(await ref.watch(apiProvider).get(path) as Map<String, dynamic>);
+});
