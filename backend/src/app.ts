@@ -24,6 +24,12 @@ import { gymRoutes } from "./routes/gyms.js";
 import { staffRoutes } from "./routes/staff.js";
 import { flagRoutes } from "./routes/flags.js";
 import { adminRoutes } from "./routes/admin.js";
+import { exerciseRoutes } from "./routes/exercises.js";
+import { programRoutes } from "./routes/programs.js";
+import { workoutRoutes } from "./routes/workouts.js";
+import { progressRoutes } from "./routes/progress.js";
+import { photoRoutes } from "./routes/photos.js";
+import { MemoryStorage, SupabaseStorage, type ObjectStorage } from "./lib/storage.js";
 
 const PG_ERRORS: Record<string, [number, string, string]> = {
   "23505": [409, "conflict", "This already exists"],
@@ -32,7 +38,13 @@ const PG_ERRORS: Record<string, [number, string, string]> = {
   "22P02": [400, "invalid_request", "Malformed value"],
 };
 
-export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier } = {}) {
+export function storageFor(config: Config): ObjectStorage | null {
+  if (config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY) return new SupabaseStorage(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY);
+  return config.NODE_ENV === "test" || config.NODE_ENV === "development" ? new MemoryStorage() : null;
+}
+
+export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null } = {}) {
+  const storage = opts.storage !== undefined ? opts.storage : storageFor(config);
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
@@ -112,6 +124,11 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(staffRoutes, { db });
       await v1.register(flagRoutes, { db });
       await v1.register(adminRoutes, { db });
+      await v1.register(exerciseRoutes, { db });
+      await v1.register(programRoutes, { db });
+      await v1.register(workoutRoutes, { db });
+      await v1.register(progressRoutes, { db });
+      await v1.register(photoRoutes, { db, storage });
     },
     { prefix: "/api/v1" },
   );

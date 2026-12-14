@@ -15,7 +15,8 @@
     "openapi": "tsx src/scripts/openapi.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "grant-role": "tsx src/scripts/grant-role.ts"
+    "grant-role": "tsx src/scripts/grant-role.ts",
+    "setup-storage": "tsx src/scripts/setup-storage.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

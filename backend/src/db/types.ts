@@ -132,7 +132,147 @@ export interface PushDevicesTable {
   created_at: Timestamp;
 }
 
+type Num = ColumnType<string, number | string, number | string>;
+type NumNull = ColumnType<string | null, number | string | null | undefined, number | string | null>;
+type DateStr = ColumnType<string, string, string>;
+
+export interface ExercisesTable {
+  id: Generated<string>;
+  slug: string;
+  name_en: string;
+  name_ar: string;
+  primary_muscle: string;
+  secondary_muscles: Generated<string[]>;
+  equipment: string;
+  mechanic: Generated<string>;
+  tracked_movement: string | null;
+  camera_view: "front" | "side" | null;
+  instructions_en: Generated<string>;
+  instructions_ar: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface WorkoutProgramsTable {
+  id: Generated<string>;
+  owner_user_id: string | null;
+  created_by: string | null;
+  source: "template" | "self" | "coach" | "ai";
+  template_id: string | null;
+  title_en: string;
+  title_ar: string;
+  level: "beginner" | "intermediate" | "advanced" | null;
+  goal: "lose_fat" | "build_muscle" | "tone" | "maintain" | null;
+  is_active: Generated<boolean>;
+  version: Generated<number>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface WorkoutDaysTable {
+  id: Generated<string>;
+  program_id: string;
+  day_index: number;
+  title_en: string;
+  title_ar: string;
+}
+
+export interface WorkoutExercisesTable {
+  id: Generated<string>;
+  day_id: string;
+  exercise_id: string;
+  position: number;
+  target_sets: number;
+  target_reps_min: number;
+  target_reps_max: number;
+  target_weight_kg: NumNull;
+  rest_seconds: number | null;
+  notes: Generated<string>;
+}
+
+export interface WorkoutSessionsTable {
+  id: Generated<string>;
+  user_id: string;
+  client_id: string;
+  program_id: string | null;
+  day_id: string | null;
+  gym_id: string | null;
+  started_at: Timestamp;
+  ended_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+  perceived_effort: number | null;
+  notes: Generated<string>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface WorkoutSetsTable {
+  id: Generated<string>;
+  session_id: string;
+  exercise_id: string;
+  set_index: number;
+  reps: number | null;
+  weight_kg: NumNull;
+  duration_s: number | null;
+  rpe: NumNull;
+  is_warmup: Generated<boolean>;
+  ai_reps: number | null;
+  ai_bad_reps: number | null;
+  ai_form_score: number | null;
+  ai_confidence: NumNull;
+  ai_model: string | null;
+  completed_at: ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
+}
+
+export interface PersonalRecordsTable {
+  id: Generated<string>;
+  user_id: string;
+  exercise_id: string;
+  kind: "estimated_1rm" | "max_weight" | "max_reps" | "max_volume";
+  value: Num;
+  session_id: string | null;
+  achieved_at: Timestamp;
+  created_at: Timestamp;
+}
+
+export interface MeasurementsTable {
+  id: Generated<string>;
+  user_id: string;
+  measured_on: DateStr;
+  weight_kg: NumNull;
+  body_fat_pct: NumNull;
+  waist_cm: NumNull;
+  chest_cm: NumNull;
+  hips_cm: NumNull;
+  arm_cm: NumNull;
+  thigh_cm: NumNull;
+  notes: Generated<string>;
+  created_at: Timestamp;
+}
+
+export interface ProgressPhotosTable {
+  id: Generated<string>;
+  user_id: string;
+  storage_path: string;
+  content_type: string;
+  bytes: number;
+  pose: Generated<"front" | "side" | "back" | "other">;
+  taken_on: DateStr;
+  visibility: Generated<"private" | "coaches" | "gym_coaches" | "public">;
+  status: Generated<"pending" | "ready">;
+  created_at: Timestamp;
+}
+
 export interface DB {
+  exercises: ExercisesTable;
+  workout_programs: WorkoutProgramsTable;
+  workout_days: WorkoutDaysTable;
+  workout_exercises: WorkoutExercisesTable;
+  workout_sessions: WorkoutSessionsTable;
+  workout_sets: WorkoutSetsTable;
+  personal_records: PersonalRecordsTable;
+  current_personal_records: PersonalRecordsTable;
+  measurements: MeasurementsTable;
+  progress_photos: ProgressPhotosTable;
   users: UsersTable;
   profiles: ProfilesTable;
   gyms: GymsTable;
