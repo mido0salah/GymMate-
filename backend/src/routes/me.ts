@@ -2,6 +2,9 @@ import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Db } from "../db/database.js";
 import { errorResponses } from "./schemas.js";
+import type { ObjectStorage } from "../lib/storage.js";
+import { badRequest } from "../lib/errors.js";
+import { deleteAccount, deletionBlockers, exportData, type AuthAdmin } from "../services/account.js";
 
 const ProfileIn = z
   .object({
@@ -40,7 +43,29 @@ const MeOut = z.object({
   roles: z.array(z.object({ role: z.string(), gymId: z.string().nullable(), branchId: z.string().nullable() })),
 });
 
-export const meRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const meRoutes: FastifyPluginAsyncZod<{ db: Db; storage?: ObjectStorage | null; authAdmin?: AuthAdmin | null }> = async (app, { db, storage = null, authAdmin = null }) => {
+  // ---------------------------------------------------------------- privacy
+  app.get("/me/export", { schema: { tags: ["me"], summary: "Download everything we hold about me (JSON)" } }, async (req, reply) => {
+    const data = await exportData(db, req.user.id);
+    return reply.header("content-disposition", `attachment; filename="gymmate-${new Date().toISOString().slice(0, 10)}.json"`).header("cache-control", "no-store").send(data);
+  });
+
+  const Blocker = z.object({ code: z.string(), en: z.string(), ar: z.string() });
+  app.get("/me/deletion-check", { schema: { tags: ["me"], summary: "Can I delete my account now", response: { 200: z.object({ canDelete: z.boolean(), blockers: z.array(Blocker) }) } } }, async (req) => {
+    const blockers = await deletionBlockers(db, req.user.id);
+    return { canDelete: blockers.length === 0, blockers };
+  });
+
+  app.post(
+    "/me/delete",
+    { schema: { tags: ["me"], summary: "Delete my account and personal data", body: z.object({ confirm: z.string() }), response: { 204: z.null(), ...errorResponses } } },
+    async (req, reply) => {
+      if (req.body.confirm !== "DELETE") throw badRequest('Send {"confirm": "DELETE"}');
+      await deleteAccount(db, storage, req.user.id, req.auditCtx, authAdmin, (msg, err) => req.log.warn({ err }, msg));
+      return reply.code(204).send(null);
+    },
+  );
+
   app.addHook("onRequest", app.authenticate);
 
   const loadProfile = async (userId: string) => {

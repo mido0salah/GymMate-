@@ -106,4 +106,4 @@ CI (`.github/workflows/ci.yml`) runs all three on every pull request.
 
 ## Try the new platform on your phone
 
-See [docs/TRY_ON_PHONE.md](docs/TRY_ON_PHONE.md): `docker compose up --build` in `backend/`, then `flutter run -t lib/main_platform.dart`. The app in `lib/platform/` uses the new API (programs, workouts with camera tracking and offline sync, progress, coaching, chat). `lib/main.dart` is still the Firebase build.
+Releasing to the stores: [docs/RELEASE.md](docs/RELEASE.md). See [docs/TRY_ON_PHONE.md](docs/TRY_ON_PHONE.md): `docker compose up --build` in `backend/`, then `flutter run -t lib/main_platform.dart`. The app in `lib/platform/` uses the new API (programs, workouts with camera tracking and offline sync, progress, coaching, chat). `lib/main.dart` is still the Firebase build.

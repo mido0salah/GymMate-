@@ -636,7 +636,61 @@ export interface ShopOrderItemsTable {
   unit_price: Money;
   quantity: number;
 }
+export interface PostsTable {
+  id: Generated<string>;
+  author_user_id: string;
+  gym_id: string | null;
+  kind: Generated<"text" | "workout" | "record" | "progress">;
+  body: Generated<string>;
+  attachment: ColumnType<unknown | null, string | null | undefined, string | null>;
+  like_count: Generated<number>;
+  comment_count: Generated<number>;
+  status: Generated<"visible" | "hidden" | "removed">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface PostLikesTable {
+  post_id: string;
+  user_id: string;
+  created_at: Timestamp;
+}
+export interface PostCommentsTable {
+  id: Generated<string>;
+  post_id: string;
+  author_user_id: string;
+  body: string;
+  status: Generated<"visible" | "hidden" | "removed">;
+  created_at: Timestamp;
+}
+export interface FollowsTable {
+  follower_id: string;
+  followee_id: string;
+  created_at: Timestamp;
+}
+export interface UserBlocksTable {
+  blocker_id: string;
+  blocked_id: string;
+  created_at: Timestamp;
+}
+export interface ContentReportsTable {
+  id: Generated<string>;
+  reporter_id: string;
+  target_type: "post" | "comment" | "user";
+  target_id: string;
+  reason: "spam" | "harassment" | "nudity" | "hate" | "dangerous_advice" | "selling" | "other";
+  note: Generated<string>;
+  status: Generated<"open" | "actioned" | "dismissed">;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  created_at: Timestamp;
+}
 export interface DB {
+  posts: PostsTable;
+  post_likes: PostLikesTable;
+  post_comments: PostCommentsTable;
+  follows: FollowsTable;
+  user_blocks: UserBlocksTable;
+  content_reports: ContentReportsTable;
   sellers: SellersTable;
   products: ProductsTable;
   shop_orders: ShopOrdersTable;

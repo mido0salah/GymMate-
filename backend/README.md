@@ -83,6 +83,24 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - Sellers: products CRUD, orders, status moves (paid → preparing/shipped → delivered), cancel with a full refund, wallet and payouts. They share the order, ledger and payout system with coaches and gyms; the commission (`COMMISSION_SHOP`) is taken on goods only, not on delivery.
 - Stock comes back when a payment fails, expires or is refunded, and is taken again if a late success arrives.
 
+## Community (phase 8)
+- Behind the `community` flag (403 `community_closed` when off); `GET /community/status` tells the app whether it's open and which gyms the user can post to.
+- `GET /community/feed?scope=all|following|gym|user`: newest first, cursor-paged. Gym posts are visible only to that gym's members and staff. Blocked people (either direction) never see each other.
+- Posts (text, or a workout/record/progress summary card), likes, comments, follows, blocks. Authors can delete their posts and comments on them. Links are refused; 20 posts and 200 comments a day per person.
+- Reports (`POST /community/reports`): three different people reporting a post or comment hides it until a moderator decides. Moderators (`platform.moderate`, given to super and support admins) use `GET /admin/reports` and `POST /admin/reports/:id/resolve` (remove, restore, dismiss).
+- Likes, comments and new followers send notifications.
+
+## Privacy and hardening (phase 9)
+- `GET /me/export`: everything we hold about the person as one JSON file (push tokens, storage paths and payment links left out).
+- `GET /me/deletion-check` and `POST /me/delete {"confirm":"DELETE"}`: in-app account deletion, which Google Play and the App Store require. Health, training, community and chat data are deleted, progress photos are removed from storage, and the Supabase sign-in is deleted (with `SUPABASE_SERVICE_ROLE_KEY`). Payments, the ledger, the audit log and a gym's own member record stay, without the person's identity. Gym owners, sellers with open orders and anyone with unpaid earnings must settle those first.
+- `MIN_APP_VERSION`: phones older than this get 426 `update_required` and the app shows an update screen. Requests without `x-app-version` (web, scripts) are not affected.
+- Retention: once a day the job runner deletes read notifications and AI logs older than `RETENTION_DAYS` (default 180), unread notifications after twice that, and push tokens not seen for that long.
+- Already in place from earlier phases: per-token rate limiting, helmet headers, CORS allow-list, 1 MB body limit, structured logs with secrets redacted, Sentry, row-level security on every table (the API is the only client), append-only payment and check-in tables, audit log on every change.
+
+## Web dashboard
+- The Flutter app also builds for the web (`flutter build web -t lib/main_platform.dart --no-web-resources-cdn`), which serves as the gym dashboard and the platform admin console (`Me → Admin console` for super and support admins).
+- `CORS_ORIGINS` must list the dashboard's address. `CORS_ORIGINS=*` is accepted only with `NODE_ENV=development` (docker compose uses it so `flutter run -d chrome` works from any local port).
+
 ## Try it on your phone (no accounts needed)
 
 `docker compose up --build` starts Postgres and the API with `DEV_LOGIN=true`: `POST /api/v1/dev/login {"email": "..."}` returns a token for that email, and demo accounts are seeded (for example `karim.samir@demo.gymmate.app`, a published coach, and `ahmed.fathy@demo.gymmate.app`, owner of the Power Zone gym). Dev sign-in refuses to start unless `NODE_ENV=development`, so it can't be switched on in staging or production.
