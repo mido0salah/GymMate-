@@ -1,0 +1,119 @@
+import Fastify, { type FastifyError } from "fastify";
+import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import swagger from "@fastify/swagger";
+import swaggerUi from "@fastify/swagger-ui";
+import * as Sentry from "@sentry/node";
+import { randomUUID } from "node:crypto";
+import {
+  hasZodFastifySchemaValidationErrors,
+  jsonSchemaTransform,
+  serializerCompiler,
+  validatorCompiler,
+  type ZodTypeProvider,
+} from "fastify-type-provider-zod";
+import type { Config } from "./config.js";
+import type { Db } from "./db/database.js";
+import { authPlugin } from "./auth/plugin.js";
+import { createVerifier, type TokenVerifier } from "./auth/jwt.js";
+import { ApiError } from "./lib/errors.js";
+import { healthRoutes } from "./routes/health.js";
+import { meRoutes } from "./routes/me.js";
+import { gymRoutes } from "./routes/gyms.js";
+import { staffRoutes } from "./routes/staff.js";
+import { flagRoutes } from "./routes/flags.js";
+import { adminRoutes } from "./routes/admin.js";
+
+const PG_ERRORS: Record<string, [number, string, string]> = {
+  "23505": [409, "conflict", "This already exists"],
+  "23503": [400, "invalid_reference", "A referenced record doesn't exist"],
+  "23514": [400, "invalid_request", "A value is out of the allowed range"],
+  "22P02": [400, "invalid_request", "Malformed value"],
+};
+
+export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier } = {}) {
+  const app = Fastify({
+    logger: {
+      level: config.LOG_LEVEL,
+      redact: { paths: ["req.headers.authorization", "req.headers.cookie", "*.password", "*.token"], censor: "[redacted]" },
+    },
+    genReqId: (req) => (req.headers["x-request-id"] as string | undefined)?.slice(0, 64) || randomUUID(),
+    trustProxy: true,
+    bodyLimit: 1_000_000,
+  }).withTypeProvider<ZodTypeProvider>();
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  await app.register(helmet, { contentSecurityPolicy: false });
+  const origins = config.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
+  await app.register(cors, { origin: origins.length ? origins : false, credentials: true });
+  await app.register(rateLimit, {
+    max: config.RATE_LIMIT_PER_MINUTE,
+    timeWindow: "1 minute",
+    // Per signed-in token when present, otherwise per IP.
+    keyGenerator: (req) => req.headers.authorization?.slice(-32) ?? req.ip,
+    errorResponseBuilder: (_req, ctx) => ({
+      statusCode: 429,
+      error: { code: "rate_limited", message: `Too many requests, retry in ${Math.ceil(ctx.ttl / 1000)}s` },
+    }),
+  });
+
+  await app.register(swagger, {
+    openapi: {
+      info: {
+        title: "GymMate API",
+        version: "1.0.0",
+        description:
+          "All endpoints are under /api/v1 and need `Authorization: Bearer <Supabase access token>`. " +
+          "Errors look like `{ error: { code, message, details? } }`. Lists use cursor pagination.",
+      },
+      components: { securitySchemes: { bearer: { type: "http", scheme: "bearer", bearerFormat: "JWT" } } },
+      security: [{ bearer: [] }],
+    },
+    transform: jsonSchemaTransform,
+  });
+  await app.register(swaggerUi, { routePrefix: "/api/docs" });
+
+  app.setErrorHandler((err: FastifyError & { code?: string }, req, reply) => {
+    if (err instanceof ApiError) {
+      return reply.code(err.statusCode).send({ error: { code: err.code, message: err.message, details: err.details } });
+    }
+    if (hasZodFastifySchemaValidationErrors(err)) {
+      return reply.code(400).send({
+        error: { code: "invalid_request", message: "Some fields are invalid", details: err.validation.map((v) => ({ path: v.instancePath, message: v.message })) },
+      });
+    }
+    if (err.statusCode === 429) return reply.code(429).send(err);
+    const pg = err.code ? PG_ERRORS[err.code] : undefined;
+    if (pg) {
+      req.log.warn({ err }, "database constraint");
+      return reply.code(pg[0]).send({ error: { code: pg[1], message: pg[2] } });
+    }
+    if (err.statusCode && err.statusCode < 500) {
+      return reply.code(err.statusCode).send({ error: { code: "invalid_request", message: err.message } });
+    }
+    req.log.error({ err }, "unhandled error");
+    Sentry.captureException(err, { tags: { requestId: String(req.id) } });
+    return reply.code(500).send({ error: { code: "internal", message: "Something went wrong. Try again." } });
+  });
+
+  app.addHook("onSend", async (req, reply) => {
+    reply.header("x-request-id", req.id);
+  });
+
+  await app.register(authPlugin, { db, verify: opts.verify ?? createVerifier(config) });
+  await app.register(healthRoutes, { db });
+  await app.register(
+    async (v1) => {
+      await v1.register(meRoutes, { db });
+      await v1.register(gymRoutes, { db });
+      await v1.register(staffRoutes, { db });
+      await v1.register(flagRoutes, { db });
+      await v1.register(adminRoutes, { db });
+    },
+    { prefix: "/api/v1" },
+  );
+  return app;
+}
