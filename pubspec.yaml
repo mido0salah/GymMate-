@@ -56,6 +56,8 @@ dependencies:
   firebase_crashlytics: ^6.1.0
   firebase_app_check: ^0.5.2
   cupertino_ui: ^1.1.8
+  http: ^1.7.0
+  geolocator: ^14.2.0
 
 dev_dependencies:
   flutter_test:

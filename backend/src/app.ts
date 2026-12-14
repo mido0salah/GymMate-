@@ -16,6 +16,7 @@ import {
 import type { Config } from "./config.js";
 import type { Db } from "./db/database.js";
 import { authPlugin } from "./auth/plugin.js";
+import { coachClientScope, selfScope } from "./auth/subject.js";
 import { createVerifier, type TokenVerifier } from "./auth/jwt.js";
 import { ApiError } from "./lib/errors.js";
 import { healthRoutes } from "./routes/health.js";
@@ -24,6 +25,30 @@ import { gymRoutes } from "./routes/gyms.js";
 import { staffRoutes } from "./routes/staff.js";
 import { flagRoutes } from "./routes/flags.js";
 import { adminRoutes } from "./routes/admin.js";
+import { exerciseRoutes } from "./routes/exercises.js";
+import { programRoutes } from "./routes/programs.js";
+import { workoutRoutes } from "./routes/workouts.js";
+import { progressRoutes } from "./routes/progress.js";
+import { photoRoutes } from "./routes/photos.js";
+import { coachRoutes } from "./routes/coach.js";
+import { chatRoutes } from "./routes/chat.js";
+import { devRoutes } from "./routes/dev.js";
+import { EventHub } from "./lib/events.js";
+import { gymOpsRoutes } from "./routes/gym-ops.js";
+import { myGymRoutes } from "./routes/my-gyms.js";
+import { startScheduler } from "./jobs/scheduler.js";
+import { paymentRoutes } from "./routes/payments.js";
+import { aiRoutes, formSessionRoutes } from "./routes/ai.js";
+import { shopRoutes } from "./routes/shop.js";
+import { communityRoutes } from "./routes/community.js";
+import { SupabaseAuthAdmin, type AuthAdmin } from "./services/account.js";
+import { compareVersions } from "./lib/flags.js";
+import { ClaudeModel, type AiModel } from "./ai/model.js";
+import type { PaymentProvider } from "./payments/provider.js";
+import { PaymobProvider } from "./payments/paymob.js";
+import { TestProvider } from "./payments/test-provider.js";
+import { randomBytes } from "node:crypto";
+import { MemoryStorage, SupabaseStorage, type ObjectStorage } from "./lib/storage.js";
 
 const PG_ERRORS: Record<string, [number, string, string]> = {
   "23505": [409, "conflict", "This already exists"],
@@ -32,11 +57,30 @@ const PG_ERRORS: Record<string, [number, string, string]> = {
   "22P02": [400, "invalid_request", "Malformed value"],
 };
 
-export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier } = {}) {
+export function storageFor(config: Config): ObjectStorage | null {
+  if (config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY) return new SupabaseStorage(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY);
+  return config.NODE_ENV === "test" || config.NODE_ENV === "development" ? new MemoryStorage() : null;
+}
+
+export function paymentProviderFor(config: Config): PaymentProvider | null {
+  if (config.PAYMENTS_PROVIDER === "test") return new TestProvider();
+  if (config.PAYMENTS_PROVIDER === "paymob") {
+    const base = config.PUBLIC_API_URL!.replace(/\/$/, "");
+    return new PaymobProvider({
+      secretKey: config.PAYMOB_SECRET_KEY!, publicKey: config.PAYMOB_PUBLIC_KEY!, hmacSecret: config.PAYMOB_HMAC_SECRET!,
+      integrationIds: config.PAYMOB_INTEGRATION_IDS!.split(",").map(Number),
+      notificationUrl: `${base}/api/v1/payments/paymob/callback`, redirectionUrl: `${base}/api/v1/payments/return`,
+    });
+  }
+  return null;
+}
+
+export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean; jobs?: boolean; payments?: PaymentProvider | null; ai?: AiModel | null; authAdmin?: AuthAdmin | null } = {}) {
+  const storage = opts.storage !== undefined ? opts.storage : storageFor(config);
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
-      redact: { paths: ["req.headers.authorization", "req.headers.cookie", "*.password", "*.token"], censor: "[redacted]" },
+      redact: { paths: ["req.headers.authorization", "req.headers[\"x-api-key\"]", "req.headers.cookie", "*.password", "*.token"], censor: "[redacted]" },
     },
     genReqId: (req) => (req.headers["x-request-id"] as string | undefined)?.slice(0, 64) || randomUUID(),
     trustProxy: true,
@@ -48,7 +92,9 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
 
   await app.register(helmet, { contentSecurityPolicy: false });
   const origins = config.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
-  await app.register(cors, { origin: origins.length ? origins : false, credentials: true });
+  // "*" lets the web dashboard run from any local address during development only.
+  const anyOrigin = origins.includes("*") && config.NODE_ENV === "development";
+  await app.register(cors, { origin: anyOrigin ? true : origins.filter((o) => o !== "*").length ? origins.filter((o) => o !== "*") : false, credentials: true });
   await app.register(rateLimit, {
     max: config.RATE_LIMIT_PER_MINUTE,
     timeWindow: "1 minute",
@@ -103,15 +149,72 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
     reply.header("x-request-id", req.id);
   });
 
+  const events = (opts.realtime ?? config.REALTIME) ? new EventHub(config.DATABASE_URL, app.log) : null;
+  if (events) {
+    app.addHook("onReady", async () => events.start());
+    app.addHook("onClose", async () => events.stop());
+  }
+
+  // Dev/test without QR_SECRET: a per-process secret (codes reset on restart).
+  const qrSecret = config.QR_SECRET ?? randomBytes(32).toString("hex");
+  if (opts.jobs ?? (config.JOBS && config.NODE_ENV !== "test")) {
+    let stop: (() => void) | undefined;
+    app.addHook("onReady", async () => {
+      stop = startScheduler(db, app.log, undefined, config.RETENTION_DAYS);
+    });
+    app.addHook("onClose", async () => stop?.());
+  }
+
   await app.register(authPlugin, { db, verify: opts.verify ?? createVerifier(config) });
   await app.register(healthRoutes, { db });
   await app.register(
     async (v1) => {
-      await v1.register(meRoutes, { db });
+      if (config.MIN_APP_VERSION) {
+        const min = config.MIN_APP_VERSION;
+        v1.addHook("onRequest", async (req) => {
+          const v = req.headers["x-app-version"];
+          if (typeof v === "string" && /^\d+(\.\d+){0,2}/.test(v) && compareVersions(v.split("+")[0]!, min) < 0)
+            throw new ApiError(426, "update_required", "Please update GymMate to keep using it");
+        });
+      }
+      const authAdmin = opts.authAdmin !== undefined ? opts.authAdmin : config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY ? new SupabaseAuthAdmin(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY) : null;
+      await v1.register(meRoutes, { db, storage, authAdmin });
       await v1.register(gymRoutes, { db });
       await v1.register(staffRoutes, { db });
       await v1.register(flagRoutes, { db });
       await v1.register(adminRoutes, { db });
+      await v1.register(exerciseRoutes, { db });
+      await v1.register(programRoutes, { db });
+      await v1.register(coachRoutes, { db, storage });
+      await v1.register(chatRoutes, { db, events });
+      await v1.register(gymOpsRoutes, { db, qrSecret });
+      await v1.register(myGymRoutes, { db, qrSecret });
+      await v1.register(aiRoutes, {
+        db, dailyLimit: config.AI_DAILY_LIMIT,
+        model: opts.ai !== undefined ? opts.ai : config.ANTHROPIC_API_KEY ? new ClaudeModel(config.ANTHROPIC_API_KEY, config.AI_MODEL) : null,
+      });
+      const payments = {
+        db, provider: opts.payments !== undefined ? opts.payments : paymentProviderFor(config), publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, ""),
+        settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, commissionShop: config.COMMISSION_SHOP, holdDays: config.PAYOUT_HOLD_DAYS },
+      };
+      await v1.register(paymentRoutes, payments);
+      await v1.register(shopRoutes, payments);
+      await v1.register(communityRoutes, { db });
+      if (config.DEV_LOGIN && config.SUPABASE_JWT_SECRET) await v1.register(devRoutes, { db, secret: config.SUPABASE_JWT_SECRET });
+      // The member's own data under /me, and the same read endpoints for
+      // their coaches under /coach/clients/:clientId.
+      for (const [prefix, scope] of [["/me", selfScope], ["/coach/clients/:clientId", coachClientScope(db)]] as const) {
+        await v1.register(
+          async (s) => {
+            await s.register(scope);
+            await s.register(workoutRoutes, { db });
+            await s.register(progressRoutes, { db });
+            await s.register(photoRoutes, { db, storage });
+            await s.register(formSessionRoutes, { db });
+          },
+          { prefix },
+        );
+      }
     },
     { prefix: "/api/v1" },
   );
