@@ -12,7 +12,7 @@ The new app runs against the new GymMate server on your own computer. No account
 1. **Get the code** (in the project folder):
    ```sh
    git fetch origin
-   git checkout phase-9-hardening
+   git checkout phase-10-release
    ```
    (Once the pull requests are merged, use `main` instead.)
 
