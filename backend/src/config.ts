@@ -44,6 +44,10 @@ const Env = z
     AI_MODEL: z.string().default("claude-opus-5-5"),
     /** Requests per user, per AI feature, per 24 hours. */
     AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(200).default(10),
+    /** Phones older than this get 426 update_required (they send x-app-version). */
+    MIN_APP_VERSION: z.string().regex(/^\d+(\.\d+){0,2}$/).optional(),
+    /** Days to keep read notifications and AI request logs before the nightly purge. */
+    RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(180),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .refine((e) => e.SUPABASE_URL || e.SUPABASE_JWT_SECRET, {
