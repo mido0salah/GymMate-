@@ -40,7 +40,7 @@ void main() {
     }
 
     setUpAll(() async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'app.persona': 'member'});
       member = await signIn('member$stamp@test.gymmate.app', 'Test Member');
       coach = await signIn('karim.samir@demo.gymmate.app', 'Karim Samir');
     });

@@ -1415,6 +1415,9 @@
                     "status": {
                       "type": "string"
                     },
+                    "listed": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
@@ -1428,6 +1431,7 @@
                     "city",
                     "currency",
                     "status",
+                    "listed",
                     "createdAt"
                   ],
                   "additionalProperties": false
@@ -1641,6 +1645,9 @@
                           "status": {
                             "type": "string"
                           },
+                          "listed": {
+                            "type": "boolean"
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
@@ -1654,6 +1661,7 @@
                           "city",
                           "currency",
                           "status",
+                          "listed",
                           "createdAt"
                         ],
                         "additionalProperties": false
@@ -1717,6 +1725,9 @@
                     "status": {
                       "type": "string"
                     },
+                    "listed": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
@@ -1730,6 +1741,7 @@
                     "city",
                     "currency",
                     "status",
+                    "listed",
                     "createdAt"
                   ],
                   "additionalProperties": false
@@ -1923,6 +1935,9 @@
                   "city": {
                     "type": "string",
                     "maxLength": 60
+                  },
+                  "listed": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -1971,6 +1986,9 @@
                     "status": {
                       "type": "string"
                     },
+                    "listed": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
@@ -1984,6 +2002,7 @@
                     "city",
                     "currency",
                     "status",
+                    "listed",
                     "createdAt"
                   ],
                   "additionalProperties": false
@@ -2218,6 +2237,16 @@
                           "openingHours": {},
                           "status": {
                             "type": "string"
+                          },
+                          "capacity": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "photoUrls": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -2230,7 +2259,9 @@
                           "longitude",
                           "timezone",
                           "openingHours",
-                          "status"
+                          "status",
+                          "capacity",
+                          "photoUrls"
                         ],
                         "additionalProperties": false
                       }
@@ -2467,6 +2498,23 @@
                         "pattern": "^\\d{2}:\\d{2}-\\d{2}:\\d{2}$"
                       }
                     }
+                  },
+                  "capacity": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "photoUrls": {
+                    "default": [],
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "format": "uri"
+                    }
                   }
                 },
                 "required": [
@@ -2525,6 +2573,16 @@
                     "openingHours": {},
                     "status": {
                       "type": "string"
+                    },
+                    "capacity": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "photoUrls": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -2537,7 +2595,9 @@
                     "longitude",
                     "timezone",
                     "openingHours",
-                    "status"
+                    "status",
+                    "capacity",
+                    "photoUrls"
                   ],
                   "additionalProperties": false
                 }
@@ -2770,6 +2830,23 @@
                       }
                     }
                   },
+                  "capacity": {
+                    "default": null,
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5000
+                  },
+                  "photoUrls": {
+                    "default": [],
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "format": "uri"
+                    }
+                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -2842,6 +2919,16 @@
                     "openingHours": {},
                     "status": {
                       "type": "string"
+                    },
+                    "capacity": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "photoUrls": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -2854,7 +2941,9 @@
                     "longitude",
                     "timezone",
                     "openingHours",
-                    "status"
+                    "status",
+                    "capacity",
+                    "photoUrls"
                   ],
                   "additionalProperties": false
                 }
@@ -21557,6 +21646,36 @@
                         "additionalProperties": false
                       }
                     },
+                    "renewalRate": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "crowd": {
+                      "type": "object",
+                      "properties": {
+                        "inside": {
+                          "type": "number"
+                        },
+                        "capacity": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "level": {
+                          "type": "string",
+                          "enum": [
+                            "quiet",
+                            "moderate",
+                            "busy"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "inside",
+                        "capacity",
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    },
                     "atRisk": {
                       "type": "array",
                       "items": {
@@ -21608,6 +21727,8 @@
                     "checkIns",
                     "revenue",
                     "peakHours",
+                    "renewalRate",
+                    "crowd",
                     "atRisk"
                   ],
                   "additionalProperties": false
@@ -40193,6 +40314,362 @@
                   "required": [
                     "ok",
                     "closed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discover/gyms": {
+      "get": {
+        "summary": "Gyms near you",
+        "tags": [
+          "discover"
+        ],
+        "description": "Branches of listed, active gyms. With lat/lng they come nearest first and carry a distance.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "in": "query",
+            "name": "lat",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "in": "query",
+            "name": "lng",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "gymId": {
+                            "type": "string"
+                          },
+                          "gymName": {
+                            "type": "string"
+                          },
+                          "branchId": {
+                            "type": "string"
+                          },
+                          "branchName": {
+                            "type": "string"
+                          },
+                          "city": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "latitude": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "longitude": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "distanceM": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "photoUrls": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "openingHours": {},
+                          "currency": {
+                            "type": "string"
+                          },
+                          "crowd": {
+                            "type": "object",
+                            "properties": {
+                              "level": {
+                                "type": "string",
+                                "enum": [
+                                  "quiet",
+                                  "moderate",
+                                  "busy"
+                                ]
+                              },
+                              "inside": {
+                                "type": "number"
+                              },
+                              "capacity": {
+                                "nullable": true,
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "level",
+                              "inside",
+                              "capacity"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "plans": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "nameAr": {
+                                  "type": "string"
+                                },
+                                "nameEn": {
+                                  "type": "string"
+                                },
+                                "durationDays": {
+                                  "type": "number"
+                                },
+                                "price": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "nameAr",
+                                "nameEn",
+                                "durationDays",
+                                "price"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "gymId",
+                          "gymName",
+                          "branchId",
+                          "branchName",
+                          "city",
+                          "address",
+                          "latitude",
+                          "longitude",
+                          "distanceM",
+                          "photoUrls",
+                          "openingHours",
+                          "currency",
+                          "crowd",
+                          "plans"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
                   ],
                   "additionalProperties": false
                 }

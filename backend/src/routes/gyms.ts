@@ -13,7 +13,7 @@ const GymIn = z.object({
   firstBranch: z.object({ name: z.string().trim().min(2).max(80), address: z.string().trim().max(200).default("") }).optional(),
 });
 
-const GymPatch = z.object({ name: z.string().trim().min(2).max(80), city: z.string().trim().max(60) }).partial().strict();
+const GymPatch = z.object({ name: z.string().trim().min(2).max(80), city: z.string().trim().max(60), listed: z.boolean() }).partial().strict();
 
 const BranchIn = z.object({
   name: z.string().trim().min(2).max(80),
@@ -25,6 +25,10 @@ const BranchIn = z.object({
   openingHours: z
     .partialRecord(z.enum(["sat", "sun", "mon", "tue", "wed", "thu", "fri"]), z.array(z.string().regex(/^\d{2}:\d{2}-\d{2}:\d{2}$/)).max(4))
     .default({}),
+  /** Roughly how many people fit at once; drives the "busy" label members see. */
+  capacity: z.number().int().min(1).max(5000).nullable().default(null),
+  /** Public https links to photos of the branch (up to 8). */
+  photoUrls: z.array(z.string().url().max(500).refine((u) => u.startsWith("https://"), "Use an https link")).max(8).default([]),
 });
 const BranchPatch = BranchIn.partial().extend({ status: z.enum(["active", "closed"]).optional() }).strict();
 
@@ -132,7 +136,7 @@ export const gymRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) 
           .insertInto("gym_branches")
           .values({
             gym_id: gym.id, name: b.name, city: b.city, address: b.address, latitude: b.latitude, longitude: b.longitude,
-            timezone: b.timezone, opening_hours: JSON.stringify(b.openingHours),
+            timezone: b.timezone, opening_hours: JSON.stringify(b.openingHours), capacity: b.capacity, photo_urls: b.photoUrls,
           })
           .returningAll()
           .executeTakeFirstOrThrow();
@@ -169,6 +173,8 @@ export const gymRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) 
             ...(b.timezone !== undefined && { timezone: b.timezone }),
             ...(b.openingHours !== undefined && { opening_hours: JSON.stringify(b.openingHours) }),
             ...(b.status !== undefined && { status: b.status }),
+            ...(b.capacity !== undefined && { capacity: b.capacity }),
+            ...(b.photoUrls !== undefined && { photo_urls: b.photoUrls }),
           })
           .where("id", "=", before.id)
           .returningAll()

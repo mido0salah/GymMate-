@@ -2,14 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/nutrition/nutrition_screen.dart';
+import '../ai/ai_screens.dart';
+import '../member/gyms_screen.dart';
+import '../member/member_home.dart';
 import '../state.dart';
 import '../ui.dart';
-import 'coaching_tab.dart';
 import 'profile_tab.dart';
-import 'progress_screen.dart';
 import 'train_tab.dart';
-import '../ai/ai_screens.dart';
 
+/// The member side: home, training, food, gyms nearby, and the account.
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
   @override
@@ -35,22 +36,24 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final unread = ref.watch(unreadCountProvider);
-    const pages = [TrainTab(), Column(children: [AiNutritionCard(), Expanded(child: NutritionScreen())]), CoachingTab(), ProgressScreen(), ProfileTab()];
+    final pages = [
+      MemberHome(onSeeGyms: () => setState(() => _index = 3), onTrain: () => setState(() => _index = 1)),
+      const TrainTab(),
+      const Column(children: [AiNutritionCard(), Expanded(child: NutritionScreen())]),
+      const GymsScreen(),
+      const ProfileTab(),
+    ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: ref.t('الرئيسية', 'Home')),
           NavigationDestination(icon: const Icon(Icons.fitness_center), label: ref.t('تمرين', 'Train')),
           NavigationDestination(icon: const Icon(Icons.restaurant), label: ref.t('أكل', 'Nutrition')),
-          NavigationDestination(
-            icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.sports)),
-            label: ref.t('كوتش', 'Coach'),
-          ),
-          NavigationDestination(icon: const Icon(Icons.show_chart), label: ref.t('تقدّمي', 'Progress')),
-          NavigationDestination(icon: const Icon(Icons.person), label: ref.t('حسابي', 'Me')),
+          NavigationDestination(icon: const Icon(Icons.place_outlined), selectedIcon: const Icon(Icons.place), label: ref.t('جيمات', 'Gyms')),
+          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: ref.t('حسابي', 'Me')),
         ],
       ),
     );

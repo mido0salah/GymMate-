@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymmate/platform/api/api_client.dart';
 import 'package:gymmate/platform/coach/coach_dashboard.dart';
+import 'package:gymmate/platform/location.dart';
+import 'package:gymmate/platform/roles/persona.dart';
 import 'package:gymmate/platform/platform_app.dart';
 import 'package:gymmate/platform/screens/workout_screen.dart';
 import 'package:gymmate/platform/state.dart';
@@ -70,7 +72,20 @@ Object? route(String method, String path) {
     '/api/v1/gyms/g1/plans' => {'items': [{'id': 'pl1', 'nameEn': 'Monthly', 'nameAr': 'شهري', 'durationDays': 30, 'price': 650, 'maxFreezeDays': 7, 'visitLimit': null, 'status': 'active'}]},
     '/api/v1/gyms/g1/members' => {'items': [{'id': 'gm1', 'fullName': 'Hany Ramzy', 'phone': '+201011112222', 'homeBranchId': 'b1', 'joinCode': 'ABCD2345', 'linked': true, 'status': 'active', 'notes': '', 'createdAt': '2026-12-01T10:00:00Z', 'current': membership, 'lastCheckInAt': null}], 'nextCursor': null},
     '/api/v1/gyms/g1/members/gm1' => {'id': 'gm1', 'fullName': 'Hany Ramzy', 'phone': '+201011112222', 'homeBranchId': 'b1', 'joinCode': 'ABCD2345', 'linked': true, 'status': 'active', 'notes': '', 'createdAt': '2026-12-01T10:00:00Z', 'current': membership, 'lastCheckInAt': null, 'memberships': [membership], 'checkIns': [{'at': '2026-12-10T18:00:00Z', 'branchId': 'b1', 'result': 'ok'}], 'payments': [{'id': 'p', 'amount': 650, 'method': 'cash', 'at': '2026-12-01T10:00:00Z'}]},
+    '/api/v1/discover/gyms' => {'items': [
+        {'gymId': 'g2', 'gymName': 'Iron Club', 'branchId': 'b9', 'branchName': 'Maadi', 'city': 'Cairo', 'address': 'Road 9', 'latitude': 29.96, 'longitude': 31.25,
+          'distanceM': 1200, 'photoUrls': [], 'openingHours': {}, 'currency': 'EGP', 'crowd': {'level': 'busy', 'inside': 48, 'capacity': 60},
+          'plans': [{'id': 'x', 'nameAr': 'شهري', 'nameEn': 'Monthly', 'durationDays': 30, 'price': 450}]},
+      ]},
+    '/api/v1/gyms/g1/staff' => {'items': [
+        {'grantId': 's1', 'userId': uid, 'displayName': 'Abo Salah', 'email': 'me@test.app', 'phone': null, 'role': 'gym_owner', 'branchId': null, 'createdAt': '2026-12-01T10:00:00Z'},
+        {'grantId': 's2', 'userId': coachId, 'displayName': 'Rana Desk', 'email': 'rana@test.app', 'phone': null, 'role': 'receptionist', 'branchId': 'b1', 'createdAt': '2026-12-01T10:00:00Z'},
+      ]},
+    '/api/v1/gyms/g1/check-ins' => {'items': [{'id': 'ci1', 'at': '2026-12-14T08:00:00Z', 'branchId': 'b1', 'memberId': 'gm1', 'memberName': 'Hany Ramzy', 'result': 'ok', 'method': 'member_qr'}], 'nextCursor': null},
+    '/api/v1/coach/wallet' => {'available': 9200, 'pending': 500, 'lifetimeSales': 18700, 'holdDays': 7, 'openPayout': null, 'entries': []},
     '/api/v1/gyms/g1/reports/overview' => {
+        'renewalRate': 0.71,
+        'crowd': {'inside': 48, 'capacity': 70, 'level': 'moderate'},
         'today': '2026-12-14',
         'members': {'active': 12, 'frozen': 1, 'expiringIn7Days': 2, 'expiredLast30Days': 6, 'newThisMonth': 4},
         'checkIns': {'today': 3, 'last7Days': 40},
@@ -99,6 +114,7 @@ Widget app() {
       sessionProvider.overrideWith(_SignedIn.new),
       apiProvider.overrideWith((ref) => ApiClient(baseUrl: 'http://test', token: 't', client: client)),
       liveEventsProvider.overrideWith((ref) => null),
+      positionProvider.overrideWith((ref) async => (29.97, 31.25)),
     ],
     child: const PlatformApp(),
   );
@@ -106,43 +122,102 @@ Widget app() {
 
 void main() {
   setUpAll(() async => initializeDateFormatting());
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'app.persona': 'member'}));
 
-  testWidgets('home, every tab, and a workout render from API data', (t) async {
+  testWidgets('member home, every tab, and a workout render from API data', (t) async {
     t.view.physicalSize = const Size(1080, 2340);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await t.pumpWidget(app());
     await t.pumpAndSettle();
-    expect(find.textContaining('Abo Salah'), findsOneWidget);
-    expect(find.text('بلوك قوة'), findsWidgets);
+    expect(find.text('Abo Salah'), findsOneWidget);
+    expect(find.text('رجل'), findsOneWidget); // today's workout
     expect(find.text('من الكوتش'), findsOneWidget);
+    expect(find.text('2'), findsWidgets); // unread coach messages
+    await t.scrollUntilVisible(find.textContaining('Iron Club'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('زحمة'), findsOneWidget);
 
-    // Unread badge on the coach tab.
-    expect(find.text('2'), findsWidgets);
-
-    for (final tab in ['أكل', 'كوتش', 'تقدّمي', 'حسابي']) {
+    for (final tab in ['أكل', 'جيمات', 'حسابي', 'تمرين']) {
       await t.tap(find.text(tab).last);
       await t.pumpAndSettle();
     }
-    expect(find.text('لوحة الكوتش'), findsOneWidget);
+    await t.tap(find.text('جيمات').last);
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Iron Club').first);
+    await t.pumpAndSettle();
+    expect(find.text('450 ج'), findsOneWidget);
+    expect(find.text('افتح على الخريطة'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
 
+    await t.tap(find.text('الرئيسية').last);
+    await t.pumpAndSettle();
     await t.tap(find.text('كوتش').last);
     await t.pumpAndSettle();
     expect(find.text('Karim Samir'), findsWidgets);
     expect(find.text('متابعة الأسبوع'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
 
     await t.tap(find.text('تقدّمي').last);
     await t.pumpAndSettle();
-    expect(find.text('9'), findsOneWidget);
+    expect(find.text('9'), findsWidgets);
     expect(find.text('سكوات'), findsOneWidget);
-
-    await t.tap(find.text('تمرين').last);
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
-    await t.tap(find.text('رجل'));
+
+    await t.tap(find.text('ابدأ التمرين'));
     await t.pumpAndSettle();
     expect(find.byType(WorkoutScreen), findsOneWidget);
     expect(find.text('بالكاميرا'), findsOneWidget);
+  });
+
+  testWidgets('first open asks for a role; each role opens its own home', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app());
+    await t.pumpAndSettle();
+    expect(find.text('صاحب جيم'), findsOneWidget);
+    expect(find.text('سيلز الجيم'), findsOneWidget);
+
+    // Gym owner: revenue, renewal rate, crowd, and the team.
+    await t.tap(find.byKey(const ValueKey('persona-owner')));
+    await t.pump();
+    await t.scrollUntilVisible(find.text('كمّل كصاحب جيم'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('كمّل كصاحب جيم'));
+    await t.pumpAndSettle();
+    expect(find.text('نسبة التجديد'), findsOneWidget);
+    expect(find.text('71%'), findsOneWidget);
+    expect(find.text('48 جوه'), findsOneWidget);
+    await t.tap(find.text('الفريق').last);
+    await t.pumpAndSettle();
+    expect(find.text('Rana Desk'), findsOneWidget);
+    expect(find.text('ضيف سيلز'), findsOneWidget);
+
+    // Switch to sales from the account page.
+    await t.tap(find.byTooltip('حسابي'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('غيّر دورك'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('persona-sales')));
+    await t.pump();
+    await t.scrollUntilVisible(find.text('كمّل كسيلز الجيم'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('كمّل كسيلز الجيم'));
+    await t.pumpAndSettle();
+    expect(find.text('امسح كود العضو'), findsOneWidget);
+    expect(find.text('اشتراك جديد'), findsOneWidget);
+    expect(find.text('Hany Ramzy'), findsOneWidget); // latest entry
+    expect(find.text('نظرة عامة'), findsNothing); // no revenue for the desk
+
+    // Coach home.
+    final container = ProviderScope.containerOf(t.element(find.byType(Scaffold).first));
+    await container.read(personaProvider.notifier).choose(Persona.coach);
+    await t.pumpAndSettle();
+    expect(find.text('18700 ج.م'), findsOneWidget);
+    expect(find.text('Mona'), findsOneWidget); // pending request
+    expect(find.text('Omar'), findsOneWidget);
   });
 
   testWidgets('coach dashboard shows requests and clients', (t) async {
@@ -173,6 +248,8 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(app());
     await t.pumpAndSettle();
+    await t.tap(find.text('تمرين').last);
+    await t.pumpAndSettle();
     expect(find.text('Power Zone'), findsOneWidget); // gym strip on the Train tab
     expect(find.text('1'), findsWidgets); // unread notification
     await t.tap(find.text('حسابي').last);
@@ -183,6 +260,7 @@ void main() {
     expect(find.text('كود الدخول'), findsOneWidget);
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('لوحة الجيم'), 200, scrollable: find.byType(Scrollable).last);
     await t.tap(find.text('لوحة الجيم'));
     await t.pumpAndSettle();
     expect(find.text('أعضاء سارين'), findsOneWidget);

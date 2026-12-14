@@ -11,6 +11,7 @@ import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import { branchCode, joinCode, verifyMemberToken } from "../lib/qr.js";
 import { addDays, createMembership, daysBetween, localDate, recordCheckIn, setActor } from "../services/memberships.js";
 import { Uuid, errorResponses } from "./schemas.js";
+import { crowdLevel, insideByBranch } from "../services/crowd.js";
 
 const Money = z.number().min(0).max(1_000_000).multipleOf(0.01);
 const DateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -549,6 +550,10 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
             checkIns: z.object({ today: z.number(), last7Days: z.number() }),
             revenue: z.object({ today: z.number(), thisMonth: z.number(), byMonth: z.array(z.object({ month: z.string(), amount: z.number() })) }).nullable(),
             peakHours: z.array(z.object({ hour: z.number(), visits: z.number() })),
+            /** Share of memberships that ended in the last 90 days whose member bought another one. Null with none ended. */
+            renewalRate: z.number().nullable(),
+            /** People inside now across all branches (check-ins in the last 90 minutes). */
+            crowd: z.object({ inside: z.number(), capacity: z.number().nullable(), level: z.enum(["quiet", "moderate", "busy"]) }),
             atRisk: z.array(z.object({ memberId: z.string(), fullName: z.string(), phone: z.string().nullable(), endsOn: z.string(), daysSinceVisit: z.number().nullable(), score: z.number(), reasons: z.array(z.string()) })),
           }),
           ...errorResponses,
@@ -614,8 +619,23 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
         .filter((x) => x.score >= 40)
         .sort((a, b) => b.score - a.score)
         .slice(0, 50);
+      const renew = await sql<{ ended: string; renewed: string }>`
+        select count(*) as ended,
+               count(*) filter (where exists (
+                 select 1 from memberships n where n.member_id = m.member_id and n.id <> m.id and n.starts_on >= m.starts_on
+                    and n.status <> 'cancelled')) as renewed
+          from memberships m
+         where m.gym_id = ${gymId} and m.status in ('active', 'expired') and m.ends_on between ${addDays(t, -90)}::date and ${t}::date`.execute(db);
+      const ended = Number(renew.rows[0]?.ended ?? 0);
+      const renewalRate = ended ? Math.round((Number(renew.rows[0]!.renewed) / ended) * 100) / 100 : null;
+      const branches = await db.selectFrom("gym_branches").select(["id", "capacity"]).where("gym_id", "=", gymId).where("status", "=", "active").execute();
+      const insideMap = await insideByBranch(db, branches.map((b) => b.id));
+      const inside = [...insideMap.values()].reduce((a, b) => a + b, 0);
+      const capacity = branches.every((b) => b.capacity) && branches.length ? branches.reduce((a, b) => a + b.capacity!, 0) : null;
       return {
         today: t,
+        renewalRate,
+        crowd: { inside, capacity, level: crowdLevel(inside, capacity) },
         members: { active: Number(counts.active), frozen: Number(counts.frozen), expiringIn7Days: Number(counts.expiring), expiredLast30Days: Number(counts.expired30), newThisMonth: Number(newMembers.n) },
         checkIns: { today: Number(visits.today), last7Days: Number(visits.week) },
         revenue,

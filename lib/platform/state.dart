@@ -454,3 +454,44 @@ final walletProvider = FutureProvider.family<Wallet, String>((ref, account) asyn
   final path = account == 'coach' ? '/coach/wallet' : account == 'seller' ? '/seller/wallet' : '/gyms/$account/wallet';
   return Wallet(await ref.watch(apiProvider).get(path) as Map<String, dynamic>);
 });
+
+// ------------------------------------------------------------------ discovery
+
+/// One branch in the public gym list.
+class GymCard {
+  GymCard(this.json);
+  final Map<String, dynamic> json;
+  String get gymId => json['gymId'] as String;
+  String get gymName => json['gymName'] as String;
+  String get branchName => json['branchName'] as String;
+  String get title => gymName == branchName ? gymName : '$gymName · $branchName';
+  String get address => json['address'] as String? ?? '';
+  String get city => json['city'] as String? ?? '';
+  double? get latitude => (json['latitude'] as num?)?.toDouble();
+  double? get longitude => (json['longitude'] as num?)?.toDouble();
+  int? get distanceM => (json['distanceM'] as num?)?.toInt();
+  List<String> get photoUrls => [for (final u in json['photoUrls'] as List? ?? const []) u as String];
+  String get crowdLevel => (json['crowd'] as Map)['level'] as String;
+  int get inside => ((json['crowd'] as Map)['inside'] as num).toInt();
+  List<Map<String, dynamic>> get plans => [for (final p in json['plans'] as List? ?? const []) p as Map<String, dynamic>];
+  num? get fromPrice => plans.isEmpty ? null : plans.map((p) => p['price'] as num).reduce((a, b) => a < b ? a : b);
+}
+
+final discoverGymsProvider = FutureProvider.family<List<GymCard>, ({double? lat, double? lng, String q})>((ref, k) async {
+  final r = await ref.watch(apiProvider).get('/discover/gyms', query: {
+    if (k.lat != null) 'lat': k.lat,
+    if (k.lng != null) 'lng': k.lng,
+    if (k.q.isNotEmpty) 'q': k.q,
+  }) as Map;
+  return [for (final x in r['items'] as List) GymCard(x as Map<String, dynamic>)];
+});
+
+final gymStaffProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, gymId) async {
+  final r = await ref.watch(apiProvider).get('/gyms/$gymId/staff') as Map;
+  return [for (final x in r['items'] as List) x as Map<String, dynamic>];
+});
+
+final gymCheckInsProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, gymId) async {
+  final r = await ref.watch(apiProvider).get('/gyms/$gymId/check-ins', query: {'limit': 20}) as Map;
+  return [for (final x in r['items'] as List) x as Map<String, dynamic>];
+});

@@ -22,6 +22,7 @@ import { ApiError } from "./lib/errors.js";
 import { healthRoutes } from "./routes/health.js";
 import { meRoutes } from "./routes/me.js";
 import { gymRoutes } from "./routes/gyms.js";
+import { discoverRoutes } from "./routes/discover.js";
 import { staffRoutes } from "./routes/staff.js";
 import { flagRoutes } from "./routes/flags.js";
 import { adminRoutes } from "./routes/admin.js";
@@ -200,6 +201,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(paymentRoutes, payments);
       await v1.register(shopRoutes, payments);
       await v1.register(communityRoutes, { db });
+      await v1.register(discoverRoutes, { db });
       if (config.DEV_LOGIN && config.SUPABASE_JWT_SECRET) await v1.register(devRoutes, { db, secret: config.SUPABASE_JWT_SECRET });
       // The member's own data under /me, and the same read endpoints for
       // their coaches under /coach/clients/:clientId.
