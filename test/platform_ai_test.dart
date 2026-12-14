@@ -49,7 +49,7 @@ http.Response ok(Object body, [int status = 200]) => http.Response.bytes(utf8.en
 
 void main() {
   setUpAll(() async => initializeDateFormatting());
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'app.persona': 'member'}));
 
   testWidgets('AI meal plan: sends my targets and shows the plan', (t) async {
     t.view.physicalSize = const Size(1080, 2340);

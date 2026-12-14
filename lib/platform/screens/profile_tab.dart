@@ -12,6 +12,7 @@ import '../admin/admin_console.dart';
 import '../payments/payments.dart';
 import '../shop/shop.dart';
 import '../community/community.dart';
+import '../roles/persona.dart';
 
 class ProfileTab extends ConsumerWidget {
   const ProfileTab({super.key});
@@ -36,6 +37,15 @@ class ProfileTab extends ConsumerWidget {
             leading: const Icon(Icons.edit_outlined),
             title: Text(tr(lang, 'تعديل بياناتي', 'Edit my profile')),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileSetupScreen(editing: true))),
+          ),
+          ListTile(
+            leading: const Icon(Icons.swap_horiz),
+            title: Text(tr(lang, 'غيّر دورك', 'Switch role')),
+            subtitle: Text(tr(lang, 'متدرب، كوتش، صاحب جيم، أو سيلز', 'Member, coach, gym owner or sales')),
+            onTap: () {
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              ref.read(personaProvider.notifier).choose(null);
+            },
           ),
           ListTile(
             leading: const Icon(Icons.translate),

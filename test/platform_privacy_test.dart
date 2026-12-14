@@ -36,7 +36,7 @@ Widget _app(http.Client client, _SignedIn Function() session) => ProviderScope(
 http.Response json(Object body, [int status = 200]) => http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'app.persona': 'member'}));
 
   testWidgets('delete my account: type the word, then signed out', (t) async {
     final calls = <String>[];

@@ -7,15 +7,27 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
+import '../theme.dart';
+import 'gym_admin.dart';
 import 'member_detail.dart';
 import 'my_gym_screen.dart';
 import '../payments/payments.dart';
 
 String money(num v, String currency) => '${v % 1 == 0 ? v.toInt() : v.toStringAsFixed(2)} ${currency == 'EGP' ? 'ج.م' : currency}';
 
+/// Which tools the dashboard shows: the owner's, the front desk's, or all (old entry from "Me").
+enum GymMode { all, owner, sales }
+
+const ownerRoles = {'gym_owner', 'gym_manager'};
+const deskRoles = {'gym_owner', 'gym_manager', 'branch_manager', 'receptionist'};
+
 /// Front desk and owner dashboard for one gym.
 class GymDashboard extends ConsumerStatefulWidget {
-  const GymDashboard({super.key});
+  const GymDashboard({super.key, this.mode = GymMode.all, this.onAccount});
+  final GymMode mode;
+
+  /// Opens the account page when the dashboard is the app's home.
+  final VoidCallback? onAccount;
   @override
   ConsumerState<GymDashboard> createState() => _GymDashboardState();
 }
@@ -27,17 +39,59 @@ class _GymDashboardState extends ConsumerState<GymDashboard> {
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(langProvider);
+    final me = ref.watch(meProvider).value;
+    final account = widget.onAccount == null
+        ? null
+        : IconButton(tooltip: tr(lang, 'حسابي', 'Me'), icon: const Icon(Icons.account_circle_outlined), onPressed: widget.onAccount);
     return AsyncView(
       ref.watch(staffGymsProvider),
-      builder: (gyms) {
-        if (gyms.isEmpty) return Scaffold(appBar: AppBar(), body: Center(child: Text(tr(lang, 'مش شغال في أي جيم', "You don't work at a gym"))));
+      builder: (all) {
+        final allowed = switch (widget.mode) {
+          GymMode.owner => me?.gymIdsWith(ownerRoles).toSet(),
+          GymMode.sales => me?.gymIdsWith(deskRoles).toSet(),
+          GymMode.all => null,
+        };
+        final gyms = allowed == null ? all : all.where((g) => allowed.contains(g.id)).toList();
+        if (gyms.isEmpty) {
+          return switch (widget.mode) {
+            GymMode.owner => CreateGymScreen(leading: account),
+            GymMode.sales => _NotStaff(account: account),
+            GymMode.all => Scaffold(appBar: AppBar(), body: Center(child: Text(tr(lang, 'مش شغال في أي جيم', "You don't work at a gym")))),
+          };
+        }
         final gym = gyms.firstWhere((g) => g.id == _gymId, orElse: () => gyms.first);
-        final pages = [
-          _Overview(gym: gym),
-          _Members(gym: gym),
-          _Scan(gym: gym, active: _tab == 2),
-          _Plans(gym: gym),
-        ];
+        final sales = widget.mode == GymMode.sales;
+        final owner = widget.mode == GymMode.owner;
+        final scanIndex = sales ? 1 : 2;
+        final pages = sales
+            ? [
+                _Desk(gym: gym, onScan: () => setState(() => _tab = 1), onMembers: () => setState(() => _tab = 2)),
+                _Scan(gym: gym, active: _tab == scanIndex),
+                _Members(gym: gym),
+                _Plans(gym: gym),
+              ]
+            : [
+                _Overview(gym: gym),
+                _Members(gym: gym),
+                _Scan(gym: gym, active: _tab == scanIndex),
+                _Plans(gym: gym),
+                if (owner) StaffTab(gym: gym),
+              ];
+        final destinations = sales
+            ? [
+                NavigationDestination(icon: const Icon(Icons.point_of_sale_outlined), label: tr(lang, 'الديسك', 'Desk')),
+                NavigationDestination(icon: const Icon(Icons.qr_code_scanner), label: tr(lang, 'مسح', 'Scan')),
+                NavigationDestination(icon: const Icon(Icons.people_outline), label: tr(lang, 'الأعضاء', 'Members')),
+                NavigationDestination(icon: const Icon(Icons.sell_outlined), label: tr(lang, 'الباقات', 'Plans')),
+              ]
+            : [
+                NavigationDestination(icon: const Icon(Icons.dashboard_outlined), label: tr(lang, 'نظرة عامة', 'Overview')),
+                NavigationDestination(icon: const Icon(Icons.people_outline), label: tr(lang, 'الأعضاء', 'Members')),
+                NavigationDestination(icon: const Icon(Icons.qr_code_scanner), label: tr(lang, 'دخول', 'Check-in')),
+                NavigationDestination(icon: const Icon(Icons.sell_outlined), label: tr(lang, 'الباقات', 'Plans')),
+                if (owner) NavigationDestination(icon: const Icon(Icons.badge_outlined), label: tr(lang, 'الفريق', 'Team')),
+              ];
+        final tab = _tab.clamp(0, pages.length - 1);
         return Scaffold(
           appBar: AppBar(
             title: gyms.length == 1
@@ -48,20 +102,161 @@ class _GymDashboardState extends ConsumerState<GymDashboard> {
                     items: [for (final g in gyms) DropdownMenuItem(value: g.id, child: Text(g.name))],
                     onChanged: (v) => setState(() => _gymId = v),
                   ),
-          ),
-          body: IndexedStack(index: _tab, children: pages),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: [
-              NavigationDestination(icon: const Icon(Icons.dashboard_outlined), label: tr(lang, 'نظرة عامة', 'Overview')),
-              NavigationDestination(icon: const Icon(Icons.people_outline), label: tr(lang, 'الأعضاء', 'Members')),
-              NavigationDestination(icon: const Icon(Icons.qr_code_scanner), label: tr(lang, 'دخول', 'Check-in')),
-              NavigationDestination(icon: const Icon(Icons.sell_outlined), label: tr(lang, 'الباقات', 'Plans')),
+            actions: [
+              if (owner)
+                IconButton(
+                  tooltip: tr(lang, 'صفحة الجيم', 'Gym page'),
+                  icon: const Icon(Icons.storefront_outlined),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GymSettingsScreen(gym: gym))),
+                ),
+              ?account,
             ],
+          ),
+          body: IndexedStack(index: tab, children: pages),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: destinations,
           ),
         );
       },
+    );
+  }
+}
+
+/// Sales staff the owner hasn't added yet.
+class _NotStaff extends ConsumerWidget {
+  const _NotStaff({this.account});
+  final Widget? account;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final me = ref.watch(meProvider).value;
+    return Scaffold(
+      appBar: AppBar(actions: [?account]),
+      body: ListView(padding: const EdgeInsets.all(24), children: [
+        const Icon(Icons.badge_outlined, size: 56, color: GM.accent),
+        const SizedBox(height: 16),
+        Text(tr(lang, 'لسه مش متضاف لأي جيم', "You're not on a gym's team yet"), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(tr(lang, 'اطلب من صاحب الجيم يضيفك من "الفريق" بالإيميل ده:', 'Ask the gym owner to add you under "Team" with this email:'),
+            textAlign: TextAlign.center, style: const TextStyle(color: GM.muted)),
+        const SizedBox(height: 12),
+        Panel(child: SelectableText(me?.email ?? '', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () {
+            ref.invalidate(meProvider);
+            ref.invalidate(staffGymsProvider);
+          },
+          icon: const Icon(Icons.refresh),
+          label: Text(tr(lang, 'اتضفت؟ حدّث', 'Added? Refresh')),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The front desk's home: scan, find a member, sell, and the latest entries.
+class _Desk extends ConsumerWidget {
+  const _Desk({required this.gym, required this.onScan, required this.onMembers});
+  final GymInfo gym;
+  final VoidCallback onScan, onMembers;
+
+  String _result(String r, String lang) => switch (r) {
+        'ok' => tr(lang, 'دخل', 'In'),
+        'expired' => tr(lang, 'خلص', 'Expired'),
+        'duplicate' => tr(lang, 'مكرر', 'Repeat'),
+        'frozen' => tr(lang, 'متجمّد', 'Frozen'),
+        'no_membership' => tr(lang, 'مفيش اشتراك', 'No membership'),
+        _ => r,
+      };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final recent = ref.watch(gymCheckInsProvider(gym.id));
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(gymCheckInsProvider(gym.id)),
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Material(
+          color: GM.accent,
+          borderRadius: BorderRadius.circular(22),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: onScan,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(color: const Color(0x1F0D1014), borderRadius: BorderRadius.circular(16)),
+                  child: const Icon(Icons.qr_code_scanner, color: GM.onAccent, size: 30),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(tr(lang, 'امسح كود العضو', 'Scan member code'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: GM.onAccent)),
+                    Text(tr(lang, 'دخول، أو تجديد لو الاشتراك خلص', 'Entry, or renew if it ran out'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: GM.onAccent)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: GM.accent, width: 1.5), minimumSize: const Size(0, 52)),
+              onPressed: () async {
+                final id = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => AddMemberScreen(gym: gym)));
+                ref.invalidate(gymMembersProvider);
+                if (id != null && context.mounted) {
+                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MemberDetail(gym: gym, memberId: id)));
+                }
+              },
+              icon: const Icon(Icons.person_add_alt),
+              label: Text(tr(lang, 'اشتراك جديد', 'New membership')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+              onPressed: onMembers,
+              icon: const Icon(Icons.autorenew),
+              label: Text(tr(lang, 'تجديد', 'Renew')),
+            ),
+          ),
+        ]),
+        Heading(tr(lang, 'آخر دخول', 'Latest entries')),
+        AsyncView(
+          recent,
+          onRetry: () => ref.invalidate(gymCheckInsProvider(gym.id)),
+          builder: (items) => items.isEmpty
+              ? Text(tr(lang, 'مفيش دخول النهارده لسه', 'No entries yet today'), style: const TextStyle(color: GM.muted))
+              : Column(children: [
+                  for (final c in items.take(20))
+                    Card(
+                      child: ListTile(
+                        leading: CircleAvatar(backgroundColor: GM.surfaceHigh, child: Text(((c['memberName'] as String?) ?? '?').characters.firstOrNull ?? '?')),
+                        title: Text((c['memberName'] as String?) ?? tr(lang, 'زائر', 'Guest'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(TimeOfDay.fromDateTime(DateTime.parse(c['at'] as String).toLocal()).format(context)),
+                        trailing: Pill(
+                          _result(c['result'] as String, lang),
+                          fg: c['result'] == 'ok' ? GM.good : GM.warn,
+                          bg: c['result'] == 'ok' ? GM.goodBg : GM.warnBg,
+                        ),
+                        onTap: c['memberId'] == null
+                            ? null
+                            : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MemberDetail(gym: gym, memberId: c['memberId'] as String))),
+                      ),
+                    ),
+                ]),
+        ),
+      ]),
     );
   }
 }
@@ -100,34 +295,72 @@ class _Overview extends ConsumerWidget {
           final peak = [for (final p in r['peakHours'] as List) p as Map];
           final atRisk = [for (final p in r['atRisk'] as List) p as Map];
           final maxPeak = peak.fold<num>(0, (a, p) => (p['visits'] as num) > a ? p['visits'] as num : a);
+          final renewal = r['renewalRate'] as num?;
+          final crowd = r['crowd'] as Map?;
+          final byMonth = [for (final x in (rev?['byMonth'] as List? ?? const [])) x as Map];
+          final maxMonth = byMonth.fold<num>(0, (a, x) => (x['amount'] as num) > a ? x['amount'] as num : a);
           return ListView(padding: const EdgeInsets.all(16), children: [
-            Row(children: [
-              StatTile(tr(lang, 'أعضاء سارين', 'Active'), '${m['active']}'),
-              const SizedBox(width: 8),
-              StatTile(tr(lang, 'بيخلصوا خلال ٧ أيام', 'Ending in 7 days'), '${m['expiringIn7Days']}'),
-              const SizedBox(width: 8),
-              StatTile(tr(lang, 'دخول النهارده', 'Check-ins today'), '${c['today']}'),
-            ]),
-            Row(children: [
-              StatTile(tr(lang, 'متجمّدين', 'Frozen'), '${m['frozen']}'),
-              const SizedBox(width: 8),
-              StatTile(tr(lang, 'خلصوا آخر ٣٠ يوم', 'Expired (30d)'), '${m['expiredLast30Days']}'),
-              const SizedBox(width: 8),
-              StatTile(tr(lang, 'جداد الشهر ده', 'New this month'), '${m['newThisMonth']}'),
-            ]),
-            if (rev != null) ...[
-              SectionTitle(tr(lang, 'الإيرادات', 'Revenue')),
-              Row(children: [
-                StatTile(tr(lang, 'النهارده', 'Today'), money(rev['today'] as num, gym.currency)),
-                const SizedBox(width: 8),
-                StatTile(tr(lang, 'الشهر ده', 'This month'), money(rev['thisMonth'] as num, gym.currency)),
-              ]),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WalletScreen(account: gym.id))),
-                icon: const Icon(Icons.account_balance_wallet_outlined),
-                label: Text(tr(lang, 'أرباح البيع أونلاين والسحب', 'Online sales and withdrawals')),
+            if (rev != null)
+              Panel(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr(lang, 'إيرادات الشهر', 'Revenue this month'), style: const TextStyle(color: GM.muted, fontSize: 13)),
+                  Text(money(rev['thisMonth'] as num, gym.currency), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                  Text(tr(lang, 'النهارده ${money(rev['today'] as num, gym.currency)}', 'Today ${money(rev['today'] as num, gym.currency)}'), style: const TextStyle(color: GM.faint, fontSize: 12)),
+                  if (byMonth.length > 1) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 96,
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        for (final (i, x) in byMonth.indexed)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                                Container(
+                                  height: 70 * ((x['amount'] as num) / (maxMonth == 0 ? 1 : maxMonth)).toDouble() + 4,
+                                  decoration: BoxDecoration(color: i == byMonth.length - 1 ? GM.accent : GM.surfaceHigh, borderRadius: BorderRadius.circular(6)),
+                                ),
+                                const SizedBox(height: 4),
+                                Text((x['month'] as String).substring(5), style: const TextStyle(fontSize: 10, color: GM.faint)),
+                              ]),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WalletScreen(account: gym.id))),
+                      icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                      label: Text(tr(lang, 'أرباح البيع أونلاين والسحب', 'Online sales and withdrawals')),
+                    ),
+                  ),
+                ]),
               ),
-            ],
+            const SizedBox(height: 10),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.55,
+              children: [
+                Metric(tr(lang, 'أعضاء سارين', 'Active'), '${m['active']}', note: tr(lang, '${m['frozen']} متجمّدين', '${m['frozen']} frozen')),
+                Metric(tr(lang, 'جداد الشهر ده', 'New this month'), '${m['newThisMonth']}', noteColor: GM.good, note: tr(lang, 'عضو جديد', 'new members')),
+                Metric(tr(lang, 'نسبة التجديد', 'Renewal rate'), renewal == null ? '—' : '${(renewal * 100).round()}%', note: tr(lang, 'آخر 90 يوم', 'last 90 days')),
+                Metric(
+                  tr(lang, 'الزحمة دلوقتي', 'Inside now'),
+                  tr(lang, '${crowd?['inside'] ?? 0} جوه', '${crowd?['inside'] ?? 0} inside'),
+                  note: crowd?['capacity'] == null ? tr(lang, 'حدد السعة من صفحة الجيم', 'Set capacity in gym page') : tr(lang, 'من ${crowd?['capacity']}', 'of ${crowd?['capacity']}'),
+                  noteColor: crowd?['level'] == 'busy' ? GM.warn : GM.faint,
+                ),
+                Metric(tr(lang, 'بيخلصوا خلال ٧ أيام', 'Ending in 7 days'), '${m['expiringIn7Days']}', noteColor: GM.warn, note: tr(lang, 'كلّمهم يجددوا', 'remind them')),
+                Metric(tr(lang, 'دخول النهارده', 'Check-ins today'), '${c['today']}', note: tr(lang, '${c['last7Days']} آخر ٧ أيام', '${c['last7Days']} last 7 days')),
+              ],
+            ),
             SectionTitle(tr(lang, 'أوقات الزحمة (آخر ٣٠ يوم)', 'Busy hours (last 30 days)')),
             SizedBox(
               height: 160,

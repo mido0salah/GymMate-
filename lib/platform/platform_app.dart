@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/providers.dart' as legacy;
-import '../app/theme.dart';
+import 'theme.dart';
 import '../core/models/user_profile.dart';
 import 'api/api_client.dart';
 import 'api/models.dart';
-import 'screens/home_shell.dart';
+import 'roles/persona.dart';
+import 'roles/role_home.dart';
+import 'roles/role_picker.dart';
 import 'screens/profile_setup_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'state.dart';
@@ -63,7 +65,7 @@ class PlatformApp extends ConsumerWidget {
     return MaterialApp(
       title: 'GymMate',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
+      theme: GM.theme(),
       locale: Locale(lang),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
@@ -131,10 +133,15 @@ class _Gate extends ConsumerWidget {
       ),
       data: (m) {
         if (m == null) return const SignInGate();
-        if (!m.profileComplete) return const ProfileSetupScreen();
+        final persona = ref.watch(personaProvider);
+        if (persona.isLoading && !persona.hasValue) return const _Splash();
+        final p = persona.value;
+        if (p == null) return const RolePickerScreen();
+        if (p == Persona.member && !m.profileComplete) return const ProfileSetupScreen();
+        if (p != Persona.member && m.displayName.isEmpty) return const NameSetupScreen();
         // Keep the live connection open while signed in.
         ref.watch(liveEventsProvider);
-        return const HomeShell();
+        return RoleHome(persona: p);
       },
     );
   }

@@ -14,7 +14,7 @@ const uid = '11111111-1111-4111-8111-111111111111';
 Map<String, dynamic> tokens(String access) => {'access_token': access, 'refresh_token': 'r-$access', 'expires_in': 3600, 'user': {'id': uid}};
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'app.persona': 'member'}));
 
   testWidgets('phone code sign-in, then token refresh', (t) async {
     final calls = <String>[];

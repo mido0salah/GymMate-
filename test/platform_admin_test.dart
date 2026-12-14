@@ -25,7 +25,7 @@ class _SignedIn extends SessionNotifier {
 
 void main() {
   setUpAll(() async => initializeDateFormatting());
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'app.persona': 'member'}));
 
   testWidgets('admin console on a wide screen: overview, reports, flags', (t) async {
     t.view.physicalSize = const Size(1400, 900);

@@ -37,7 +37,7 @@ class _SignedIn extends SessionNotifier {
 
 void main() {
   setUpAll(() async => initializeDateFormatting());
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'app.persona': 'member'}));
 
   testWidgets('buying a coach package: checkout, payment page, confirmed', (t) async {
     t.view.physicalSize = const Size(1080, 2340);
