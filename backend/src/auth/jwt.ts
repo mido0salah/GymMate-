@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+import { createRemoteJWKSet, decodeProtectedHeader, jwtVerify, type JWTPayload } from "jose";
 import type { Config } from "../config.js";
 import { unauthorized } from "../lib/errors.js";
 
@@ -23,9 +23,13 @@ export function createVerifier(config: Config): TokenVerifier {
     let payload: JWTPayload;
     try {
       const options = { audience: config.JWT_AUDIENCE, ...(issuer ? { issuer } : {}) };
-      payload = jwks
-        ? (await jwtVerify(token, jwks, options)).payload
-        : (await jwtVerify(token, secret!, { ...options, algorithms: ["HS256"] })).payload;
+      // Projects on asymmetric signing keys (the default for new projects) use the
+      // JWKS; projects still on the legacy shared secret sign with HS256.
+      const hs256 = decodeProtectedHeader(token).alg === "HS256";
+      if (jwks && !(hs256 && secret)) payload = (await jwtVerify(token, jwks, options)).payload;
+      // The shared secret itself proves the issuer (dev sign-in tokens carry none).
+      else if (secret) payload = (await jwtVerify(token, secret, { audience: config.JWT_AUDIENCE, algorithms: ["HS256"] })).payload;
+      else throw unauthorized();
     } catch {
       throw unauthorized("Invalid or expired token");
     }

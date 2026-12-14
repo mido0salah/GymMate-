@@ -1,5 +1,13 @@
 import { ApiError } from "./errors.js";
 
+/**
+ * Headers for server calls to Supabase. New `sb_secret_...` keys go only on the
+ * `apikey` header (they aren't JWTs); legacy `service_role` JWTs go on both.
+ */
+export function supabaseKeyHeaders(key: string): Record<string, string> {
+  return key.startsWith("sb_") ? { apikey: key } : { apikey: key, authorization: `Bearer ${key}` };
+}
+
 /** Object storage behind an interface so it can be swapped or faked in tests. */
 export interface ObjectStorage {
   /** A URL the client PUTs the file to directly (no file bytes pass through the API). */
@@ -24,7 +32,7 @@ export class SupabaseStorage implements ObjectStorage {
   private async call(method: string, path: string, body?: unknown): Promise<Response> {
     return fetch(`${this.baseUrl.replace(/\/$/, "")}/storage/v1${path}`, {
       method,
-      headers: { authorization: `Bearer ${this.serviceKey}`, apikey: this.serviceKey, "content-type": "application/json" },
+      headers: { ...supabaseKeyHeaders(this.serviceKey), "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   }

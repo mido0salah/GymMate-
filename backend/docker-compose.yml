@@ -24,8 +24,12 @@ services:
     environment:
       NODE_ENV: development
       DATABASE_URL: postgres://gymmate:gymmate@db:5432/gymmate_dev
-      SUPABASE_JWT_SECRET: local-dev-secret-not-for-production-0001
+      SUPABASE_JWT_SECRET: ${SUPABASE_JWT_SECRET:-local-dev-secret-not-for-production-0001}
       DEV_LOGIN: "true"
+      # Optional: real code sign-in with your Supabase project. Put these in backend/.env:
+      # SUPABASE_URL=https://<project>.supabase.co and SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
+      SUPABASE_URL: ${SUPABASE_URL:-}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       CORS_ORIGINS: "*"
       # Test checkout page instead of Paymob: no real money moves.
       PAYMENTS_PROVIDER: test
@@ -33,7 +37,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LOG_LEVEL: info
     ports: ["8080:8080"]
-    # Migrates, adds demo gyms/coaches once, then starts the API.
-    command: ["sh", "-c", "node dist/db/seed.js && node dist/server.js"]
+    # Migrates, adds demo gyms/coaches once, creates the photo buckets when a
+    # Supabase key is set (a failure there doesn't stop the API), then starts it.
+    command: ["sh", "-c", "node dist/db/seed.js && { [ -z \"$$SUPABASE_SERVICE_ROLE_KEY\" ] || node dist/scripts/setup-storage.js || echo 'storage setup skipped'; } && node dist/server.js"]
 volumes:
   pgdata:
