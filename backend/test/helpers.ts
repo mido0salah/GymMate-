@@ -10,7 +10,7 @@ export const TEST_DB = process.env.TEST_DATABASE_URL ?? "postgres://gymmate:gymm
 export const SECRET = "test-secret-test-secret-test-secret-123";
 
 /** Fresh schema + migrations, then an app wired to it. */
-export async function setup() {
+export async function setup(opts: Parameters<typeof buildApp>[2] = {}) {
   const c = new pg.Client({ connectionString: TEST_DB });
   await c.connect();
   await c.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
@@ -18,7 +18,7 @@ export async function setup() {
   await migrate(TEST_DB, () => undefined);
   const config = loadConfig({ NODE_ENV: "test", DATABASE_URL: TEST_DB, SUPABASE_JWT_SECRET: SECRET, LOG_LEVEL: "silent", RATE_LIMIT_PER_MINUTE: "10000" });
   const db = createDb(TEST_DB, 5);
-  const app = await buildApp(config, db);
+  const app = await buildApp(config, db, opts);
   await app.ready();
   return { app, db };
 }

@@ -10,6 +10,8 @@ const Env = z
     SUPABASE_URL: z.string().url().optional(),
     /** Legacy HS256 JWT secret (local dev / tests, or older Supabase projects). */
     SUPABASE_JWT_SECRET: z.string().min(32).optional(),
+    /** Server-only key for Supabase Storage (signed upload/download URLs). */
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
     JWT_AUDIENCE: z.string().default("authenticated"),
     CORS_ORIGINS: z.string().default(""),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().default(300),
