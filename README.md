@@ -13,6 +13,8 @@ AI fitness app with three experiences: **trainee**, **gym** and **coach**. Built
 
 ## Architecture
 
+> **Moving to the production platform.** The new central backend lives in [`backend/`](backend/README.md): PostgreSQL + a versioned REST API (`/api/v1`) with server-side role checks, audit log and feature flags. The app and the coming web dashboards (gym, seller, admin) move onto it phase by phase; until then the Firebase backend below keeps the current app working.
+
 - `lib/core` – models, bilingual strings (`l10n/strings.dart`), Firebase repositories, nutrition math, voice coach (TTS)
 - `lib/features/workout/pose` – pure-Dart rep counter and form checks (unit tested), fed by on-device ML Kit pose detection. Camera frames never leave the phone.
 - `lib/features/*` – screens (auth, onboarding, splits, workout, nutrition, progress, profile)
