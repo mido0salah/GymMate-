@@ -44,6 +44,20 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - **Progress:** per-exercise history, weekly workouts/volume/minutes with streak, body measurements (one entry per day). Everything is computed from logged data only.
 - **Progress photos:** private by default. The client asks for a one-time upload URL, PUTs the image straight to the private `progress-photos` bucket (JPEG/PNG/WebP/HEIC, 10 MB max), then calls `/complete`, which checks the file really exists. Links are signed and expire in 10 minutes; thumbnails use Supabase image transformations. Run `npm run setup-storage` once per environment to create the bucket with its limits.
 
+## Coaching and chat (phase 3)
+
+- **Coach profiles:** `PUT /coach/profile` makes you a coach (grants `online_coach`). Publishing needs a 50+ character bio and a specialty. Certifications are uploaded for review; an admin with `platform.coaches.verify` approves them, which marks the coach verified.
+- **Finding a coach:** `GET /coaches` (filters: specialty, mode, city, name) and `GET /coaches/{id}`. A member can request a coach (`POST /coaches/{id}/request`, the coach answers at `/coach/requests/{linkId}/respond`), or a coach can invite a member by email or phone (the member answers at `/me/coaches/{linkId}/respond`).
+- **Client data, read-only and only while active:** every member read endpoint also exists under `/coach/clients/{clientId}/...` (workouts, records, progress, measurements, photos). It works only for an active link and only for GET. Online coaches see photos the member shared with coaches; in-gym coaches also see `gym_coaches` photos. When the link ends, access stops at once.
+- **Programs from the coach:** `POST /coach/clients/{id}/programs` makes it the member's active plan. Only that coach can change it (each change bumps `version` and notifies the member); the member can't edit or delete it.
+- **Weekly check-ins:** weeks start on Saturday. The member sends weight, adherence, energy, sleep and notes; the coach replies.
+- **Chat:** one conversation per coach–client link, opened when the link becomes active and closed for writing when it ends. Sending is idempotent on `clientId`, so a retry from a weak connection never doubles a message. `GET /conversations` gives unread counts.
+- **Real time:** `GET /events` is a server-sent events stream (`message.created`, `program.assigned`, `program.updated`, `checkin.submitted`, `checkin.replied`, `coach.invited`, `coach.requested`, `coach.link_changed`). Database triggers and API code publish with `pg_notify`; each API instance keeps one `LISTEN` connection, so it works across instances with no extra service. Set `REALTIME=false` where long-lived connections aren't allowed.
+
+## Try it on your phone (no accounts needed)
+
+`docker compose up --build` starts Postgres and the API with `DEV_LOGIN=true`: `POST /api/v1/dev/login {"email": "..."}` returns a token for that email, and demo accounts are seeded (for example `karim.samir@demo.gymmate.app`, a published coach, and `ahmed.fathy@demo.gymmate.app`, owner of the Power Zone gym). Dev sign-in refuses to start unless `NODE_ENV=development`, so it can't be switched on in staging or production.
+
 ## Error format
 
 ```json

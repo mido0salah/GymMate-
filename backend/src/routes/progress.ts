@@ -34,10 +34,9 @@ const toMeasurement = (m: {
 });
 
 export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
-  app.addHook("onRequest", app.authenticate);
 
   app.get(
-    "/me/personal-records",
+    "/personal-records",
     {
       schema: {
         tags: ["progress"],
@@ -54,7 +53,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         .selectFrom("current_personal_records as pr")
         .innerJoin("exercises as e", "e.id", "pr.exercise_id")
         .select(["pr.exercise_id", "pr.kind", "pr.value", "pr.achieved_at", "e.name_en", "e.name_ar"])
-        .where("pr.user_id", "=", req.user.id)
+        .where("pr.user_id", "=", req.subject.userId)
         .orderBy("pr.achieved_at", "desc")
         .execute();
       return { items: rows.map((r) => ({ exerciseId: r.exercise_id, nameEn: r.name_en, nameAr: r.name_ar, kind: r.kind, value: Number(r.value), achievedAt: r.achieved_at })) };
@@ -62,7 +61,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   );
 
   app.get(
-    "/me/progress/exercises/:exerciseId",
+    "/progress/exercises/:exerciseId",
     {
       schema: {
         tags: ["progress"],
@@ -78,7 +77,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     async (req) => {
-      const ex = await visibleExercises(db, req.user.id).select("id").where("id", "=", req.params.exerciseId).executeTakeFirst();
+      const ex = await visibleExercises(db, req.subject.userId).select("id").where("id", "=", req.params.exerciseId).executeTakeFirst();
       if (!ex) throw notFound("Exercise");
       const rows = await sql<{ date: Date; top: string | null; e1rm: string | null; volume: string; max_reps: number }>`
         select s.started_at as date,
@@ -88,7 +87,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                coalesce(sum(w.reps * w.weight_kg), 0) as volume,
                coalesce(max(w.reps), 0) as max_reps
         from workout_sessions s join workout_sets w on w.session_id = s.id
-        where s.user_id = ${req.user.id} and w.exercise_id = ${req.params.exerciseId} and not w.is_warmup
+        where s.user_id = ${req.subject.userId} and w.exercise_id = ${req.params.exerciseId} and not w.is_warmup
           and s.started_at >= now() - make_interval(weeks => ${req.query.weeks})
         group by s.id, s.started_at order by s.started_at`.execute(db);
       return {
@@ -101,7 +100,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   );
 
   app.get(
-    "/me/progress/summary",
+    "/progress/summary",
     {
       schema: {
         tags: ["progress"],
@@ -129,7 +128,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
                  coalesce(extract(epoch from (ws.ended_at - ws.started_at)) / 60, 0) as minutes,
                  (select coalesce(sum(w.reps * w.weight_kg), 0) from workout_sets w where w.session_id = ws.id and not w.is_warmup) as volume
           from workout_sessions ws
-          where ws.user_id = ${req.user.id} and ws.started_at >= now() - make_interval(weeks => ${weeks + 1})
+          where ws.user_id = ${req.subject.userId} and ws.started_at >= now() - make_interval(weeks => ${weeks + 1})
         )
         select to_char(weeks.week_start, 'YYYY-MM-DD') as week_start, count(s.id) as workouts,
                coalesce(sum(s.volume), 0) as volume, coalesce(sum(s.minutes), 0) as minutes
@@ -151,7 +150,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
 
   // ------------------------------------------------------------ measurements
   app.get(
-    "/me/measurements",
+    "/measurements",
     {
       schema: {
         tags: ["progress"],
@@ -160,7 +159,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       },
     },
     async (req) => {
-      let q = db.selectFrom("measurements").selectAll().where("user_id", "=", req.user.id);
+      let q = db.selectFrom("measurements").selectAll().where("user_id", "=", req.subject.userId);
       if (req.query.from) q = q.where("measured_on", ">=", req.query.from);
       if (req.query.to) q = q.where("measured_on", "<=", req.query.to);
       return { items: (await q.orderBy("measured_on", "desc").limit(1000).execute()).map(toMeasurement) };
@@ -168,7 +167,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   );
 
   app.put(
-    "/me/measurements/:date",
+    "/measurements/:date",
     {
       schema: {
         tags: ["progress"],
@@ -187,7 +186,7 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       };
       const row = await db
         .insertInto("measurements")
-        .values({ user_id: req.user.id, measured_on: req.params.date, ...values })
+        .values({ user_id: req.subject.userId, measured_on: req.params.date, ...values })
         .onConflict((oc) => oc.columns(["user_id", "measured_on"]).doUpdateSet(values))
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -196,10 +195,10 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   );
 
   app.delete(
-    "/me/measurements/:date",
+    "/measurements/:date",
     { schema: { tags: ["progress"], params: z.object({ date: DateStr }), response: { 204: z.null(), ...errorResponses } } },
     async (req, reply) => {
-      const r = await db.deleteFrom("measurements").where("user_id", "=", req.user.id).where("measured_on", "=", req.params.date).executeTakeFirst();
+      const r = await db.deleteFrom("measurements").where("user_id", "=", req.subject.userId).where("measured_on", "=", req.params.date).executeTakeFirst();
       if (!r.numDeletedRows) throw notFound("Measurement");
       return reply.code(204).send(null);
     },

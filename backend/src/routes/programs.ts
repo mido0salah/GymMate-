@@ -3,7 +3,7 @@ import type { Transaction } from "kysely";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Db } from "../db/database.js";
 import type { DB } from "../db/types.js";
-import { badRequest, notFound } from "../lib/errors.js";
+import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { Uuid, errorResponses } from "./schemas.js";
 import { visibleExercises } from "./exercises.js";
 
@@ -207,7 +207,8 @@ export const programRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
     "/me/programs/:id",
     { schema: { tags: ["programs"], summary: "Replace a program (bumps its version)", params: z.object({ id: Uuid }), body: ProgramIn, response: { 200: ProgramOut, ...errorResponses } } },
     async (req) => {
-      await mine(req.user.id, req.params.id);
+      const p = await mine(req.user.id, req.params.id);
+      if (p.source === "coach") throw forbidden("Your coach manages this program. Ask them to change it.");
       const b = req.body;
       await db.transaction().execute(async (tx) => {
         await tx
@@ -238,7 +239,8 @@ export const programRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
     "/me/programs/:id",
     { schema: { tags: ["programs"], summary: "Delete a program (logged workouts stay)", params: z.object({ id: Uuid }), response: { 204: z.null(), ...errorResponses } } },
     async (req, reply) => {
-      await mine(req.user.id, req.params.id);
+      const p = await mine(req.user.id, req.params.id);
+      if (p.source === "coach") throw forbidden("Your coach manages this program. End the coaching to remove it.");
       await db.deleteFrom("workout_programs").where("id", "=", req.params.id).execute();
       return reply.code(204).send(null);
     },

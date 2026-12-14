@@ -165,6 +165,7 @@ export interface WorkoutProgramsTable {
   goal: "lose_fat" | "build_muscle" | "tone" | "maintain" | null;
   is_active: Generated<boolean>;
   version: Generated<number>;
+  coach_client_id: Generated<string | null>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -262,7 +263,103 @@ export interface ProgressPhotosTable {
   created_at: Timestamp;
 }
 
+export interface CoachProfilesTable {
+  user_id: string;
+  display_name: string;
+  headline: Generated<string>;
+  bio: Generated<string>;
+  specialties: Generated<string[]>;
+  languages: Generated<string[]>;
+  modes: Generated<string[]>;
+  years_experience: Generated<number>;
+  city: Generated<string>;
+  avatar_path: string | null;
+  status: Generated<"draft" | "published" | "suspended">;
+  verified_at: Date | null;
+  verified_by: string | null;
+  max_clients: Generated<number>;
+  rating_avg: Generated<string>;
+  rating_count: Generated<number>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface CoachCertificationsTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  title: string;
+  issuer: string;
+  issued_on: ColumnType<string | null, string | null | undefined, string | null>;
+  storage_path: string | null;
+  status: Generated<"pending" | "approved" | "rejected">;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  created_at: Timestamp;
+}
+
+export interface CoachClientsTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  client_user_id: string;
+  mode: "online" | "in_gym";
+  status: Generated<"pending" | "active" | "paused" | "ended" | "declined">;
+  source: "invite" | "request" | "marketplace" | "gym";
+  gym_id: string | null;
+  started_at: Date | null;
+  ended_at: Date | null;
+  ended_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface CoachCheckinsTable {
+  id: Generated<string>;
+  coach_client_id: string;
+  week_start: DateStr;
+  weight_kg: NumNull;
+  adherence_pct: number | null;
+  energy: number | null;
+  sleep_hours: NumNull;
+  notes: Generated<string>;
+  coach_reply: string | null;
+  replied_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface ConversationsTable {
+  id: Generated<string>;
+  kind: Generated<"coach_client" | "gym_member" | "support">;
+  coach_client_id: string | null;
+  last_message_at: Date | null;
+  created_at: Timestamp;
+}
+
+export interface ConversationMembersTable {
+  conversation_id: string;
+  user_id: string;
+  can_write: Generated<boolean>;
+  last_read_at: Timestamp;
+}
+
+export interface MessagesTable {
+  id: Generated<string>;
+  conversation_id: string;
+  sender_id: string | null;
+  client_id: string;
+  body: string;
+  created_at: Timestamp;
+}
+
 export interface DB {
+  coach_profiles: CoachProfilesTable;
+  coach_certifications: CoachCertificationsTable;
+  coach_clients: CoachClientsTable;
+  coach_checkins: CoachCheckinsTable;
+  conversations: ConversationsTable;
+  conversation_members: ConversationMembersTable;
+  messages: MessagesTable;
   exercises: ExercisesTable;
   workout_programs: WorkoutProgramsTable;
   workout_days: WorkoutDaysTable;

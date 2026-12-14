@@ -11,6 +11,7 @@ export interface ObjectStorage {
 
 export const BUCKETS = {
   progressPhotos: { id: "progress-photos", maxBytes: 10 * 1024 * 1024, mime: ["image/jpeg", "image/png", "image/webp", "image/heic"] },
+  certifications: { id: "coach-certifications", maxBytes: 10 * 1024 * 1024, mime: ["application/pdf", "image/jpeg", "image/png"] },
 } as const;
 
 /** Supabase Storage (private buckets, signed URLs, image transformations for thumbnails). */
