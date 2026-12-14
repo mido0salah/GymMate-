@@ -14,7 +14,27 @@ export type Order = Selectable<OrdersTable>;
 export interface PaymentSettings {
   commissionCoach: number;
   commissionGym: number;
+  commissionShop: number;
   holdDays: number;
+}
+
+/** Puts a shop order's reserved stock back (once). */
+export async function releaseStock(tx: Tx, orderId: string) {
+  const so = await tx.updateTable("shop_orders").set({ stock_released: true }).where("order_id", "=", orderId).where("stock_released", "=", false)
+    .where("status", "in", ["awaiting_payment", "paid", "preparing", "cancelled", "refunded"]).returning("id").executeTakeFirst();
+  if (!so) return;
+  const items = await tx.selectFrom("shop_order_items").select(["product_id", "quantity"]).where("shop_order_id", "=", so.id).execute();
+  for (const i of items) await tx.updateTable("products").set((eb) => ({ stock: eb("stock", "+", i.quantity) })).where("id", "=", i.product_id).execute();
+}
+
+/** Takes stock again for a shop order whose reservation was released (late payment). */
+async function reserveAgain(tx: Transaction<DB>, shopOrderId: string) {
+  const items = await tx.selectFrom("shop_order_items").select(["product_id", "quantity", "title"]).where("shop_order_id", "=", shopOrderId).execute();
+  for (const i of items) {
+    const ok = await tx.updateTable("products").set((eb) => ({ stock: eb("stock", "-", i.quantity) })).where("id", "=", i.product_id).where("stock", ">=", i.quantity).executeTakeFirst();
+    if (!ok.numUpdatedRows) throw conflict(`${i.title} is out of stock`);
+  }
+  await tx.updateTable("shop_orders").set({ stock_released: false }).where("id", "=", shopOrderId).execute();
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -104,15 +124,26 @@ export async function startCheckout(
     .returningAll()
     .executeTakeFirst();
   if (!order) return db.selectFrom("orders").selectAll().where("user_id", "=", user.id).where("idempotency_key", "=", idempotencyKey).executeTakeFirstOrThrow();
+  return openCheckout(db, provider, order, user, publicBaseUrl);
+}
+
+/** Asks the provider for a payment page for a new order; fails the order if it can't. */
+export async function openCheckout(db: Kysely<DB>, provider: PaymentProvider, order: Order, user: { id: string; email: string | null; phone: string | null }, publicBaseUrl: string): Promise<Order> {
   const profile = await db.selectFrom("profiles").select("display_name").where("user_id", "=", user.id).executeTakeFirst();
   try {
     const session = await provider.createCheckout({
-      orderId: order.id, amount: priced.amount, title: priced.title,
+      orderId: order.id, amount: Number(order.amount), title: order.title,
       customer: { name: profile?.display_name || "GymMate member", email: user.email, phone: user.phone }, publicBaseUrl,
     });
-    return db.updateTable("orders").set({ provider_ref: session.providerRef, checkout_url: session.checkoutUrl }).where("id", "=", order.id).returningAll().executeTakeFirstOrThrow();
+    return await db.updateTable("orders").set({ provider_ref: session.providerRef, checkout_url: session.checkoutUrl }).where("id", "=", order.id).returningAll().executeTakeFirstOrThrow();
   } catch (err) {
-    await db.updateTable("orders").set({ status: "failed", failure_reason: "Couldn't open the payment page" }).where("id", "=", order.id).execute();
+    await db.transaction().execute(async (tx) => {
+      await tx.updateTable("orders").set({ status: "failed", failure_reason: "Couldn't open the payment page" }).where("id", "=", order.id).execute();
+      if (order.kind === "shop") {
+        await releaseStock(tx, order.id);
+        await tx.updateTable("shop_orders").set({ status: "cancelled" }).where("order_id", "=", order.id).execute();
+      }
+    });
     throw err;
   }
 }
@@ -127,6 +158,17 @@ async function post(tx: Tx, e: { account: AccountType; id: string | null; orderI
 
 /** Gives the buyer what they paid for. Returns the membership or subscription id. */
 async function fulfil(tx: Transaction<DB>, order: Order, today: string): Promise<string> {
+  if (order.kind === "shop") {
+    const so = await tx.selectFrom("shop_orders as s").innerJoin("sellers as v", "v.id", "s.seller_id").select(["s.id", "s.stock_released", "v.owner_user_id"])
+      .where("s.order_id", "=", order.id).forUpdate().executeTakeFirstOrThrow();
+    if (so.stock_released) await reserveAgain(tx, so.id);
+    await tx.updateTable("shop_orders").set({ status: "paid" }).where("id", "=", so.id).where("status", "in", ["awaiting_payment", "cancelled"]).execute();
+    await notify(tx, so.owner_user_id, {
+      type: "shop.order_paid", titleEn: "New paid order", titleAr: "طلب جديد مدفوع", bodyEn: order.title, bodyAr: order.title,
+      data: { orderId: order.id, shopOrderId: so.id }, dedupeKey: `order:${order.id}:seller`,
+    });
+    return so.id;
+  }
   if (order.kind === "coach_package") {
     const pkg = await tx.selectFrom("coach_packages").selectAll().where("id", "=", order.coach_package_id!).executeTakeFirstOrThrow();
     let link = await tx.selectFrom("coach_clients").select(["id", "status"]).where("coach_user_id", "=", pkg.coach_user_id).where("client_user_id", "=", order.user_id)
@@ -210,6 +252,10 @@ export async function applyPaymentResult(
     if (!r.success) {
       if (order.status === "pending") {
         await tx.updateTable("orders").set({ status: "failed", failure_reason: r.failureReason ?? "Declined" }).where("id", "=", order.id).execute();
+        if (order.kind === "shop") {
+          await releaseStock(tx, order.id);
+          await tx.updateTable("shop_orders").set({ status: "cancelled" }).where("order_id", "=", order.id).where("status", "=", "awaiting_payment").execute();
+        }
         return { orderId: order.id, status: "failed", changed: true };
       }
       return { orderId: order.id, status: order.status, changed: false };
@@ -260,6 +306,10 @@ async function markRefunded(tx: Transaction<DB>, order: Order, now: Date) {
     await tx.updateTable("memberships").set({ status: "cancelled", status_reason: "refunded", frozen_on: null, freeze_until: null })
       .where("id", "=", order.fulfilled_ref).where("status", "in", ["pending", "active", "frozen"]).execute();
   }
+  if (order.kind === "shop") {
+    await releaseStock(tx, order.id);
+    await tx.updateTable("shop_orders").set({ status: "refunded" }).where("order_id", "=", order.id).execute();
+  }
   if (order.fulfilled_ref && order.kind === "coach_package") {
     const sub = await tx.updateTable("coach_subscriptions").set({ status: "refunded" }).where("id", "=", order.fulfilled_ref).returning("coach_client_id").executeTakeFirst();
     if (sub) {
@@ -290,7 +340,7 @@ export async function refundOrder(db: Kysely<DB>, provider: PaymentProvider, ord
   return db.selectFrom("orders").selectAll().where("id", "=", orderId).executeTakeFirstOrThrow();
 }
 
-export async function balance(tx: Tx, account: "coach" | "gym", id: string, now = new Date()) {
+export async function balance(tx: Tx, account: "coach" | "gym" | "seller", id: string, now = new Date()) {
   const r = await tx
     .selectFrom("ledger_entries")
     .select([
@@ -307,7 +357,7 @@ export async function balance(tx: Tx, account: "coach" | "gym", id: string, now 
 /** Reserves the amount from the available balance and opens a payout request. */
 export async function requestPayout(
   db: Kysely<DB>,
-  p: { account: "coach" | "gym"; id: string; amount: number; method: "instapay" | "bank_transfer" | "mobile_wallet"; destination: string; userId: string },
+  p: { account: "coach" | "gym" | "seller"; id: string; amount: number; method: "instapay" | "bank_transfer" | "mobile_wallet"; destination: string; userId: string },
   now = new Date(),
 ) {
   return db.transaction().execute(async (tx) => {
@@ -341,8 +391,15 @@ export async function reviewPayout(db: Kysely<DB>, payoutId: string, decision: {
 
 /** Expires abandoned checkouts and ends finished coaching periods. */
 export async function runPaymentJobs(db: Kysely<DB>, today = localDate(), now = new Date()) {
-  const expired = await db.updateTable("orders").set({ status: "expired" }).where("status", "=", "pending")
-    .where("created_at", "<", new Date(now.getTime() - 2 * 3600_000)).executeTakeFirst();
+  const expiredRows = await db.updateTable("orders").set({ status: "expired" }).where("status", "=", "pending")
+    .where("created_at", "<", new Date(now.getTime() - 2 * 3600_000)).returning(["id", "kind"]).execute();
+  for (const o of expiredRows.filter((x) => x.kind === "shop")) {
+    await db.transaction().execute(async (tx) => {
+      await releaseStock(tx, o.id);
+      await tx.updateTable("shop_orders").set({ status: "cancelled" }).where("order_id", "=", o.id).where("status", "=", "awaiting_payment").execute();
+    });
+  }
+  const expired = { numUpdatedRows: BigInt(expiredRows.length) };
   const ended = await db.updateTable("coach_subscriptions").set({ status: "ended" }).where("status", "=", "active").where("ends_on", "<", today).executeTakeFirst();
   // Reminders 3 days before a paid coaching period ends (once per subscription).
   const soon = await db.selectFrom("coach_subscriptions as s").innerJoin("coach_clients as l", "l.id", "s.coach_client_id")
@@ -359,4 +416,18 @@ export async function runPaymentJobs(db: Kysely<DB>, today = localDate(), now = 
     });
   }
   return { expiredOrders: Number(expired.numUpdatedRows), endedSubscriptions: Number(ended.numUpdatedRows), reminders: soon.length };
+}
+
+/** Balance, open payout and recent activity for a payee. */
+export async function walletView(db: Kysely<DB>, account: "coach" | "gym" | "seller", id: string, holdDays: number) {
+  const b = await balance(db, account, id);
+  const open = await db.selectFrom("payouts").selectAll().where("account_type", "=", account).where("account_id", "=", id).where("status", "=", "requested").executeTakeFirst();
+  const entries = await db.selectFrom("ledger_entries as l").leftJoin("orders as o", "o.id", "l.order_id")
+    .select(["l.id", "l.kind", "l.amount", "l.available_at", "l.created_at", "o.title"])
+    .where("l.account_type", "=", account).where("l.account_id", "=", id).orderBy("l.id", "desc").limit(50).execute();
+  return {
+    ...b, holdDays,
+    openPayout: open ? { id: open.id, amount: Number(open.amount), method: open.method, destination: open.destination, createdAt: open.created_at } : null,
+    entries: entries.map((e) => ({ id: e.id, kind: e.kind, amount: Number(e.amount), title: e.title, availableAt: e.available_at, createdAt: e.created_at })),
+  };
 }

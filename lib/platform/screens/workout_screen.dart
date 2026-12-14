@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import '../../features/workout/camera_tracker_screen.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
+import '../community/community.dart';
 
 class _LoggedSet {
   _LoggedSet({required this.exerciseId, required this.reps, required this.weightKg, this.ai, this.isWarmup = false});
@@ -148,24 +150,40 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         return;
       }
       final records = [for (final r in res['newRecords'] as List) NewRecord(r as Map<String, dynamic>)].where((r) => r.previous != null).toList();
-      if (records.isNotEmpty) {
-        final names = {for (final d in widget.program.days) for (final e in d.exercises) e.exerciseId: e.name(lang)};
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(tr(lang, '🏆 أرقام قياسية جديدة!', '🏆 New personal records!')),
-            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final r in records)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('${names[r.exerciseId] ?? ''}: ${recordKindName(r.kind, lang)} ${fmtKg(r.value)} (${tr(lang, 'كان', 'was')} ${fmtKg(r.previous!)})'),
-                ),
-            ]),
-            actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'تمام', 'Nice')))],
-          ),
-        );
-      } else {
-        toast(context, tr(lang, 'التمرين اتسجل 💪', 'Workout saved 💪'));
+      final names = {for (final d in widget.program.days) for (final e in d.exercises) e.exerciseId: e.name(lang)};
+      final canShare = await ref.read(communityStatusProvider.future).then((s) => s.open, onError: (_) => false);
+      if (!mounted) return;
+      final share = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(records.isNotEmpty ? tr(lang, '🏆 أرقام قياسية جديدة!', '🏆 New personal records!') : tr(lang, 'التمرين اتسجل 💪', 'Workout saved 💪')),
+          content: records.isEmpty
+              ? null
+              : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  for (final r in records)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text('${names[r.exerciseId] ?? ''}: ${recordKindName(r.kind, lang)} ${fmtKg(r.value)} (${tr(lang, 'كان', 'was')} ${fmtKg(r.previous!)})'),
+                    ),
+                ]),
+          actions: [
+            if (canShare) TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(lang, 'شارك مع المجتمع', 'Share with the community'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(lang, 'تمام', 'Nice'))),
+          ],
+        ),
+      );
+      if (share == true && mounted) {
+        final work = _sets.where((x) => !x.isWarmup).toList();
+        final volume = work.fold<double>(0, (a, x) => a + x.reps * (x.weightKg ?? 0));
+        final summary = <String, dynamic>{
+          'title': widget.day.title(lang),
+          'durationMin': DateTime.now().toUtc().difference(_started).inMinutes.clamp(0, 600),
+          'exercises': work.map((x) => x.exerciseId).toSet().length,
+          'sets': work.length,
+          if (volume > 0) 'volumeKg': double.parse(volume.toStringAsFixed(1)),
+        };
+        final text = [for (final r in records) '🏆 ${names[r.exerciseId] ?? ''}: ${recordKindName(r.kind, lang)} ${fmtKg(r.value)}'].join('\n');
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ComposePostScreen(kind: 'workout', attachment: summary, initialText: text)));
       }
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -252,7 +270,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: OutlinedButton.icon(onPressed: () => _logSet(pe), icon: const Icon(Icons.add), label: Text(tr(lang, 'سجّل سِت', 'Log set')))),
-              if (pe.trackedMovement != null) ...[
+              if (pe.trackedMovement != null && !kIsWeb) ...[
                 const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton.tonalIcon(

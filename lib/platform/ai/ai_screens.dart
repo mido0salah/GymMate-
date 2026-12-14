@@ -5,6 +5,7 @@ import '../../core/services/nutrition_calculator.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../platform_app.dart' show toUserProfile;
+import '../shop/shop.dart';
 import '../state.dart';
 import '../ui.dart';
 
@@ -410,6 +411,11 @@ class AiShortcuts extends ConsumerWidget {
           avatar: const Icon(Icons.question_answer_outlined, size: 18),
           label: Text(tr(lang, 'اسأل GymMate', 'Ask GymMate')),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiAskScreen())),
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.shopping_bag_outlined, size: 18),
+          label: Text(tr(lang, 'المتجر', 'Shop')),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopScreen())),
         ),
       ]),
     );

@@ -8,7 +8,7 @@ import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import type { PaymentProvider } from "../payments/provider.js";
 import { TestProvider } from "../payments/test-provider.js";
 import {
-  applyPaymentResult, balance, refundOrder, requestPayout, reviewPayout, startCheckout, type Order, type PaymentSettings,
+  applyPaymentResult, walletView, refundOrder, requestPayout, reviewPayout, startCheckout, type Order, type PaymentSettings,
 } from "../services/payments.js";
 import { localDate } from "../services/memberships.js";
 import { Uuid, errorResponses } from "./schemas.js";
@@ -16,12 +16,12 @@ import { Uuid, errorResponses } from "./schemas.js";
 const OrderOut = z.object({
   id: z.string(), kind: z.string(), title: z.string(), amount: z.number(), currency: z.string(), status: z.string(), provider: z.string(),
   checkoutUrl: z.string().nullable(), failureReason: z.string().nullable(), paidAt: z.date().nullable(), refundedAt: z.date().nullable(),
-  createdAt: z.date(), itemId: z.string(), payeeType: z.string(), payeeId: z.string(), delivered: z.boolean(),
+  createdAt: z.date(), itemId: z.string().nullable(), payeeType: z.string(), payeeId: z.string(), delivered: z.boolean(),
 });
 export const toOrder = (o: Order) => ({
   id: o.id, kind: o.kind, title: o.title, amount: Number(o.amount), currency: o.currency, status: o.status, provider: o.provider,
   checkoutUrl: o.status === "pending" ? o.checkout_url : null, failureReason: o.failure_reason, paidAt: o.paid_at, refundedAt: o.refunded_at,
-  createdAt: o.created_at, itemId: (o.coach_package_id ?? o.plan_id)!, payeeType: o.payee_type, payeeId: o.payee_id, delivered: o.fulfilled_ref !== null,
+  createdAt: o.created_at, itemId: o.coach_package_id ?? o.plan_id ?? null, payeeType: o.payee_type, payeeId: o.payee_id, delivered: o.fulfilled_ref !== null,
 });
 const AdminOrderOut = OrderOut.extend({ userId: z.string(), commissionAmount: z.number(), payeeAmount: z.number(), providerTxnId: z.string().nullable() });
 
@@ -43,7 +43,7 @@ const toPackage = (p: PackageRow) => ({
   durationDays: p.duration_days, price: Number(p.price), status: p.status,
 });
 
-const WalletOut = z.object({
+export const WalletOut = z.object({
   available: z.number(), pending: z.number(), lifetimeSales: z.number(), holdDays: z.number(),
   openPayout: z.object({ id: z.string(), amount: z.number(), method: z.string(), destination: z.string(), createdAt: z.date() }).nullable(),
   entries: z.array(z.object({ id: z.string(), kind: z.string(), amount: z.number(), title: z.string().nullable(), availableAt: z.date(), createdAt: z.date() })),
@@ -251,18 +251,7 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
     });
 
     // Wallets and payouts
-    const wallet = async (account: "coach" | "gym", id: string) => {
-      const b = await balance(db, account, id);
-      const open = await db.selectFrom("payouts").selectAll().where("account_type", "=", account).where("account_id", "=", id).where("status", "=", "requested").executeTakeFirst();
-      const entries = await db.selectFrom("ledger_entries as l").leftJoin("orders as o", "o.id", "l.order_id")
-        .select(["l.id", "l.kind", "l.amount", "l.available_at", "l.created_at", "o.title"])
-        .where("l.account_type", "=", account).where("l.account_id", "=", id).orderBy("l.id", "desc").limit(50).execute();
-      return {
-        ...b, holdDays: settings.holdDays,
-        openPayout: open ? { id: open.id, amount: Number(open.amount), method: open.method, destination: open.destination, createdAt: open.created_at } : null,
-        entries: entries.map((e) => ({ id: e.id, kind: e.kind, amount: Number(e.amount), title: e.title, availableAt: e.available_at, createdAt: e.created_at })),
-      };
-    };
+    const wallet = (account: "coach" | "gym", id: string) => walletView(db, account, id, settings.holdDays);
     s.get("/coach/wallet", { schema: { tags: ["payments"], summary: "My coaching earnings", response: { 200: WalletOut, ...errorResponses } } }, async (req) => {
       await coachOnly(req.user.id);
       return wallet("coach", req.user.id);
@@ -323,8 +312,9 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
         req.authz.requirePlatform("platform.admin");
         const rows = await db.selectFrom("payouts as p").leftJoin("coach_profiles as c", (j) => j.onRef("c.user_id", "=", "p.account_id").on("p.account_type", "=", "coach"))
           .leftJoin("gyms as g", (j) => j.onRef("g.id", "=", "p.account_id").on("p.account_type", "=", "gym"))
-          .selectAll("p").select(["c.display_name", "g.name as gym_name"]).where("p.status", "=", req.query.status).orderBy("p.created_at").limit(200).execute();
-        return { items: rows.map((r) => ({ ...toPayout(r), accountName: r.display_name ?? r.gym_name ?? null })) };
+          .leftJoin("sellers as v", (j) => j.onRef("v.id", "=", "p.account_id").on("p.account_type", "=", "seller"))
+          .selectAll("p").select(["c.display_name", "g.name as gym_name", "v.name as seller_name"]).where("p.status", "=", req.query.status).orderBy("p.created_at").limit(200).execute();
+        return { items: rows.map((r) => ({ ...toPayout(r), accountName: r.display_name ?? r.gym_name ?? r.seller_name ?? null })) };
       },
     );
     s.post(
