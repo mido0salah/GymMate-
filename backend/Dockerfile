@@ -14,6 +14,7 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY migrations ./migrations
 COPY package.json ./
+COPY start-hosted.sh ./
 USER node
 EXPOSE 8080
 # Migrations run as a separate release step: `node dist/db/migrate.js`

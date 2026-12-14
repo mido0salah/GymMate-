@@ -2,10 +2,16 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("com.google.gms.google-services")
-    id("com.google.firebase.crashlytics")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Firebase (the original app) needs android/app/google-services.json from
+// `flutterfire configure`. The GymMate platform app doesn't, so builds without
+// that file (CI, test APKs) skip the Firebase Gradle plugins.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 // Release signing: create android/key.properties (never commit it) with

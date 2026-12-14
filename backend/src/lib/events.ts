@@ -1,4 +1,5 @@
 import pg from "pg";
+import { pgConfig } from "../db/database.js";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { FastifyBaseLogger } from "fastify";
 import type { DB } from "../db/types.js";
@@ -30,7 +31,7 @@ export class EventHub {
 
   async start(): Promise<void> {
     if (this.stopped) return;
-    const client = new pg.Client({ connectionString: this.url });
+    const client = new pg.Client(pgConfig(this.url));
     client.on("notification", (msg) => {
       if (!msg.payload) return;
       try {

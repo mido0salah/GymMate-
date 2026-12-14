@@ -97,3 +97,19 @@ describe("supabase keys and tokens", () => {
     await expect(createVerifier(config)("not-a-token")).rejects.toThrow();
   });
 });
+
+describe("database TLS", () => {
+  it("DATABASE_SSL=no-verify drops the URL's sslmode and skips the chain check", async () => {
+    const { pgConfig } = await import("../src/db/database.js");
+    const before = process.env.DATABASE_SSL;
+    try {
+      delete process.env.DATABASE_SSL;
+      expect(pgConfig("postgres://a:b@h:5432/d?sslmode=require")).toEqual({ connectionString: "postgres://a:b@h:5432/d?sslmode=require" });
+      process.env.DATABASE_SSL = "no-verify";
+      expect(pgConfig("postgres://a:b@h:5432/d?sslmode=require")).toEqual({ connectionString: "postgres://a:b@h:5432/d", ssl: { rejectUnauthorized: false } });
+    } finally {
+      if (before === undefined) delete process.env.DATABASE_SSL;
+      else process.env.DATABASE_SSL = before;
+    }
+  });
+});

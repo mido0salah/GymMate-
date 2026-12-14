@@ -1,0 +1,41 @@
+# Test server on Render (free plan). In Render: New → Blueprint → pick this
+# repository. It asks for the values marked `sync: false`; never commit them.
+# Free servers sleep after 15 minutes idle; the first request then takes ~1 minute.
+services:
+  - type: web
+    name: gymmate-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerCommand: ./start-hosted.sh
+    healthCheckPath: /ready
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: staging
+      # Supabase → Connect → Session pooler (paste it as is, with your database password).
+      - key: DATABASE_URL
+        sync: false
+      # Supabase's pooler certificate isn't in Node's trust store; traffic is still encrypted.
+      - key: DATABASE_SSL
+        value: no-verify
+      - key: DATABASE_POOL_MAX
+        value: "5"
+      - key: SUPABASE_URL
+        value: https://zvzlvlhuvjhzxmjtzdyv.supabase.co
+      # Supabase → Settings → API Keys → Secret key (sb_secret_...).
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: QR_SECRET
+        generateValue: true
+      # Demo gyms, coaches and members for testers. Turn off for a real launch.
+      - key: SEED_DEMO
+        value: "true"
+      - key: JOBS
+        value: "true"
+      - key: REALTIME
+        value: "true"
+      - key: LOG_LEVEL
+        value: info
