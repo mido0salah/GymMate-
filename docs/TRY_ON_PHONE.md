@@ -1,0 +1,70 @@
+# جرّب GymMate على موبايلك · Try GymMate on your phone
+
+The new app runs against the new GymMate server on your own computer. No accounts or keys are needed. It takes about 10 minutes the first time.
+
+## اللي محتاجه · What you need
+- Your computer, with Flutter already installed (the same setup you used to run the app before).
+- **Docker Desktop**: https://www.docker.com/products/docker-desktop/ (install it and open it once).
+- The phone and the computer on **the same Wi-Fi**.
+
+## الخطوات · Steps
+
+1. **Get the code** (in the project folder):
+   ```sh
+   git fetch origin
+   git checkout app-on-new-api
+   ```
+   (Once the pull requests are merged, use `main` instead.)
+
+2. **Start the server** (leave this window open):
+   ```sh
+   cd backend
+   docker compose up --build
+   ```
+   The first run downloads and builds for a few minutes. It's ready when you see `Server listening at http://...:8080`.
+   On Windows, if a firewall prompt appears, choose **Allow**.
+
+3. **Find your computer's address**:
+   - Windows: run `ipconfig` and copy the **IPv4 Address** (for example `192.168.1.20`).
+   - Mac: run `ipconfig getifaddr en0`.
+
+4. **Run the app on the phone** (connect it with a cable, open a second window in the project folder):
+   ```sh
+   flutter run -t lib/main_platform.dart
+   ```
+
+5. **Sign in** in the app:
+   - Server address: `http://<your address>:8080`, for example `http://192.168.1.20:8080`.
+   - Type your email and name, then press **Sign in**. You can also tap a demo account.
+
+If the app says it can't reach the server, check that Docker is still running, that both devices are on the same Wi-Fi, and that the address ends in `:8080`. You can also open `http://<your address>:8080/ready` in the phone's browser; it should show `{"ok":true}`.
+
+## جرّب الحاجات دي · Things to try
+
+**As a member (your own email):**
+1. Fill in your profile, then open **Train** and start a ready-made program.
+2. Open a day, log a few sets, and use **Use camera** on Squat or Push-up to count reps and check your form. Press **Finish workout**. If you beat an earlier number, you'll see your new personal records.
+3. Turn on airplane mode, log a workout, and finish it. The app keeps it, and it uploads by itself the next time you open the app online.
+4. **Nutrition**: your daily targets and a 7-day Egyptian meal plan.
+5. **Progress**: weekly volume, streak, records, body weight (tap **Add**) and workout history.
+6. **Coach**: find a coach (Karim Samir and Salma Mostafa are demo coaches), open one, and request coaching.
+
+**As the coach (same phone):**
+1. In **Me**, press **Sign out**, then tap the demo account **Karim Samir · coach**.
+2. Open **Me → Coach dashboard**. Your request is under **New requests**; accept it.
+3. Open the client to see their progress, workouts and records (read-only). In **Program**, create a plan from a template, change the weights, and press **Save & send**.
+4. Open **Messages** and send a message.
+
+**Back as the member:** sign out, then sign in again with your own email.
+- **Train** now shows the coach's program, marked "From your coach". You can't edit it; only the coach can.
+- In **Coach**, the chat has the coach's message (it arrives live while the app is open). Send a **Weekly check-in**. The coach can reply to it from the client page.
+- **End coaching** removes the coach's access to your data right away.
+
+To try both sides at the same time, run the app on a second phone or an emulator signed in as the coach; chat messages arrive live on both.
+
+## إيقاف · Stopping
+Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.
+
+## ملاحظات · Notes
+- Signing in with only an email works on this development server only. It refuses to start in staging or production. The real sign-in (password or phone code through Supabase) needs the Supabase project, which is on the setup list.
+- The original Firebase app is unchanged and still runs with plain `flutter run`.

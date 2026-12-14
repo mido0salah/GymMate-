@@ -1,0 +1,312 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'api/api_client.dart';
+import 'api/models.dart';
+
+/// Server address (dev builds can set it at build time with
+/// --dart-define=API_URL=http://192.168.1.20:8080, or type it on sign-in).
+const defaultApiUrl = String.fromEnvironment('API_URL', defaultValue: '');
+
+class Session {
+  const Session({required this.baseUrl, this.token, this.userId});
+  final String baseUrl;
+  final String? token;
+  final String? userId;
+  bool get signedIn => token != null && userId != null;
+}
+
+class SessionNotifier extends AsyncNotifier<Session> {
+  static const _kUrl = 'api.baseUrl', _kToken = 'api.token', _kUser = 'api.userId';
+
+  @override
+  Future<Session> build() async {
+    final p = await SharedPreferences.getInstance();
+    return Session(
+      baseUrl: p.getString(_kUrl) ?? defaultApiUrl,
+      token: p.getString(_kToken),
+      userId: p.getString(_kUser),
+    );
+  }
+
+  /// Development sign-in: the server must run with DEV_LOGIN=true.
+  Future<void> devSignIn({required String baseUrl, required String email, String? name}) async {
+    final url = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final res = await ApiClient(baseUrl: url).post('/dev/login', {
+      'email': email.trim(),
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+    }) as Map<String, dynamic>;
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_kUrl, url);
+    await p.setString(_kToken, res['accessToken'] as String);
+    await p.setString(_kUser, res['userId'] as String);
+    state = AsyncData(Session(baseUrl: url, token: res['accessToken'] as String, userId: res['userId'] as String));
+  }
+
+  Future<void> signOut() async {
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_kToken);
+    await p.remove(_kUser);
+    state = AsyncData(Session(baseUrl: state.value?.baseUrl ?? defaultApiUrl));
+  }
+}
+
+final sessionProvider = AsyncNotifierProvider<SessionNotifier, Session>(SessionNotifier.new);
+
+final apiProvider = Provider<ApiClient>((ref) {
+  final s = ref.watch(sessionProvider).value;
+  final c = ApiClient(baseUrl: s?.baseUrl ?? defaultApiUrl, token: s?.token);
+  ref.onDispose(c.close);
+  return c;
+});
+
+// ------------------------------------------------------------------ data
+
+final meProvider = FutureProvider<Me?>((ref) async {
+  final s = ref.watch(sessionProvider).value;
+  if (s == null || !s.signedIn) return null;
+  try {
+    return Me(await ref.watch(apiProvider).get('/me') as Map<String, dynamic>);
+  } on ApiException catch (e) {
+    if (e.status == 401) {
+      await ref.read(sessionProvider.notifier).signOut();
+      return null;
+    }
+    rethrow;
+  }
+});
+
+final programsProvider = FutureProvider<List<Program>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/me/programs') as Map;
+  return [for (final p in r['items'] as List) Program(p as Map<String, dynamic>)];
+});
+
+final programProvider = FutureProvider.family<Program, String>((ref, id) async {
+  return Program(await ref.watch(apiProvider).get('/me/programs/$id') as Map<String, dynamic>);
+});
+
+final activeProgramProvider = FutureProvider<Program?>((ref) async {
+  final list = await ref.watch(programsProvider.future);
+  final active = list.where((p) => p.isActive).firstOrNull;
+  if (active == null) return null;
+  return ref.watch(programProvider(active.id).future);
+});
+
+final templatesProvider = FutureProvider<List<Program>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/program-templates') as Map;
+  return [for (final p in r['items'] as List) Program(p as Map<String, dynamic>)];
+});
+
+/// Data about a member: their own (`/me`) or a coach's client's.
+String subjectBase(String? clientId) => clientId == null ? '/me' : '/coach/clients/$clientId';
+
+final workoutsProvider = FutureProvider.family<List<WorkoutItem>, String?>((ref, clientId) async {
+  final r = await ref.watch(apiProvider).get('${subjectBase(clientId)}/workouts', query: {'limit': 30}) as Map;
+  return [for (final w in r['items'] as List) WorkoutItem(w as Map<String, dynamic>)];
+});
+
+final summaryProvider = FutureProvider.family<ProgressSummary, String?>((ref, clientId) async {
+  final tz = DateTime.now().timeZoneOffset;
+  return ProgressSummary(await ref.watch(apiProvider).get('${subjectBase(clientId)}/progress/summary', query: {
+    'weeks': 8,
+    'tz': _ianaGuess(tz),
+  }) as Map<String, dynamic>);
+});
+
+final recordsProvider = FutureProvider.family<List<PersonalRecord>, String?>((ref, clientId) async {
+  final r = await ref.watch(apiProvider).get('${subjectBase(clientId)}/personal-records') as Map;
+  return [for (final x in r['items'] as List) PersonalRecord(x as Map<String, dynamic>)];
+});
+
+final measurementsProvider = FutureProvider.family<List<Measurement>, String?>((ref, clientId) async {
+  final r = await ref.watch(apiProvider).get('${subjectBase(clientId)}/measurements') as Map;
+  return [for (final x in r['items'] as List) Measurement(x as Map<String, dynamic>)];
+});
+
+// Coaching, member side
+final myCoachesProvider = FutureProvider<List<CoachLink>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/me/coaches') as Map;
+  return [for (final x in r['items'] as List) CoachLink(x as Map<String, dynamic>)];
+});
+
+final coachSearchProvider = FutureProvider.family<List<CoachProfile>, String?>((ref, specialty) async {
+  final r = await ref.watch(apiProvider).get('/coaches', query: {'specialty': specialty}) as Map;
+  return [for (final x in r['items'] as List) CoachProfile(x as Map<String, dynamic>)];
+});
+
+final myCheckinsProvider = FutureProvider.family<List<Checkin>, String>((ref, linkId) async {
+  final r = await ref.watch(apiProvider).get('/me/coaches/$linkId/checkins') as Map;
+  return [for (final x in r['items'] as List) Checkin(x as Map<String, dynamic>)];
+});
+
+// Coaching, coach side
+final myCoachProfileProvider = FutureProvider<CoachProfile?>((ref) async {
+  try {
+    return CoachProfile(await ref.watch(apiProvider).get('/coach/profile') as Map<String, dynamic>);
+  } on ApiException catch (e) {
+    if (e.status == 404) return null;
+    rethrow;
+  }
+});
+
+final coachClientsProvider = FutureProvider<List<CoachLink>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/coach/clients') as Map;
+  return [for (final x in r['items'] as List) CoachLink(x as Map<String, dynamic>)];
+});
+
+final clientCheckinsProvider = FutureProvider.family<List<Checkin>, String>((ref, clientId) async {
+  final r = await ref.watch(apiProvider).get('/coach/clients/$clientId/checkins') as Map;
+  return [for (final x in r['items'] as List) Checkin(x as Map<String, dynamic>)];
+});
+
+// Chat
+final conversationsProvider = FutureProvider<List<Conversation>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/conversations') as Map;
+  return [for (final x in r['items'] as List) Conversation(x as Map<String, dynamic>)];
+});
+
+final unreadCountProvider = Provider<int>((ref) {
+  final list = ref.watch(conversationsProvider).value ?? const [];
+  return list.fold(0, (a, c) => a + c.unread);
+});
+
+/// The server needs an IANA zone for weekly buckets; Egypt is the default
+/// market, so fall back to Africa/Cairo when the offset matches it.
+String _ianaGuess(Duration offset) {
+  final h = offset.inMinutes / 60;
+  if (h == 2 || h == 3) return 'Africa/Cairo';
+  if (h == 0) return 'UTC';
+  if (h == 4) return 'Asia/Dubai';
+  return 'Africa/Cairo';
+}
+
+// ------------------------------------------------------------- real time
+
+/// Keeps one live connection to `/events` while signed in and refreshes the
+/// affected data when something changes. Reconnects with backoff.
+class LiveEvents {
+  LiveEvents(this.ref);
+  final Ref ref;
+  final _controller = StreamController<(String, Map<String, dynamic>)>.broadcast();
+  StreamSubscription<void>? _sub;
+  bool _stopped = false;
+  int _attempt = 0;
+
+  Stream<(String, Map<String, dynamic>)> get stream => _controller.stream;
+
+  void start() {
+    if (_stopped) return;
+    final api = ref.read(apiProvider);
+    _sub = api.events().listen(
+      (e) {
+        _attempt = 0;
+        _controller.add(e);
+        switch (e.$1) {
+          case 'message.created':
+            ref.invalidate(conversationsProvider);
+          case 'program.assigned' || 'program.updated':
+            ref.invalidate(programsProvider);
+          case 'checkin.replied':
+            ref.invalidate(myCheckinsProvider);
+          case 'checkin.submitted':
+            ref.invalidate(clientCheckinsProvider);
+          case 'coach.invited' || 'coach.requested' || 'coach.link_changed':
+            ref.invalidate(myCoachesProvider);
+            ref.invalidate(coachClientsProvider);
+            ref.invalidate(conversationsProvider);
+        }
+      },
+      onError: (_) => _retry(),
+      onDone: _retry,
+      cancelOnError: true,
+    );
+  }
+
+  void _retry() {
+    if (_stopped) return;
+    final secs = min(30, 1 << min(_attempt++, 5));
+    Future.delayed(Duration(seconds: secs), start);
+  }
+
+  void stop() {
+    _stopped = true;
+    _sub?.cancel();
+    _controller.close();
+  }
+}
+
+final liveEventsProvider = Provider<LiveEvents?>((ref) {
+  final s = ref.watch(sessionProvider).value;
+  if (s == null || !s.signedIn) return null;
+  final live = LiveEvents(ref)..start();
+  ref.onDispose(live.stop);
+  return live;
+});
+
+// ------------------------------------------------------- offline outbox
+
+/// Finished workouts wait here until the server confirms them. Each has a
+/// clientId, so sending twice never creates a duplicate.
+class Outbox {
+  static const _k = 'outbox.workouts';
+
+  static Future<List<Map<String, dynamic>>> pending() async {
+    final p = await SharedPreferences.getInstance();
+    return [for (final s in p.getStringList(_k) ?? const <String>[]) jsonDecode(s) as Map<String, dynamic>];
+  }
+
+  static Future<void> add(String clientId, Map<String, dynamic> body) async {
+    final p = await SharedPreferences.getInstance();
+    final list = p.getStringList(_k) ?? <String>[];
+    list.removeWhere((s) => (jsonDecode(s) as Map)['clientId'] == clientId);
+    list.add(jsonEncode({'clientId': clientId, 'body': body}));
+    await p.setStringList(_k, list);
+  }
+
+  static Future<void> remove(String clientId) async {
+    final p = await SharedPreferences.getInstance();
+    final list = p.getStringList(_k) ?? <String>[];
+    list.removeWhere((s) => (jsonDecode(s) as Map)['clientId'] == clientId);
+    await p.setStringList(_k, list);
+  }
+
+  /// Sends one workout. Returns the server's answer, or null if it's queued
+  /// for later because the phone is offline.
+  static Future<Map<String, dynamic>?> send(ApiClient api, String clientId, Map<String, dynamic> body) async {
+    await add(clientId, body);
+    try {
+      final res = await api.put('/me/workouts/$clientId', body) as Map<String, dynamic>;
+      await remove(clientId);
+      return res;
+    } on ApiException catch (e) {
+      if (e.isNetwork || e.status >= 500) return null;
+      await remove(clientId); // rejected for good; don't retry forever
+      rethrow;
+    }
+  }
+
+  /// Retries everything queued. Returns how many were sent.
+  static Future<int> flush(ApiClient api) async {
+    var sent = 0;
+    for (final item in await pending()) {
+      try {
+        await send(api, item['clientId'] as String, (item['body'] as Map).cast<String, dynamic>());
+        sent++;
+      } catch (_) {}
+    }
+    return sent;
+  }
+}
+
+String newId() {
+  final r = Random.secure();
+  final b = List<int>.generate(16, (_) => r.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}

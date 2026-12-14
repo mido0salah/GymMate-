@@ -7,7 +7,7 @@ import { ApiError, badRequest, conflict, forbidden, notFound } from "../lib/erro
 import { publish } from "../lib/events.js";
 import { BUCKETS, type ObjectStorage } from "../lib/storage.js";
 import { activateLink, closeLink } from "../services/coaching.js";
-import { ProgramIn, loadProgram, writeProgramDays } from "./programs.js";
+import { ProgramIn, ProgramOut, loadProgram, strip, writeProgramDays } from "./programs.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
 const SPECIALTIES = ["fat_loss", "muscle_gain", "strength", "powerlifting", "bodybuilding", "women", "nutrition", "rehab", "calisthenics", "endurance", "beginners", "seniors"] as const;
@@ -339,6 +339,34 @@ export const coachRoutes: FastifyPluginAsyncZod<{ db: Db; storage: ObjectStorage
     if (!l) throw notFound("Client");
     return l.id;
   };
+
+  app.get(
+    "/coach/clients/:clientId/programs",
+    {
+      schema: {
+        tags: ["coach"],
+        summary: "Programs you assigned to this client (newest first)",
+        params: z.object({ clientId: Uuid }),
+        response: { 200: z.object({ items: z.array(ProgramOut) }), ...errorResponses },
+      },
+    },
+    async (req) => {
+      await activeLink(req.user.id, req.params.clientId);
+      const ids = await db
+        .selectFrom("workout_programs")
+        .select("id")
+        .where("owner_user_id", "=", req.params.clientId)
+        .where("created_by", "=", req.user.id)
+        .where("source", "=", "coach")
+        .orderBy("is_active", "desc")
+        .orderBy("updated_at", "desc")
+        .limit(10)
+        .execute();
+      const items = [];
+      for (const { id } of ids) items.push(strip((await loadProgram(db, id))!));
+      return { items };
+    },
+  );
 
   app.post(
     "/coach/clients/:clientId/programs",

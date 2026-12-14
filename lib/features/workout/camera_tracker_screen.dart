@@ -13,9 +13,16 @@ import 'pose/geometry.dart';
 import 'pose/rep_counter.dart';
 
 class TrackerResult {
-  const TrackerResult(this.reps, this.formScore);
+  const TrackerResult(this.reps, this.formScore, {this.badReps = 0, this.confidence = 1});
   final int reps;
   final int formScore;
+  final int badReps;
+
+  /// Share of analysed frames in which the whole body was found (0–1).
+  final double confidence;
+
+  /// Model id stored with AI-tracked sets so results can be compared later.
+  static const model = 'mlkit-pose+rules-1';
 }
 
 /// Live camera screen: on-device pose detection (ML Kit) feeds [RepCounter],
@@ -38,6 +45,7 @@ class _CameraTrackerScreenState extends ConsumerState<CameraTrackerScreen> {
   String? _error;
   String? _lastCue;
   bool _bodyVisible = false;
+  int _frames = 0, _framesWithBody = 0;
 
   static const _jointMap = {
     PoseLandmarkType.leftEar: Joint.leftEar,
@@ -112,6 +120,8 @@ class _CameraTrackerScreenState extends ConsumerState<CameraTrackerScreen> {
       final input = _toInputImage(image);
       if (input == null) return;
       final poses = await _detector.processImage(input);
+      _frames++;
+      if (poses.isNotEmpty) _framesWithBody++;
       if (poses.isEmpty) {
         if (_bodyVisible && mounted) setState(() => _bodyVisible = false);
         return;
@@ -152,7 +162,12 @@ class _CameraTrackerScreenState extends ConsumerState<CameraTrackerScreen> {
     super.dispose();
   }
 
-  void _done() => Navigator.of(context).pop(TrackerResult(_counter.count, _counter.formScore));
+  void _done() => Navigator.of(context).pop(TrackerResult(
+        _counter.count,
+        _counter.formScore,
+        badReps: _counter.count - _counter.goodReps,
+        confidence: _frames == 0 ? 0 : _framesWithBody / _frames,
+      ));
 
   @override
   Widget build(BuildContext context) {

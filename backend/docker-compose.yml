@@ -9,7 +9,8 @@ services:
       POSTGRES_USER: gymmate
       POSTGRES_PASSWORD: gymmate
       POSTGRES_DB: gymmate_dev
-    ports: ["5432:5432"]
+    # Reachable from your computer on port 5433 (5432 is often taken by a local Postgres).
+    ports: ["127.0.0.1:5433:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gymmate -d gymmate_dev"]
