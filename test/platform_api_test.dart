@@ -113,5 +113,28 @@ void main() {
       expect(clientWorkouts['items'], hasLength(1));
       await member.post('/me/coaches/${link.id}/end');
     });
+
+    test('gym: desk adds me, I link the app, show my QR, desk scans it', () async {
+      final owner = await signIn('ahmed.fathy@demo.gymmate.app', 'Ahmed Fathy');
+      final gyms = [for (final g in ((await owner.get('/gyms')) as Map)['items'] as List) GymInfo(g as Map<String, dynamic>)];
+      final gym = gyms.firstWhere((g) => g.name == 'Power Zone');
+      final branch = Branch(((await owner.get('/gyms/${gym.id}/branches')) as Map)['items'][0] as Map<String, dynamic>);
+      final plan = Plan(((await owner.get('/gyms/${gym.id}/plans')) as Map)['items'][0] as Map<String, dynamic>);
+      final added = GymMember(await owner.post('/gyms/${gym.id}/members', {
+        'fullName': 'Test Member',
+        'membership': {'planId': plan.id, 'amountPaid': plan.price, 'method': 'cash'},
+      }) as Map<String, dynamic>);
+      expect(added.current!.status, 'active');
+      final mine = MyGym(await member.post('/me/gyms/join', {'code': added.joinCode}) as Map<String, dynamic>);
+      expect(mine.gymName, 'Power Zone');
+      final qr = (await member.get('/me/gyms/${mine.memberId}/qr')) as Map;
+      final r = CheckInResult(await owner.post('/gyms/${gym.id}/check-ins', {'branchId': branch.id, 'code': qr['token']}) as Map<String, dynamic>);
+      expect(r.result, 'ok');
+      expect(r.memberName, 'Test Member');
+      final again = CheckInResult(await owner.post('/gyms/${gym.id}/check-ins', {'branchId': branch.id, 'code': qr['token']}) as Map<String, dynamic>);
+      expect(again.result, 'duplicate');
+      final report = (await owner.get('/gyms/${gym.id}/reports/overview')) as Map;
+      expect((report['checkIns'] as Map)['today'], greaterThanOrEqualTo(1));
+    });
   });
 }

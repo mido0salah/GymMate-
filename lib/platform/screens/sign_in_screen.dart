@@ -4,6 +4,162 @@ import 'package:material_ui/material_ui.dart';
 import '../state.dart';
 import '../ui.dart';
 
+/// Production builds (API_URL + Supabase project) sign in with a one-time code.
+class SignInGate extends ConsumerWidget {
+  const SignInGate({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      ref.watch(supabaseAuthProvider).configured && defaultApiUrl.isNotEmpty ? const CodeSignInScreen() : const SignInScreen();
+}
+
+class CodeSignInScreen extends ConsumerStatefulWidget {
+  const CodeSignInScreen({super.key});
+  @override
+  ConsumerState<CodeSignInScreen> createState() => _CodeSignInScreenState();
+}
+
+class _CodeSignInScreenState extends ConsumerState<CodeSignInScreen> {
+  final _target = TextEditingController();
+  final _code = TextEditingController();
+  bool _phone = true, _busy = false;
+  String? _sentTo, _error;
+
+  @override
+  void dispose() {
+    _target.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  String? _normalized() {
+    final v = _target.text.trim().replaceAll(' ', '');
+    if (!_phone) return RegExp(r'^\S+@\S+\.\S+$').hasMatch(v) ? v.toLowerCase() : null;
+    // Egyptian numbers typed as 010..., 2010... or +2010...
+    final digits = v.replaceAll(RegExp(r'[^0-9+]'), '');
+    final full = digits.startsWith('+') ? digits : digits.startsWith('0') ? '+2$digits' : digits.startsWith('20') ? '+$digits' : '+$digits';
+    return RegExp(r'^\+\d{10,15}$').hasMatch(full) ? full : null;
+  }
+
+  Future<void> _run(Future<void> Function() f) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await f();
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e, ref.read(langProvider)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final lang = ref.read(langProvider);
+    final t = _normalized();
+    if (t == null) {
+      setState(() => _error = _phone ? tr(lang, 'اكتب رقم موبايل صحيح', 'Enter a valid mobile number') : tr(lang, 'اكتب إيميل صحيح', 'Enter a valid email'));
+      return;
+    }
+    await _run(() async {
+      await ref.read(sessionProvider.notifier).sendCode(t);
+      if (mounted) setState(() => _sentTo = t);
+    });
+  }
+
+  Future<void> _verify() async {
+    final code = _code.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+      setState(() => _error = tr(ref.read(langProvider), 'الكود 6 أرقام', 'The code is 6 digits'));
+      return;
+    }
+    await _run(() => ref.read(sessionProvider.notifier).verifyCode(_sentTo!, code));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(24), children: [
+          const SizedBox(height: 40),
+          Icon(Icons.fitness_center, size: 64, color: theme.colorScheme.primary),
+          const SizedBox(height: 12),
+          Text('GymMate', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
+          Text(tr(lang, 'تمرينك، أكلك، الكوتش والجيم في مكان واحد', 'Training, food, your coach and your gym in one place'), textAlign: TextAlign.center),
+          const SizedBox(height: 32),
+          if (_sentTo == null) ...[
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: true, icon: const Icon(Icons.phone_android), label: Text(tr(lang, 'موبايل', 'Phone'))),
+                ButtonSegment(value: false, icon: const Icon(Icons.email_outlined), label: Text(tr(lang, 'إيميل', 'Email'))),
+              ],
+              selected: {_phone},
+              onSelectionChanged: (v) => setState(() {
+                _phone = v.first;
+                _target.clear();
+                _error = null;
+              }),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _target,
+              keyboardType: _phone ? TextInputType.phone : TextInputType.emailAddress,
+              textDirection: TextDirection.ltr,
+              decoration: InputDecoration(
+                labelText: _phone ? tr(lang, 'رقم الموبايل', 'Mobile number') : tr(lang, 'الإيميل', 'Email'),
+                hintText: _phone ? '010xxxxxxxx' : 'name@example.com',
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => _send(),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _busy ? null : _send, child: Text(tr(lang, 'ابعتلي كود', 'Send me a code'))),
+          ] else ...[
+            Text(tr(lang, 'بعتنا كود من 6 أرقام لـ', 'We sent a 6-digit code to'), textAlign: TextAlign.center),
+            Text(_sentTo!, textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _code,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall?.copyWith(letterSpacing: 8),
+              decoration: InputDecoration(labelText: tr(lang, 'الكود', 'Code'), border: const OutlineInputBorder(), counterText: ''),
+              onChanged: (v) {
+                if (v.length == 6 && !_busy) _verify();
+              },
+            ),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _busy ? null : _verify, child: Text(tr(lang, 'دخول', 'Sign in'))),
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                        _sentTo = null;
+                        _code.clear();
+                        _error = null;
+                      }),
+              child: Text(tr(lang, 'غيّر الرقم أو الإيميل', 'Use a different number or email')),
+            ),
+            TextButton(onPressed: _busy ? null : _send, child: Text(tr(lang, 'ابعت الكود تاني', 'Send the code again'))),
+          ],
+          if (_busy) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+          if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: theme.colorScheme.error))),
+          const SizedBox(height: 32),
+          Text(
+            tr(lang, 'بالدخول إنت موافق على شروط الاستخدام وسياسة الخصوصية.', 'By signing in you agree to the Terms of Use and Privacy Policy.'),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Development sign-in: server address + email. Demo accounts are one tap.
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -22,7 +178,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     ('karim.samir@demo.gymmate.app', 'كريم سمير · كوتش', 'Karim Samir · coach'),
     ('salma.mostafa@demo.gymmate.app', 'سلمى مصطفى · كوتش', 'Salma Mostafa · coach'),
     ('ahmed.fathy@demo.gymmate.app', 'أحمد فتحي · صاحب جيم', 'Ahmed Fathy · gym owner'),
-    ('mona.adel@demo.gymmate.app', 'منى عادل · صاحبة جيم', 'Mona Adel · gym owner'),
+    ('yasmin.tarek@demo.gymmate.app', 'ياسمين طارق · عضوة في Power Zone', 'Yasmin Tarek · Power Zone member'),
+    ('nour.el.din.hassan@demo.gymmate.app', 'نور الدين · ريسبشن', 'Nour El-Din · front desk'),
+    ('hossam.ibrahim@demo.gymmate.app', 'حسام إبراهيم · بائع مكملات', 'Hossam Ibrahim · supplement seller'),
+    ('rana.magdy@demo.gymmate.app', 'رنا مجدي · إدارة المنصة', 'Rana Magdy · platform admin'),
   ];
 
   @override

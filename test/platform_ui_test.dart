@@ -29,6 +29,11 @@ final coach = {
   'modes': ['online'], 'yearsExperience': 10, 'city': 'Cairo', 'status': 'published', 'verified': true, 'ratingAvg': 0, 'ratingCount': 0, 'maxClients': 50,
 };
 
+final membership = {
+  'id': 'ms1', 'planId': 'pl1', 'planNameEn': 'Monthly', 'planNameAr': 'شهري', 'status': 'active', 'startsOn': '2026-12-01', 'endsOn': '2026-12-30', 'daysLeft': 17,
+  'price': 650, 'amountPaid': 650, 'visitsUsed': 6, 'visitLimit': null, 'maxFreezeDays': 7, 'freezeDaysUsed': 0, 'frozenOn': null, 'freezeUntil': null,
+};
+
 Object? route(String method, String path) {
   final me = {
     'id': uid, 'email': 'me@test.app', 'phone': null, 'country': 'EG',
@@ -36,7 +41,7 @@ Object? route(String method, String path) {
       'displayName': 'Abo Salah', 'avatarPath': null, 'birthDate': '1998-01-01', 'sex': 'male', 'heightCm': 178, 'weightKg': 80, 'goal': 'build_muscle',
       'activityLevel': 'moderate', 'experience': 'beginner', 'language': 'ar',
     },
-    'roles': [{'role': 'member', 'gymId': null, 'branchId': null}, {'role': 'online_coach', 'gymId': null, 'branchId': null}],
+    'roles': [{'role': 'member', 'gymId': null, 'branchId': null}, {'role': 'online_coach', 'gymId': null, 'branchId': null}, {'role': 'gym_owner', 'gymId': 'g1', 'branchId': null}],
   };
   return switch (path) {
     '/api/v1/me' => me,
@@ -58,6 +63,21 @@ Object? route(String method, String path) {
         {'id': 'l2', 'coachUserId': uid, 'clientUserId': coachId, 'otherName': 'Mona', 'mode': 'online', 'status': 'pending', 'source': 'request', 'startedAt': null, 'createdAt': '2026-12-01T10:00:00Z', 'lastWorkoutAt': null},
         {'id': 'l3', 'coachUserId': uid, 'clientUserId': coachId, 'otherName': 'Omar', 'mode': 'in_gym', 'status': 'active', 'source': 'invite', 'startedAt': '2026-12-01T10:00:00Z', 'createdAt': '2026-12-01T10:00:00Z', 'lastWorkoutAt': '2026-12-12T10:00:00Z'},
       ]},
+    '/api/v1/me/gyms' => {'items': [{'memberId': 'gm1', 'gymId': 'g1', 'gymName': 'Power Zone', 'fullName': 'Abo Salah', 'visitsThisMonth': 6, 'upcoming': null, 'current': membership}]},
+    '/api/v1/me/notifications' => {'items': [{'id': 'n1', 'type': 'membership.expiring', 'title': 'اشتراكك قرب يخلص', 'body': 'x', 'data': {}, 'read': false, 'createdAt': '2026-12-10T18:00:00Z'}], 'unread': 1},
+    '/api/v1/gyms' => {'items': [{'id': 'g1', 'name': 'Power Zone', 'slug': 'power-zone', 'ownerUserId': uid, 'city': 'Cairo', 'currency': 'EGP', 'status': 'active', 'createdAt': '2026-12-01T10:00:00Z'}]},
+    '/api/v1/gyms/g1/branches' => {'items': [{'id': 'b1', 'gymId': 'g1', 'name': 'Nasr City'}]},
+    '/api/v1/gyms/g1/plans' => {'items': [{'id': 'pl1', 'nameEn': 'Monthly', 'nameAr': 'شهري', 'durationDays': 30, 'price': 650, 'maxFreezeDays': 7, 'visitLimit': null, 'status': 'active'}]},
+    '/api/v1/gyms/g1/members' => {'items': [{'id': 'gm1', 'fullName': 'Hany Ramzy', 'phone': '+201011112222', 'homeBranchId': 'b1', 'joinCode': 'ABCD2345', 'linked': true, 'status': 'active', 'notes': '', 'createdAt': '2026-12-01T10:00:00Z', 'current': membership, 'lastCheckInAt': null}], 'nextCursor': null},
+    '/api/v1/gyms/g1/members/gm1' => {'id': 'gm1', 'fullName': 'Hany Ramzy', 'phone': '+201011112222', 'homeBranchId': 'b1', 'joinCode': 'ABCD2345', 'linked': true, 'status': 'active', 'notes': '', 'createdAt': '2026-12-01T10:00:00Z', 'current': membership, 'lastCheckInAt': null, 'memberships': [membership], 'checkIns': [{'at': '2026-12-10T18:00:00Z', 'branchId': 'b1', 'result': 'ok'}], 'payments': [{'id': 'p', 'amount': 650, 'method': 'cash', 'at': '2026-12-01T10:00:00Z'}]},
+    '/api/v1/gyms/g1/reports/overview' => {
+        'today': '2026-12-14',
+        'members': {'active': 12, 'frozen': 1, 'expiringIn7Days': 2, 'expiredLast30Days': 6, 'newThisMonth': 4},
+        'checkIns': {'today': 3, 'last7Days': 40},
+        'revenue': {'today': 650, 'thisMonth': 9100, 'byMonth': [{'month': '2026-12', 'amount': 9100}]},
+        'peakHours': [{'hour': 7, 'visits': 5}, {'hour': 19, 'visits': 20}],
+        'atRisk': [{'memberId': 'gm1', 'fullName': 'Hany Ramzy', 'phone': null, 'endsOn': '2026-12-20', 'daysSinceVisit': 15, 'score': 70, 'reasons': ['no_visit_14_days', 'ends_soon_not_renewed']}],
+      },
     _ => null,
   };
 }
@@ -145,5 +165,40 @@ void main() {
     await t.tap(find.text('البروفايل'));
     await t.pumpAndSettle();
     expect(find.text('ظاهر في البحث'), findsOneWidget);
+  });
+
+  testWidgets('gym: member strip, my gym, and the gym dashboard', (t) async {
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app());
+    await t.pumpAndSettle();
+    expect(find.text('Power Zone'), findsOneWidget); // gym strip on the Train tab
+    expect(find.text('1'), findsWidgets); // unread notification
+    await t.tap(find.text('حسابي').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('الجيم بتاعي'));
+    await t.pumpAndSettle();
+    expect(find.text('فاضل 17 يوم'), findsOneWidget);
+    expect(find.text('كود الدخول'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.tap(find.text('لوحة الجيم'));
+    await t.pumpAndSettle();
+    expect(find.text('أعضاء سارين'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Hany Ramzy'), 200,
+        scrollable: find.byType(Scrollable).last);
+    expect(find.text('Hany Ramzy'), findsOneWidget); // at risk
+    await t.tap(find.text('الأعضاء').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Hany Ramzy'));
+    await t.pumpAndSettle();
+    expect(find.text('ABCD2345'), findsOneWidget);
+    expect(find.text('تجميد'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.tap(find.text('الباقات').last);
+    await t.pumpAndSettle();
+    expect(find.text('شهري'), findsOneWidget);
   });
 }

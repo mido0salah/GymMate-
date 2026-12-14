@@ -54,6 +54,8 @@ export interface GymBranchesTable {
   timezone: Generated<string>;
   opening_hours: Json;
   status: Generated<"active" | "closed">;
+  qr_secret: Generated<string>;
+  checkin_radius_m: Generated<number>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -352,7 +354,363 @@ export interface MessagesTable {
   created_at: Timestamp;
 }
 
+export type MembershipStatus = "pending" | "active" | "frozen" | "expired" | "cancelled" | "suspended";
+export interface MembershipPlansTable {
+  id: Generated<string>;
+  gym_id: string;
+  name_en: string;
+  name_ar: string;
+  duration_days: number;
+  price: Num;
+  max_freeze_days: Generated<number>;
+  visit_limit: number | null;
+  status: Generated<"active" | "archived">;
+  sell_online: Generated<boolean>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface GymMembersTable {
+  id: Generated<string>;
+  gym_id: string;
+  user_id: string | null;
+  home_branch_id: string | null;
+  full_name: string;
+  phone: string | null;
+  join_code: string;
+  notes: Generated<string>;
+  status: Generated<"active" | "banned" | "removed">;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface MembershipsTable {
+  id: Generated<string>;
+  gym_id: string;
+  member_id: string;
+  plan_id: string;
+  status: Generated<MembershipStatus>;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  price: Num;
+  amount_paid: ColumnType<string, number | string | undefined, number | string>;
+  visits_used: Generated<number>;
+  visit_limit: number | null;
+  max_freeze_days: Generated<number>;
+  freeze_days_used: Generated<number>;
+  frozen_on: ColumnType<string | null, string | null | undefined, string | null>;
+  freeze_until: ColumnType<string | null, string | null | undefined, string | null>;
+  status_reason: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface MembershipEventsTable {
+  id: Generated<string>;
+  membership_id: string;
+  from_status: string | null;
+  to_status: string;
+  reason: string | null;
+  actor_user_id: string | null;
+  created_at: Timestamp;
+}
+export interface GymPaymentsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  membership_id: string | null;
+  member_id: string | null;
+  amount: Num;
+  method: "cash" | "card" | "wallet" | "bank_transfer" | "online";
+  note: Generated<string>;
+  received_by: string | null;
+  created_at: Timestamp;
+}
+export type CheckInResult =
+  | "ok" | "duplicate" | "no_membership" | "expired" | "frozen" | "suspended" | "not_started" | "visit_limit" | "invalid_code" | "too_far" | "banned";
+export interface CheckInsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string;
+  member_id: string | null;
+  membership_id: string | null;
+  method: "member_qr" | "branch_qr" | "manual";
+  result: CheckInResult;
+  device: Json;
+  staff_user_id: string | null;
+  created_at: Timestamp;
+}
+export interface NotificationsTable {
+  id: Generated<string>;
+  user_id: string;
+  type: string;
+  title_en: string;
+  title_ar: string;
+  body_en: Generated<string>;
+  body_ar: Generated<string>;
+  data: Json;
+  dedupe_key: string | null;
+  read_at: Date | null;
+  created_at: Timestamp;
+}
+
+export type Money = ColumnType<string, number | string, number | string>;
+export interface CoachPackagesTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  title_en: string;
+  title_ar: string;
+  description: Generated<string>;
+  mode: Generated<"online" | "in_gym">;
+  duration_days: number;
+  price: Money;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export type OrderStatus = "pending" | "paid" | "failed" | "expired" | "refunded";
+export interface OrdersTable {
+  id: Generated<string>;
+  user_id: string;
+  kind: "coach_package" | "gym_plan" | "shop";
+  coach_package_id: string | null;
+  plan_id: string | null;
+  payee_type: "coach" | "gym" | "seller";
+  payee_id: string;
+  title: string;
+  amount: Money;
+  currency: Generated<string>;
+  commission_rate: Money;
+  commission_amount: Money;
+  payee_amount: Money;
+  status: Generated<OrderStatus>;
+  provider: "paymob" | "test";
+  provider_ref: string | null;
+  provider_txn_id: string | null;
+  checkout_url: string | null;
+  idempotency_key: string;
+  failure_reason: string | null;
+  paid_at: Date | null;
+  refunded_at: Date | null;
+  fulfilled_ref: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface PaymentEventsTable {
+  id: Generated<string>;
+  provider: string;
+  order_id: string | null;
+  txn_id: string | null;
+  type: string;
+  success: boolean | null;
+  verified: boolean;
+  payload: Json;
+  received_at: Timestamp;
+}
+export interface CoachSubscriptionsTable {
+  id: Generated<string>;
+  coach_client_id: string;
+  package_id: string;
+  order_id: string;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  status: Generated<"active" | "ended" | "refunded">;
+  created_at: Timestamp;
+}
+export type AccountType = "coach" | "gym" | "seller" | "platform";
+export interface LedgerEntriesTable {
+  id: Generated<string>;
+  account_type: AccountType;
+  account_id: string | null;
+  order_id: string | null;
+  payout_id: string | null;
+  kind: "sale" | "commission" | "refund" | "payout" | "payout_reversal";
+  amount: Money;
+  available_at: Timestamp;
+  created_at: Timestamp;
+}
+export interface PayoutsTable {
+  id: Generated<string>;
+  account_type: "coach" | "gym" | "seller";
+  account_id: string;
+  amount: Money;
+  method: "instapay" | "bank_transfer" | "mobile_wallet";
+  destination: string;
+  status: Generated<"requested" | "paid" | "rejected">;
+  reference: string | null;
+  note: string | null;
+  requested_by: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface AiRequestsTable {
+  id: Generated<string>;
+  user_id: string | null;
+  feature: "meal_plan" | "program" | "ask";
+  model: string | null;
+  status: "ok" | "refused" | "invalid" | "error" | "limited";
+  input_tokens: Generated<number>;
+  output_tokens: Generated<number>;
+  latency_ms: Generated<number>;
+  created_at: Timestamp;
+}
+export interface AiMealPlansTable {
+  id: Generated<string>;
+  user_id: string;
+  request: Json;
+  plan: Json;
+  model: string;
+  created_at: Timestamp;
+}
+export interface FormSessionsTable {
+  id: Generated<string>;
+  user_id: string;
+  client_id: string;
+  workout_session_id: string | null;
+  exercise_id: string | null;
+  movement: string;
+  reps: number;
+  bad_reps: number;
+  avg_confidence: string | null;
+  duration_s: Generated<number>;
+  issues: Json;
+  model: string;
+  created_at: Timestamp;
+}
+export interface SellersTable {
+  id: Generated<string>;
+  owner_user_id: string;
+  name: string;
+  phone: string;
+  city: string;
+  license_no: string;
+  shipping_fee: ColumnType<string, number | string | undefined, number | string>;
+  status: Generated<"pending" | "approved" | "rejected" | "suspended">;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export type ProductCategory = "protein" | "creatine" | "pre_workout" | "vitamins" | "snacks" | "gear" | "apparel" | "other";
+export interface ProductsTable {
+  id: Generated<string>;
+  seller_id: string;
+  title_en: string;
+  title_ar: string;
+  description: Generated<string>;
+  category: ProductCategory;
+  brand: Generated<string>;
+  price: Money;
+  stock: Generated<number>;
+  image_path: string | null;
+  status: Generated<"active" | "archived" | "blocked">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export type ShopStatus = "awaiting_payment" | "paid" | "preparing" | "shipped" | "delivered" | "cancelled" | "refunded";
+export interface ShopOrdersTable {
+  id: Generated<string>;
+  order_id: string;
+  user_id: string;
+  seller_id: string;
+  status: Generated<ShopStatus>;
+  items_total: Money;
+  shipping_fee: Money;
+  ship_name: string;
+  ship_phone: string;
+  ship_city: string;
+  ship_address: string;
+  tracking: string | null;
+  stock_released: Generated<boolean>;
+  shipped_at: Date | null;
+  delivered_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface ShopOrderItemsTable {
+  shop_order_id: string;
+  product_id: string;
+  title: string;
+  unit_price: Money;
+  quantity: number;
+}
+export interface PostsTable {
+  id: Generated<string>;
+  author_user_id: string;
+  gym_id: string | null;
+  kind: Generated<"text" | "workout" | "record" | "progress">;
+  body: Generated<string>;
+  attachment: ColumnType<unknown | null, string | null | undefined, string | null>;
+  like_count: Generated<number>;
+  comment_count: Generated<number>;
+  status: Generated<"visible" | "hidden" | "removed">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface PostLikesTable {
+  post_id: string;
+  user_id: string;
+  created_at: Timestamp;
+}
+export interface PostCommentsTable {
+  id: Generated<string>;
+  post_id: string;
+  author_user_id: string;
+  body: string;
+  status: Generated<"visible" | "hidden" | "removed">;
+  created_at: Timestamp;
+}
+export interface FollowsTable {
+  follower_id: string;
+  followee_id: string;
+  created_at: Timestamp;
+}
+export interface UserBlocksTable {
+  blocker_id: string;
+  blocked_id: string;
+  created_at: Timestamp;
+}
+export interface ContentReportsTable {
+  id: Generated<string>;
+  reporter_id: string;
+  target_type: "post" | "comment" | "user";
+  target_id: string;
+  reason: "spam" | "harassment" | "nudity" | "hate" | "dangerous_advice" | "selling" | "other";
+  note: Generated<string>;
+  status: Generated<"open" | "actioned" | "dismissed">;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  created_at: Timestamp;
+}
 export interface DB {
+  posts: PostsTable;
+  post_likes: PostLikesTable;
+  post_comments: PostCommentsTable;
+  follows: FollowsTable;
+  user_blocks: UserBlocksTable;
+  content_reports: ContentReportsTable;
+  sellers: SellersTable;
+  products: ProductsTable;
+  shop_orders: ShopOrdersTable;
+  shop_order_items: ShopOrderItemsTable;
+  ai_requests: AiRequestsTable;
+  ai_meal_plans: AiMealPlansTable;
+  form_sessions: FormSessionsTable;
+  coach_packages: CoachPackagesTable;
+  orders: OrdersTable;
+  payment_events: PaymentEventsTable;
+  coach_subscriptions: CoachSubscriptionsTable;
+  ledger_entries: LedgerEntriesTable;
+  payouts: PayoutsTable;
+  membership_plans: MembershipPlansTable;
+  gym_members: GymMembersTable;
+  memberships: MembershipsTable;
+  membership_events: MembershipEventsTable;
+  gym_payments: GymPaymentsTable;
+  check_ins: CheckInsTable;
+  notifications: NotificationsTable;
   coach_profiles: CoachProfilesTable;
   coach_certifications: CoachCertificationsTable;
   coach_clients: CoachClientsTable;

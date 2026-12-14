@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
+import '../community/community.dart';
 import 'workout_screen.dart';
+import '../gym/my_gym_screen.dart';
+import '../ai/ai_screens.dart';
 
 class TrainTab extends ConsumerWidget {
   const TrainTab({super.key});
@@ -25,7 +28,19 @@ class TrainTab extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(tr(lang, 'أهلاً ${me?.displayName ?? ''} 👋', 'Hi ${me?.displayName ?? ''} 👋'), style: Theme.of(context).textTheme.headlineSmall),
+          Row(children: [
+            Expanded(child: Text(tr(lang, 'أهلاً ${me?.displayName ?? ''} 👋', 'Hi ${me?.displayName ?? ''} 👋'), style: Theme.of(context).textTheme.headlineSmall)),
+            const CommunityButton(),
+            Builder(builder: (context) {
+              final unread = ref.watch(notificationsProvider).value?.$2 ?? 0;
+              return IconButton(
+                icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.notifications_outlined)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+              );
+            }),
+          ]),
+          const _GymStrip(),
+          const AiShortcuts(),
           const _PendingSync(),
           AsyncView(
             active,
@@ -159,6 +174,32 @@ class _TemplateCardState extends ConsumerState<_TemplateCard> {
             child: FilledButton.tonal(onPressed: _busy ? null : _start, child: Text(tr(lang, 'ابدأ البرنامج ده', 'Start this program'))),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Shortcut to the gym entry QR when the member has an active membership.
+class _GymStrip extends ConsumerWidget {
+  const _GymStrip();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final gyms = ref.watch(myGymsProvider).value ?? const [];
+    final g = gyms.where((x) => x.current != null).firstOrNull;
+    if (g == null) return const SizedBox.shrink();
+    final m = g.current!;
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.qr_code_2, size: 32),
+        title: Text(g.gymName),
+        subtitle: Text('${m.planName(lang)} · ${membershipStatusName(m.status, lang)}${m.status == 'active' ? ' · ${tr(lang, 'فاضل ${m.daysLeft} يوم', '${m.daysLeft}d left')}' : ''}'),
+        trailing: IconButton.filledTonal(
+          tooltip: tr(lang, 'كود الدخول', 'Entry QR'),
+          icon: const Icon(Icons.login),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MemberQrScreen(gym: g))),
+        ),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MemberQrScreen(gym: g))),
       ),
     );
   }

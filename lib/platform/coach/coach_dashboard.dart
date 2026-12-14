@@ -7,6 +7,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'client_detail.dart';
 import 'coach_profile_form.dart';
+import '../payments/payments.dart';
 
 /// The coach's side: requests, clients, messages and profile.
 class CoachDashboard extends ConsumerWidget {
@@ -26,6 +27,18 @@ class CoachDashboard extends ConsumerWidget {
               child: Scaffold(
                 appBar: AppBar(
                   title: Text(tr(lang, 'لوحة الكوتش', 'Coach dashboard')),
+                  actions: [
+                    IconButton(
+                      tooltip: tr(lang, 'باقاتي', 'My packages'),
+                      icon: const Icon(Icons.sell_outlined),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyPackagesScreen())),
+                    ),
+                    IconButton(
+                      tooltip: tr(lang, 'الأرباح', 'Earnings'),
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WalletScreen(account: 'coach'))),
+                    ),
+                  ],
                   bottom: TabBar(tabs: [
                     Tab(text: tr(lang, 'العملاء', 'Clients')),
                     Tab(text: tr(lang, 'الرسايل', 'Messages')),
