@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,10 +19,14 @@ class GymMateApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       routerConfig: router,
-      builder: (context, child) => Directionality(
-        textDirection: lang == 'ar' ? TextDirection.rtl : TextDirection.ltr,
-        child: child!,
-      ),
+      // Full Arabic/English system localization (RTL, dates, pickers, dialogs).
+      locale: Locale(lang),
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
     );
   }
 }

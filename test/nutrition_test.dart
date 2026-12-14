@@ -25,14 +25,23 @@ void main() {
     expect(t.calories, t.tdee);
   });
 
-  test('cut is a 20% deficit with higher protein, bulk a 10% surplus', () {
+  test('cut is TDEE - 500, bulk TDEE + 500 (notebook)', () {
     final tone = NutritionCalculator.calculate(profile(Goal.tone));
     final cut = NutritionCalculator.calculate(profile(Goal.cut));
     final bulk = NutritionCalculator.calculate(profile(Goal.bulk));
-    expect(cut.calories, (tone.tdee * 0.8).round());
-    expect(bulk.calories, (tone.tdee * 1.1).round());
-    expect(cut.proteinG, 176);
-    expect(bulk.proteinG, 144);
+    expect(cut.calories, (1780 * 1.55 - 500).round());
+    expect(bulk.calories, (1780 * 1.55 + 500).round());
+    expect(tone.calories, (1780 * 1.55).round());
+  });
+
+  test('macro splits follow the goal: 40/30/30, 30/50/20, 30/40/30', () {
+    final cut = NutritionCalculator.calculate(profile(Goal.cut));
+    expect(cut.proteinG, (cut.calories * 0.40 / 4).round());
+    expect(cut.carbsG, (cut.calories * 0.30 / 4).round());
+    expect(cut.fatG, (cut.calories * 0.30 / 9).round());
+    final bulk = NutritionCalculator.calculate(profile(Goal.bulk));
+    expect(bulk.carbsG, (bulk.calories * 0.50 / 4).round());
+    expect(bulk.fatG, (bulk.calories * 0.20 / 9).round());
   });
 
   test('macros add up to the calorie target', () {
@@ -41,6 +50,14 @@ void main() {
       final kcal = t.proteinG * 4 + t.carbsG * 4 + t.fatG * 9;
       expect((kcal - t.calories).abs(), lessThan(15));
     }
+  });
+
+  test('never goes below a safe minimum', () {
+    final small = UserProfile(
+      uid: 'u', name: 'S', sex: Sex.female, age: 60, heightCm: 150, weightKg: 45,
+      goal: Goal.cut, level: Level.beginner, activity: ActivityLevel.sedentary,
+    );
+    expect(NutritionCalculator.calculate(small).calories, greaterThanOrEqualTo(1200));
   });
 
   test('weekly volume buckets sessions by Monday', () {

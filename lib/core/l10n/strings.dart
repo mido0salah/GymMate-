@@ -1,3 +1,5 @@
+import '../../features/workout/pose/exercise_specs.dart';
+import '../services/meal_planner.dart';
 import '../../features/workout/pose/rep_counter.dart';
 
 /// Lightweight bilingual strings (Arabic first, English second).
@@ -20,6 +22,13 @@ class S {
   String get resetSent => _t('بعتنالك لينك على الإيميل', 'Reset link sent to your email');
   String get signOut => _t('تسجيل الخروج', 'Sign out');
   String get deleteAccount => _t('حذف الحساب', 'Delete account');
+  String get privacyPolicy => _t('سياسة الخصوصية', 'Privacy policy');
+  String get terms => _t('الشروط والأحكام', 'Terms of use');
+  String get agreePrefix => _t('بإنشاء حساب انت موافق على', 'By creating an account you agree to the');
+  String get and => _t('و', 'and');
+  String get healthNotice => _t(
+      'GymMate مش بديل عن الدكتور. استشير دكتور قبل أي برنامج تمارين أو نظام أكل.',
+      'GymMate is not a substitute for a doctor. Consult one before starting any workout or diet program.');
   String get deleteAccountConfirm => _t('هيتم حذف حسابك وكل بياناتك نهائياً. متأكد؟', 'This permanently deletes your account and all data. Are you sure?');
   String get cancel => _t('إلغاء', 'Cancel');
   String get confirm => _t('تأكيد', 'Confirm');
@@ -97,5 +106,144 @@ class S {
         FormIssue.elbowsFlaring => _t('قفل كوعك جنبك', 'Tuck your elbows'),
         FormIssue.swinging => _t('ثبت كوعك ومتمرجحش', "Keep elbows still, don't swing"),
         FormIssue.partialLockout => _t('افرد دراعك للآخر', 'Lock out fully'),
+        FormIssue.armsUneven => _t('حرّك دراعاتك مع بعض', 'Keep arms moving together'),
+        FormIssue.elbowsAwayFromBody => _t('خلي كوعك لازق في جسمك', 'Keep elbows close to your body'),
+        FormIssue.elbowsNotUnderShoulders => _t('كوعك يبقى تحت كتفك', 'Keep elbows in line with shoulders'),
+        FormIssue.raisingTooHigh => _t('متطلعش أعلى من كتفك', "Don't raise above shoulder level"),
+        FormIssue.elbowsTooNarrow => _t('وسّع كوعك شوية', 'Keep elbows wider apart'),
+        FormIssue.hipMoving => _t('ثبت وسطك، حرك رجلك بس', 'Keep hips still, move only the leg'),
+        FormIssue.extendFully => _t('افرد رجلك للآخر', 'Extend your leg fully'),
+        FormIssue.neckPulling => _t('متشدش من رقبتك، استخدم بطنك', "Don't pull with your neck, use your abs"),
+        FormIssue.armsNotShoulderHeight => _t('خلي دراعك في مستوى كتفك', 'Keep arms at shoulder height'),
+        FormIssue.shrugHigher => _t('ارفع كتفك أكتر', 'Raise your shoulders higher'),
       };
+
+  String viewHint(CameraView v) => switch (v) {
+        CameraView.front => _t('قف في وش الكاميرا وخلي جسمك كله باين', 'Face the camera, whole body in frame'),
+        CameraView.side => _t('قف بجنبك للكاميرا وخلي جسمك كله باين', 'Stand sideways to the camera, whole body in frame'),
+      };
+
+  // ---- Gym app ----
+  String get gymDashboard => _t('إدارة الجيم', 'Gym dashboard');
+  String get gymDashboardSub => _t('لأصحاب الجيمات: أعضاء، حضور، اشتراكات وإيرادات', 'For gym owners: members, attendance, subscriptions, revenue');
+  String get myGym => _t('اشتراكي في الجيم', 'My gym membership');
+  String get createGym => _t('سجّل جيمك', 'Register your gym');
+  String get addBranch => _t('إضافة فرع', 'Add branch');
+  String get staff => _t('الموظفين', 'Staff');
+  String get staffCode => _t('كود الموظفين', 'Staff code');
+  String get staffCodeHelp => _t(
+      'الموظف (الريسيبشن) يفتح لوحة الجيم ويدوس "انضم كموظف" ويكتب الكود ده. يقدر يضيف أعضاء ويجدد ويسجل الدخول، لكن مش هيشوف الإيرادات.',
+      'Your receptionist opens the gym dashboard, taps "Join as staff" and enters this code. Staff can add members, renew and scan entries, but cannot see revenue.');
+  String get newCode => _t('كود جديد', 'New code');
+  String get noStaff => _t('مفيش موظفين لسه', 'No staff yet');
+  String get joinAsStaff => _t('انضم كموظف في جيم', 'Join a gym as staff');
+  String get joinedAsStaff => _t('تمام، انت دلوقتي موظف في الجيم', 'Done, you are now staff at this gym');
+  String get remove => _t('إزالة', 'Remove');
+  String get gymName => _t('اسم الجيم / الفرع', 'Gym / branch name');
+  String get city => _t('المدينة', 'City');
+  String get create => _t('إنشاء', 'Create');
+  String get tabDashboard => _t('الرئيسية', 'Dashboard');
+  String get tabMembers => _t('الأعضاء', 'Members');
+  String get tabScan => _t('مسح QR', 'Scan QR');
+  String get tabPlans => _t('الباقات', 'Plans');
+  String get activeMembers => _t('أعضاء نشطين', 'Active members');
+  String get expiringSoon => _t('هينتهي قريب', 'Expiring soon');
+  String get expired => _t('منتهي', 'Expired');
+  String get active => _t('نشط', 'Active');
+  String get revenueToday => _t('إيراد النهارده', 'Revenue today');
+  String get revenueMonth => _t('إيراد الشهر', 'Revenue this month');
+  String get checkInsToday => _t('حضور النهارده', 'Check-ins today');
+  String get monthlyRevenue => _t('الإيرادات الشهرية', 'Monthly revenue');
+  String get atRisk => _t('أعضاء مبطلين (ممكن يسيبوا)', "Members who stopped coming");
+  String daysAgo(int d) => _t('من $d يوم', '$d days ago');
+  String get neverVisited => _t('لسه مجاش', 'Never visited');
+  String get addMember => _t('إضافة عضو', 'Add member');
+  String get phone => _t('رقم الموبايل', 'Phone');
+  String get plan => _t('الباقة', 'Plan');
+  String get noPlans => _t('ضيف باقة الأول من تاب الباقات', 'Add a plan first in the Plans tab');
+  String get addPlan => _t('إضافة باقة', 'Add plan');
+  String get planName => _t('اسم الباقة', 'Plan name');
+  String get durationDays => _t('المدة (أيام)', 'Duration (days)');
+  String get price => _t('السعر', 'Price');
+  String get renew => _t('تجديد', 'Renew');
+  String get renewed => _t('تم التجديد', 'Renewed');
+  String get delete => _t('حذف', 'Delete');
+  String get search => _t('بحث', 'Search');
+  String get all => _t('الكل', 'All');
+  String endsOn(String d) => _t('ينتهي $d', 'Ends $d');
+  String get attendance => _t('سجل الحضور', 'Attendance');
+  String visits(int n) => _t('$n زيارة', '$n visits');
+  String get memberQr => _t('كود الدخول', 'Entry QR code');
+  String get joinCode => _t('كود الربط بالتطبيق', 'App join code');
+  String get joinCodeHelp => _t('العضو يكتب الكود ده في التطبيق عشان الـ QR يظهر على موبايله ويوصله تنبيه التجديد', 'The member enters this code in the app to get their QR on their phone and renewal alerts');
+  String get copied => _t('اتنسخ', 'Copied');
+  String get checkInOk => _t('أهلاً! تم تسجيل الحضور', 'Welcome! Checked in');
+  String get checkInAlready => _t('اتسجل حضوره النهارده بالفعل', 'Already checked in today');
+  String get checkInExpired => _t('الاشتراك منتهي — محتاج تجديد', 'Subscription expired — renewal needed');
+  String get checkInInvalid => _t('كود غير صالح', 'Invalid code');
+  String get pointCamera => _t('وجّه الكاميرا على كود العضو', "Point the camera at the member's code");
+  String get joinGym => _t('اربط اشتراكك', 'Link your membership');
+  String get enterJoinCode => _t('اكتب الكود اللي الجيم اداهولك', 'Enter the code your gym gave you');
+  String get join => _t('ربط', 'Link');
+  String get noMemberships => _t('مفيش اشتراك مربوط لسه', 'No linked membership yet');
+  String get showAtEntrance => _t('وري الكود ده عند الدخول', 'Show this code at the entrance');
+  String get joinFailed => _t('الكود مش صحيح أو مستخدم قبل كده', 'Code is invalid or already used');
+
+  // ---- Coach app ----
+  String get coaches => _t('الكوتشات', 'Coaches');
+  String get findCoach => _t('اختار كوتش يتابعك', 'Find a coach');
+  String get noCoaches => _t('مفيش كوتشات متاحين دلوقتي', 'No coaches available yet');
+  String yearsExp(int y) => _t('خبرة $y سنين', '$y yrs experience');
+  String reviewsCount(int n) => _t('$n تقييم', '$n reviews');
+  String get packages => _t('الباقات', 'Packages');
+  String get reviews => _t('التقييمات', 'Reviews');
+  String get subscribe => _t('اشترك', 'Subscribe');
+  String get monthly => _t('شهري', 'Monthly');
+  String get quarterly => _t('٣ شهور', '3 months');
+  String get session => _t('سيشن منفردة', 'Single session');
+  String get openingPayment => _t('بنفتح صفحة الدفع...', 'Opening payment page...');
+  String get paymentPending => _t('مستني تأكيد الدفع', 'Waiting for payment confirmation');
+  String get paymentFailed => _t('معرفناش نبدأ الدفع، جرب تاني', 'Could not start payment, try again');
+  String get subscribed => _t('مشترك', 'Subscribed');
+  String get myCoach => _t('الكوتش بتاعي', 'My coach');
+  String get chat => _t('دردشة', 'Chat');
+  String get typeMessage => _t('اكتب رسالة...', 'Type a message...');
+  String get rateCoach => _t('قيّم الكوتش', 'Rate your coach');
+  String get writeReview => _t('اكتب رأيك (اختياري)', 'Write a review (optional)');
+  String get coachDashboard => _t('لوحة الكوتش', 'Coach dashboard');
+  String get coachDashboardSub => _t('للكوتشات: بروفايل، باقات، عملاء، دردشة وأرباح', 'For coaches: profile, packages, clients, chat, earnings');
+  String get tabClients => _t('العملاء', 'Clients');
+  String get tabReports => _t('التقارير', 'Reports');
+  String get tabMyProfile => _t('البروفايل', 'Profile');
+  String get displayName => _t('الاسم اللي هيظهر', 'Display name');
+  String get bio => _t('نبذة عنك', 'About you');
+  String get specialties => _t('التخصصات (افصل بفاصلة)', 'Specialties (comma separated)');
+  String get experienceYears => _t('سنين الخبرة', 'Years of experience');
+  String get publishProfile => _t('اظهر للمتمرنين', 'Visible to trainees');
+  String get packageType => _t('نوع الباقة', 'Package type');
+  String get description => _t('الوصف', 'Description');
+  String get activePackage => _t('متاحة للبيع', 'Available for sale');
+  String get noClients => _t('لسه مفيش عملاء', 'No clients yet');
+  String get earningsMonth => _t('أرباح الشهر', 'Earnings this month');
+  String get totalEarnings => _t('إجمالي الأرباح', 'Total earnings');
+  String get rating => _t('التقييم', 'Rating');
+  String get monthlyEarnings => _t('الأرباح الشهرية', 'Monthly earnings');
+  String get bestSelling => _t('الأكثر مبيعاً', 'Best-selling packages');
+  String commissionNote(int pct) => _t('التطبيق بياخد $pct٪ عمولة من كل اشتراك، والباقي ليك.', 'The app keeps a $pct% commission on each subscription; the rest is yours.');
+  String get clientProgress => _t('تطور العميل', 'Client progress');
+  String get lastWorkout => _t('آخر تمرين', 'Last workout');
+
+  // ---- Weekly meal planner ----
+  String get weeklyPlan => _t('خطة الأكل الأسبوعية', 'Weekly meal plan');
+  String get newPlan => _t('خطة جديدة', 'New plan');
+  String get aiPlanOptional => _t('أو جرب خطة بالذكاء الاصطناعي', 'Or try an AI-written plan');
+  String mealName(MealType t) => switch (t) {
+        MealType.breakfast => _t('الفطار', 'Breakfast'),
+        MealType.lunch => _t('الغدا', 'Lunch'),
+        MealType.snack => _t('سناك', 'Snack'),
+        MealType.dinner => _t('العشا', 'Dinner'),
+      };
+  String get dayTotal => _t('إجمالي اليوم', 'Day total');
+  String macroSplit(int p, int c, int f) => _t('بروتين $p٪ · كارب $c٪ · دهون $f٪', 'Protein $p% · Carbs $c% · Fat $f%');
+  String get grams => _t('جم', 'g');
 }

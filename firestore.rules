@@ -6,15 +6,22 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isOwner(uid);
-      // Users may edit their profile but never grant themselves another role.
+      // Users may edit their profile but never grant themselves another role,
+      // and coach access lists are managed by the backend only.
       allow create: if isOwner(uid)
-        && (!('role' in request.resource.data) || request.resource.data.role == 'trainee');
+        && (!('role' in request.resource.data) || request.resource.data.role == 'trainee')
+        && !('activeCoaches' in request.resource.data)
+        && !('coachHistory' in request.resource.data);
       allow update: if isOwner(uid)
-        && (!('role' in request.resource.data) || request.resource.data.role == resource.data.get('role', 'trainee'));
+        && (!('role' in request.resource.data) || request.resource.data.role == resource.data.get('role', 'trainee'))
+        && request.resource.data.get('activeCoaches', []) == resource.data.get('activeCoaches', [])
+        && request.resource.data.get('coachHistory', []) == resource.data.get('coachHistory', []);
       allow delete: if false;
 
       match /sessions/{sessionId} {
-        allow read, delete: if isOwner(uid);
+        // A coach with an active subscription can follow the client's progress.
+        allow read: if isOwner(uid) || isActiveCoachOf(uid);
+        allow delete: if isOwner(uid);
         allow create: if isOwner(uid)
           && request.resource.data.sets is list
           && request.resource.data.sets.size() <= 200
@@ -26,6 +33,138 @@ service cloud.firestore {
       match /mealPlans/{planId} {
         allow read: if isOwner(uid);
         allow write: if false;
+      }
+
+      // Written only by the claimMembership Cloud Function.
+      match /memberships/{gymId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    function isActiveCoachOf(clientUid) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/users/$(clientUid)).data.get('activeCoaches', []);
+    }
+
+    // ---- Coach app ----
+    match /coaches/{coachId} {
+      allow read: if resource.data.get('published', false) == true || isOwner(coachId);
+      // Rating and client counts are maintained by the backend.
+      allow create: if isOwner(coachId)
+        && !('ratingAvg' in request.resource.data) && !('ratingCount' in request.resource.data)
+        && !('activeClients' in request.resource.data);
+      allow update: if isOwner(coachId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ratingAvg', 'ratingCount', 'activeClients']);
+      allow delete: if false;
+
+      match /packages/{packageId} {
+        allow read: if signedIn();
+        allow write: if isOwner(coachId)
+          && request.resource.data.price is number && request.resource.data.price >= 10
+          && request.resource.data.type in ['monthly', 'quarterly', 'session'];
+      }
+
+      // One review per client, only from someone who has paid this coach.
+      match /reviews/{clientUid} {
+        allow read: if signedIn();
+        allow create, update: if isOwner(clientUid)
+          && coachId in get(/databases/$(database)/documents/users/$(clientUid)).data.get('coachHistory', [])
+          && request.resource.data.rating is int
+          && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+          && request.resource.data.text is string && request.resource.data.text.size() <= 500;
+        allow delete: if isOwner(clientUid);
+      }
+    }
+
+    // Written only by Cloud Functions (checkout + Paymob webhook).
+    match /subscriptions/{subId} {
+      allow read: if signedIn()
+        && (resource.data.clientUid == request.auth.uid || resource.data.coachId == request.auth.uid);
+      allow write: if false;
+      match /transactions/{txId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Chat docs are created by the backend when a subscription is paid.
+    match /chats/{chatId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+      allow update: if signedIn() && request.auth.uid in resource.data.participants
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastSenderUid', 'updatedAt']);
+      allow create, delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants;
+        allow create: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- Gym app ----
+    function isGymTeam(gymId) {
+      let gym = get(/databases/$(database)/documents/gyms/$(gymId)).data;
+      return signedIn()
+        && (gym.ownerUid == request.auth.uid || request.auth.uid in gym.get('staffUids', []));
+    }
+
+    function isGymOwner(gymId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/gyms/$(gymId)).data.ownerUid == request.auth.uid;
+    }
+
+    match /gyms/{gymId} {
+      // Owner and staff (receptionists) can open the gym.
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid
+        || request.auth.uid in resource.data.get('staffUids', []));
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      // Staff join only through the claimStaff function, never directly.
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.get('staffUids', []).size() == 0;
+      // The owner can rename the gym or remove staff, but not add staff uids
+      // directly (adding goes through the invite code).
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && resource.data.get('staffUids', []).toSet()
+             .hasAll(request.resource.data.get('staffUids', []).toSet());
+
+      match /members/{memberId} {
+        // A linked trainee can read their own membership (to show the QR).
+        allow read: if isGymTeam(gymId)
+          || (signedIn() && resource.data.uid == request.auth.uid);
+        allow create: if isGymTeam(gymId);
+        allow delete: if isGymOwner(gymId);
+        // Nobody at the gym can re-point a membership at another account.
+        allow update: if isGymTeam(gymId)
+          && request.resource.data.get('uid', null) == resource.data.get('uid', null);
+      }
+
+      match /plans/{planId} {
+        allow read: if isGymTeam(gymId);
+        allow write: if isGymOwner(gymId);
+      }
+
+      match /payments/{paymentId} {
+        // Staff record payments at the desk; only the owner sees revenue.
+        allow create: if isGymTeam(gymId);
+        allow read: if isGymOwner(gymId);
+        allow update, delete: if false; // keep an auditable revenue history
+      }
+
+      match /checkins/{checkinId} {
+        allow read, create: if isGymTeam(gymId);
+        allow update, delete: if false;
+      }
+
+      match /private/{docId} {
+        allow read, write: if isGymOwner(gymId);
       }
     }
   }

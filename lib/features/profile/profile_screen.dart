@@ -1,8 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/legal/legal_links.dart';
 import '../onboarding/profile_setup_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -54,6 +56,27 @@ class ProfileScreen extends ConsumerWidget {
         ),
         const Divider(),
         ListTile(
+          leading: const Icon(Icons.qr_code_2),
+          title: Text(s.myGym),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/my-gym'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.storefront),
+          title: Text(s.gymDashboard),
+          subtitle: Text(s.gymDashboardSub),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/gym'),
+        ),
+        ListTile(
+          leading: const Icon(Icons.sports),
+          title: Text(s.coachDashboard),
+          subtitle: Text(s.coachDashboardSub),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.push('/coach'),
+        ),
+        const Divider(),
+        ListTile(
           leading: const Icon(Icons.language),
           title: Text(s.language),
           trailing: SegmentedButton<String>(
@@ -66,6 +89,19 @@ class ProfileScreen extends ConsumerWidget {
                 ref.read(userRepoProvider).saveProfile(p.copyWith(languageCode: v.first)),
           ),
         ),
+        ListTile(
+          leading: const Icon(Icons.privacy_tip_outlined),
+          title: Text(s.privacyPolicy),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => LegalLinks.open(LegalLinks.privacy),
+        ),
+        ListTile(
+          leading: const Icon(Icons.description_outlined),
+          title: Text(s.terms),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => LegalLinks.open(LegalLinks.terms),
+        ),
+        const Divider(),
         ListTile(
           leading: const Icon(Icons.logout),
           title: Text(s.signOut),

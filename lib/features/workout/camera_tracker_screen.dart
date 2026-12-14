@@ -40,6 +40,8 @@ class _CameraTrackerScreenState extends ConsumerState<CameraTrackerScreen> {
   bool _bodyVisible = false;
 
   static const _jointMap = {
+    PoseLandmarkType.leftEar: Joint.leftEar,
+    PoseLandmarkType.rightEar: Joint.rightEar,
     PoseLandmarkType.leftShoulder: Joint.leftShoulder,
     PoseLandmarkType.rightShoulder: Joint.rightShoulder,
     PoseLandmarkType.leftElbow: Joint.leftElbow,
@@ -185,7 +187,7 @@ class _CameraTrackerScreenState extends ConsumerState<CameraTrackerScreen> {
                       if (!_bodyVisible)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
-                          child: Chip(label: Text(s.positionHint)),
+                          child: Chip(label: Text(s.viewHint(_counter.spec.view))),
                         ),
                       if (_lastCue != null)
                         Padding(
