@@ -22,7 +22,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     ('karim.samir@demo.gymmate.app', 'كريم سمير · كوتش', 'Karim Samir · coach'),
     ('salma.mostafa@demo.gymmate.app', 'سلمى مصطفى · كوتش', 'Salma Mostafa · coach'),
     ('ahmed.fathy@demo.gymmate.app', 'أحمد فتحي · صاحب جيم', 'Ahmed Fathy · gym owner'),
-    ('mona.adel@demo.gymmate.app', 'منى عادل · صاحبة جيم', 'Mona Adel · gym owner'),
+    ('yasmin.tarek@demo.gymmate.app', 'ياسمين طارق · عضوة في Power Zone', 'Yasmin Tarek · Power Zone member'),
+    ('nour.el.din.hassan@demo.gymmate.app', 'نور الدين · ريسبشن', 'Nour El-Din · front desk'),
   ];
 
   @override

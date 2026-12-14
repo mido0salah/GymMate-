@@ -1,4 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { DEV_NS, uuidv5 } from "../lib/uuid.js";
+import { joinCode } from "../lib/qr.js";
+import { addDays, localDate } from "../services/memberships.js";
 import { createDb } from "./database.js";
 import { migrate } from "./migrate.js";
 
@@ -26,17 +29,16 @@ const gyms = [
 
 await migrate(url);
 const db = createDb(url, 2);
+const ids: string[] = people.map(([name]) => uuidv5(`${name.toLowerCase().replace(/[^a-z]+/g, ".")}@demo.gymmate.app`, DEV_NS));
 await db.transaction().execute(async (tx) => {
   const exists = await tx.selectFrom("gyms").select("id").where("slug", "=", "demo-power-zone").executeTakeFirst();
   if (exists) {
     console.log("demo data already present");
     return;
   }
-  const ids: string[] = [];
   for (const [i, [name, sex]] of people.entries()) {
     const email = `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@demo.gymmate.app`;
-    const id = uuidv5(email, DEV_NS);
-    ids.push(id);
+    const id = ids[i]!;
     await tx.insertInto("users").values({ id, email, phone: `+2010000000${String(i).padStart(2, "0")}`, cohorts: i % 3 === 0 ? ["beta"] : [] }).execute();
     await tx.insertInto("profiles").values({
       user_id: id, display_name: name, sex, height_cm: sex === "male" ? 172 + (i % 10) : 160 + (i % 8),
@@ -73,4 +75,72 @@ await db.transaction().execute(async (tx) => {
   }
   console.log(`seeded ${people.length} people, ${gyms.length} gyms and ${coaches.length} coaches`);
 });
+
+// Gym operations demo: plans, members (some linked to the demo accounts),
+// memberships in every state, desk payments and a month of check-ins.
+await db.transaction().execute(async (tx) => {
+  const gymsRows = await tx.selectFrom("gyms").select(["id", "slug", "owner_user_id"]).where("slug", "in", gyms.map((x) => x.slug)).execute();
+  const already = await tx.selectFrom("membership_plans").select("id").where("gym_id", "in", gymsRows.map((x) => x.id)).executeTakeFirst();
+  if (!gymsRows.length || already) return;
+  const rnd = mulberry32(42);
+  const today = localDate();
+  let members = 0;
+  for (const gym of gymsRows) {
+    const branches = await tx.selectFrom("gym_branches").select(["id"]).where("gym_id", "=", gym.id).execute();
+    const plans = await tx.insertInto("membership_plans").values([
+      { gym_id: gym.id, name_en: "Monthly", name_ar: "شهري", duration_days: 30, price: 650, max_freeze_days: 7 },
+      { gym_id: gym.id, name_en: "3 months", name_ar: "٣ شهور", duration_days: 90, price: 1700, max_freeze_days: 15 },
+      { gym_id: gym.id, name_en: "12 visits", name_ar: "١٢ زيارة", duration_days: 45, price: 450, visit_limit: 12 },
+    ]).returning(["id", "duration_days", "price", "visit_limit", "max_freeze_days"]).execute();
+    const names = ["Hany Ramzy", "Sara Nabil", "Tamer Hosny", "Dina Fouad", "Khaled Adel", "Nada Samy", "Mostafa Kamal", "Heba Lotfy", "Amr Zaki", "Laila Gamal",
+      "Sherif Mounir", "Reem Atef", "Walid Saad", "Mai Hassan", "Islam Fathi", "Yara Emad", "Bassem Youssef", "Noha Ali", "Ramy Said", "Farida Omar"];
+    // Two demo accounts are members here too, so they can try the member side.
+    const linked = gym.slug === "demo-power-zone" ? [ids[3]!, ids[4]!] : [ids[5]!];
+    for (const [i, name] of names.entries()) {
+      const userId = linked[i] ?? null;
+      const m = await tx.insertInto("gym_members").values({
+        gym_id: gym.id, user_id: userId, full_name: userId ? people[ids.indexOf(userId)]![0] : name, phone: `+2011${String(1000000 + members).padStart(8, "0")}`,
+        home_branch_id: branches[i % branches.length]!.id, join_code: joinCode(randomBytes), created_by: gym.owner_user_id,
+      }).returning("id").executeTakeFirstOrThrow();
+      members++;
+      const plan = plans[i % 5 === 4 ? 2 : i % 3 === 0 ? 1 : 0]!;
+      // Spread start dates so some are mid-way, some ending soon, some expired.
+      const startOffset = userId ? -5 : -Math.floor(rnd() * (plan.duration_days + 25));
+      const startsOn = addDays(today, startOffset);
+      const endsOn = addDays(startsOn, plan.duration_days - 1);
+      const status = userId ? "active" : i === 7 ? "frozen" : i === 11 ? "cancelled" : endsOn < today ? "expired" : "active";
+      const ms = await tx.insertInto("memberships").values({
+        gym_id: gym.id, member_id: m.id, plan_id: plan.id, status, starts_on: startsOn, ends_on: endsOn, price: plan.price, amount_paid: plan.price,
+        visit_limit: plan.visit_limit, max_freeze_days: plan.max_freeze_days, created_by: gym.owner_user_id,
+        ...(status === "frozen" && { frozen_on: addDays(today, -2), freeze_until: addDays(today, 5) }),
+      }).returning("id").executeTakeFirstOrThrow();
+      await tx.insertInto("gym_payments").values({
+        gym_id: gym.id, branch_id: branches[0]!.id, membership_id: ms.id, member_id: m.id, amount: plan.price, method: i % 4 === 0 ? "card" : "cash",
+        received_by: gym.owner_user_id, created_at: new Date(`${startsOn}T10:00:00+02:00`),
+      }).execute();
+      // Visits: most members come 2–4 times a week in the evening peak; a few stopped coming.
+      const perWeek = i % 6 === 5 ? 0 : 2 + (i % 3);
+      for (let d = Math.min(-startOffset, 30); d > 0; d--) {
+        if (rnd() > perWeek / 7) continue;
+        const hour = rnd() < 0.6 ? 18 + Math.floor(rnd() * 4) : 7 + Math.floor(rnd() * 4);
+        const at = new Date(`${addDays(today, -d)}T${String(hour).padStart(2, "0")}:${String(Math.floor(rnd() * 60)).padStart(2, "0")}:00+02:00`);
+        await tx.insertInto("check_ins").values({
+          gym_id: gym.id, branch_id: branches[i % branches.length]!.id, member_id: m.id, membership_id: ms.id, method: "member_qr", result: "ok", device: "{}", created_at: at,
+        }).execute();
+      }
+    }
+  }
+  console.log(`seeded ${members} gym members with memberships, payments and check-ins`);
+});
 await db.destroy();
+
+/** Small deterministic PRNG so demo data looks the same on every machine. */
+function mulberry32(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

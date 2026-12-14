@@ -34,6 +34,10 @@ import { coachRoutes } from "./routes/coach.js";
 import { chatRoutes } from "./routes/chat.js";
 import { devRoutes } from "./routes/dev.js";
 import { EventHub } from "./lib/events.js";
+import { gymOpsRoutes } from "./routes/gym-ops.js";
+import { myGymRoutes } from "./routes/my-gyms.js";
+import { startScheduler } from "./jobs/scheduler.js";
+import { randomBytes } from "node:crypto";
 import { MemoryStorage, SupabaseStorage, type ObjectStorage } from "./lib/storage.js";
 
 const PG_ERRORS: Record<string, [number, string, string]> = {
@@ -48,7 +52,7 @@ export function storageFor(config: Config): ObjectStorage | null {
   return config.NODE_ENV === "test" || config.NODE_ENV === "development" ? new MemoryStorage() : null;
 }
 
-export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean } = {}) {
+export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean; jobs?: boolean } = {}) {
   const storage = opts.storage !== undefined ? opts.storage : storageFor(config);
   const app = Fastify({
     logger: {
@@ -126,6 +130,16 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
     app.addHook("onClose", async () => events.stop());
   }
 
+  // Dev/test without QR_SECRET: a per-process secret (codes reset on restart).
+  const qrSecret = config.QR_SECRET ?? randomBytes(32).toString("hex");
+  if (opts.jobs ?? (config.JOBS && config.NODE_ENV !== "test")) {
+    let stop: (() => void) | undefined;
+    app.addHook("onReady", async () => {
+      stop = startScheduler(db, app.log);
+    });
+    app.addHook("onClose", async () => stop?.());
+  }
+
   await app.register(authPlugin, { db, verify: opts.verify ?? createVerifier(config) });
   await app.register(healthRoutes, { db });
   await app.register(
@@ -139,6 +153,8 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(programRoutes, { db });
       await v1.register(coachRoutes, { db, storage });
       await v1.register(chatRoutes, { db, events });
+      await v1.register(gymOpsRoutes, { db, qrSecret });
+      await v1.register(myGymRoutes, { db, qrSecret });
       if (config.DEV_LOGIN && config.SUPABASE_JWT_SECRET) await v1.register(devRoutes, { db, secret: config.SUPABASE_JWT_SECRET });
       // The member's own data under /me, and the same read endpoints for
       // their coaches under /coach/clients/:clientId.

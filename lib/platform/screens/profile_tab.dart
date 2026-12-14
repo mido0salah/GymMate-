@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../coach/coach_dashboard.dart';
+import '../gym/gym_dashboard.dart';
+import '../gym/my_gym_screen.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'profile_setup_screen.dart';
@@ -55,12 +57,23 @@ class ProfileTab extends ConsumerWidget {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachDashboard())),
         ),
       ),
-      if (roles.intersection({'gym_owner', 'gym_manager', 'receptionist', 'branch_manager'}).isNotEmpty)
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.card_membership),
+          title: Text(tr(lang, 'الجيم بتاعي', 'My gym')),
+          subtitle: Text(tr(lang, 'اشتراكك وكود الدخول', 'Your membership and entry code')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGymScreen())),
+        ),
+      ),
+      if (roles.intersection({'gym_owner', 'gym_manager', 'receptionist', 'branch_manager', 'gym_coach'}).isNotEmpty)
         Card(
           child: ListTile(
             leading: const Icon(Icons.store),
             title: Text(tr(lang, 'لوحة الجيم', 'Gym dashboard')),
             subtitle: Text(tr(lang, 'الأعضاء والاشتراكات والحضور', 'Members, memberships and check-ins')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GymDashboard())),
           ),
         ),
       const SizedBox(height: 8),

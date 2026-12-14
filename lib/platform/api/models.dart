@@ -194,3 +194,97 @@ String weekStartSaturday(DateTime d) {
   final s = DateTime(d.year, d.month, d.day).subtract(Duration(days: back));
   return '${s.year.toString().padLeft(4, '0')}-${s.month.toString().padLeft(2, '0')}-${s.day.toString().padLeft(2, '0')}';
 }
+
+// ----------------------------------------------------------------- gyms
+
+class MembershipInfo {
+  MembershipInfo(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String planName(String lang) => (lang == 'ar' ? json['planNameAr'] : json['planNameEn']) as String;
+  String get status => json['status'] as String;
+  String get startsOn => json['startsOn'] as String;
+  String get endsOn => json['endsOn'] as String;
+  int get daysLeft => json['daysLeft'] as int;
+  double get price => _d(json['price'])!;
+  double get amountPaid => _d(json['amountPaid'])!;
+  double get due => price - amountPaid;
+  int get visitsUsed => json['visitsUsed'] as int;
+  int? get visitLimit => json['visitLimit'] as int?;
+  int get freezeDaysLeft => (json['maxFreezeDays'] as int) - (json['freezeDaysUsed'] as int);
+  String? get freezeUntil => json['freezeUntil'] as String?;
+}
+
+class MyGym {
+  MyGym(this.json);
+  final Map<String, dynamic> json;
+  String get memberId => json['memberId'] as String;
+  String get gymId => json['gymId'] as String;
+  String get gymName => json['gymName'] as String;
+  MembershipInfo? get current => json['current'] == null ? null : MembershipInfo(json['current'] as Map<String, dynamic>);
+  MembershipInfo? get upcoming => json['upcoming'] == null ? null : MembershipInfo(json['upcoming'] as Map<String, dynamic>);
+  int get visitsThisMonth => json['visitsThisMonth'] as int? ?? 0;
+}
+
+class GymInfo {
+  GymInfo(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String get name => json['name'] as String;
+  String get currency => json['currency'] as String? ?? 'EGP';
+}
+
+class Branch {
+  Branch(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String get name => json['name'] as String;
+}
+
+class Plan {
+  Plan(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String name(String lang) => (lang == 'ar' ? json['nameAr'] : json['nameEn']) as String;
+  int get durationDays => json['durationDays'] as int;
+  double get price => _d(json['price'])!;
+  int get maxFreezeDays => json['maxFreezeDays'] as int;
+  int? get visitLimit => json['visitLimit'] as int?;
+  String get status => json['status'] as String;
+}
+
+class GymMember {
+  GymMember(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String get fullName => json['fullName'] as String;
+  String? get phone => json['phone'] as String?;
+  String get joinCode => json['joinCode'] as String;
+  bool get linked => json['linked'] as bool? ?? false;
+  String get status => json['status'] as String;
+  MembershipInfo? get current => json['current'] == null ? null : MembershipInfo(json['current'] as Map<String, dynamic>);
+  DateTime? get lastCheckInAt => _t(json['lastCheckInAt']);
+  List<MembershipInfo> get memberships => [for (final m in (json['memberships'] as List? ?? const [])) MembershipInfo(m as Map<String, dynamic>)];
+  List<Map<String, dynamic>> get checkIns => [for (final c in (json['checkIns'] as List? ?? const [])) c as Map<String, dynamic>];
+  List<Map<String, dynamic>>? get payments => json['payments'] == null ? null : [for (final p in json['payments'] as List) p as Map<String, dynamic>];
+}
+
+class CheckInResult {
+  CheckInResult(this.json);
+  final Map<String, dynamic> json;
+  String get result => json['result'] as String;
+  bool get ok => result == 'ok';
+  String? get memberName => json['memberName'] as String?;
+  String? get gymName => json['gymName'] as String?;
+  Map<String, dynamic>? get membership => json['membership'] as Map<String, dynamic>?;
+}
+
+class AppNotification {
+  AppNotification(this.json);
+  final Map<String, dynamic> json;
+  String get id => json['id'] as String;
+  String get title => json['title'] as String;
+  String get body => json['body'] as String;
+  bool get read => json['read'] as bool? ?? false;
+  DateTime get createdAt => _t(json['createdAt'])!;
+}

@@ -54,6 +54,12 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - **Chat:** one conversation per coach–client link, opened when the link becomes active and closed for writing when it ends. Sending is idempotent on `clientId`, so a retry from a weak connection never doubles a message. `GET /conversations` gives unread counts.
 - **Real time:** `GET /events` is a server-sent events stream (`message.created`, `program.assigned`, `program.updated`, `checkin.submitted`, `checkin.replied`, `coach.invited`, `coach.requested`, `coach.link_changed`). Database triggers and API code publish with `pg_notify`; each API instance keeps one `LISTEN` connection, so it works across instances with no extra service. Set `REALTIME=false` where long-lived connections aren't allowed.
 
+## Gym system (phase 4)
+- Plans, members, memberships (sell, renew, freeze, unfreeze, cancel, suspend), payments (append-only) and check-ins (append-only, every result recorded).
+- Members link the app with an 8-character join code, then show a signed entry QR that rotates every 30 seconds (`QR_SECRET`). The desk scans it, or the member scans the branch code (`GMB1...`) from inside the gym radius.
+- `GET /gyms/:gymId/reports/overview`: active/expiring/expired counts, check-ins, revenue (owner or gym-wide revenue permission), busy hours and churn risk.
+- Daily membership jobs (`run_membership_jobs`) expire, unfreeze and start memberships and send 3-day reminders. They run every 10 minutes in the API (`JOBS=true`, one instance at a time through an advisory lock) or once with `npm run jobs` from a scheduler.
+
 ## Try it on your phone (no accounts needed)
 
 `docker compose up --build` starts Postgres and the API with `DEV_LOGIN=true`: `POST /api/v1/dev/login {"email": "..."}` returns a token for that email, and demo accounts are seeded (for example `karim.samir@demo.gymmate.app`, a published coach, and `ahmed.fathy@demo.gymmate.app`, owner of the Power Zone gym). Dev sign-in refuses to start unless `NODE_ENV=development`, so it can't be switched on in staging or production.

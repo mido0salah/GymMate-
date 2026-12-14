@@ -214,6 +214,9 @@ class LiveEvents {
             ref.invalidate(myCheckinsProvider);
           case 'checkin.submitted':
             ref.invalidate(clientCheckinsProvider);
+          case 'notification.created':
+            ref.invalidate(notificationsProvider);
+            ref.invalidate(myGymsProvider);
           case 'coach.invited' || 'coach.requested' || 'coach.link_changed':
             ref.invalidate(myCoachesProvider);
             ref.invalidate(coachClientsProvider);
@@ -310,3 +313,49 @@ String newId() {
   final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
   return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
 }
+
+// ------------------------------------------------------------------ gyms
+
+final myGymsProvider = FutureProvider<List<MyGym>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/me/gyms') as Map;
+  return [for (final x in r['items'] as List) MyGym(x as Map<String, dynamic>)];
+});
+
+final notificationsProvider = FutureProvider<(List<AppNotification>, int)>((ref) async {
+  final lang = ref.watch(meProvider).value?.language ?? 'ar';
+  final r = await ref.watch(apiProvider).get('/me/notifications', query: {'lang': lang}) as Map;
+  return ([for (final x in r['items'] as List) AppNotification(x as Map<String, dynamic>)], r['unread'] as int);
+});
+
+final staffGymsProvider = FutureProvider<List<GymInfo>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/gyms') as Map;
+  return [for (final x in r['items'] as List) GymInfo(x as Map<String, dynamic>)];
+});
+
+final branchesProvider = FutureProvider.family<List<Branch>, String>((ref, gymId) async {
+  final r = await ref.watch(apiProvider).get('/gyms/$gymId/branches') as Map;
+  return [for (final x in r['items'] as List) Branch(x as Map<String, dynamic>)];
+});
+
+final plansProvider = FutureProvider.family<List<Plan>, String>((ref, gymId) async {
+  final r = await ref.watch(apiProvider).get('/gyms/$gymId/plans') as Map;
+  return [for (final x in r['items'] as List) Plan(x as Map<String, dynamic>)];
+});
+
+typedef MemberQuery = ({String gymId, String filter, String q});
+final gymMembersProvider = FutureProvider.family<List<GymMember>, MemberQuery>((ref, q) async {
+  final r = await ref.watch(apiProvider).get('/gyms/${q.gymId}/members', query: {
+    'filter': q.filter,
+    'q': q.q.isEmpty ? null : q.q,
+    'limit': 100,
+  }) as Map;
+  return [for (final x in r['items'] as List) GymMember(x as Map<String, dynamic>)];
+});
+
+final gymMemberProvider = FutureProvider.family<GymMember, ({String gymId, String memberId})>((ref, k) async {
+  return GymMember(await ref.watch(apiProvider).get('/gyms/${k.gymId}/members/${k.memberId}') as Map<String, dynamic>);
+});
+
+final gymReportProvider = FutureProvider.family<Map<String, dynamic>, String>((ref, gymId) async {
+  return await ref.watch(apiProvider).get('/gyms/$gymId/reports/overview') as Map<String, dynamic>;
+});

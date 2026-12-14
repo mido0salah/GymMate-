@@ -12,7 +12,7 @@ The new app runs against the new GymMate server on your own computer. No account
 1. **Get the code** (in the project folder):
    ```sh
    git fetch origin
-   git checkout app-on-new-api
+   git checkout phase-4-gym-system
    ```
    (Once the pull requests are merged, use `main` instead.)
 
@@ -61,6 +61,15 @@ If the app says it can't reach the server, check that Docker is still running, t
 - **End coaching** removes the coach's access to your data right away.
 
 To try both sides at the same time, run the app on a second phone or an emulator signed in as the coach; chat messages arrive live on both.
+
+**The gym side (owner, front desk, member):**
+1. Sign out, then tap **Ahmed Fathy · gym owner**. Open **Me → Gym dashboard**: members, check-ins, revenue, busy hours and members at risk of leaving.
+2. In **Members**, press **New member**, type your own name and phone, choose a plan, and save. Open the new member and copy the **join code**.
+3. Sign out, sign in with your own email, open **Me → My gym**, and type the join code. You'll see your membership, days left, and your **Entry QR** (it changes every few seconds so a screenshot can't be reused).
+4. Show that QR to a second phone signed in as **Nour El-Din · front desk** on **Gym dashboard → Check-in** (point the camera at it), or press **Type code** there. The result shows at once (allowed, already checked in, expired, frozen...).
+5. **Yasmin Tarek** is a ready Power Zone member with an active membership, if you want to skip steps 2–3.
+6. Scanning the gym's own code from the member side (**My gym → Scan the gym code**) asks for your location, because it only works inside the gym. Allow it when asked.
+7. Notifications (bell on **Train**): membership reminders and check-in results appear there.
 
 ## إيقاف · Stopping
 Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.

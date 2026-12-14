@@ -54,6 +54,8 @@ export interface GymBranchesTable {
   timezone: Generated<string>;
   opening_hours: Json;
   status: Generated<"active" | "closed">;
+  qr_secret: Generated<string>;
+  checkin_radius_m: Generated<number>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -352,7 +354,112 @@ export interface MessagesTable {
   created_at: Timestamp;
 }
 
+export type MembershipStatus = "pending" | "active" | "frozen" | "expired" | "cancelled" | "suspended";
+export interface MembershipPlansTable {
+  id: Generated<string>;
+  gym_id: string;
+  name_en: string;
+  name_ar: string;
+  duration_days: number;
+  price: Num;
+  max_freeze_days: Generated<number>;
+  visit_limit: number | null;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface GymMembersTable {
+  id: Generated<string>;
+  gym_id: string;
+  user_id: string | null;
+  home_branch_id: string | null;
+  full_name: string;
+  phone: string | null;
+  join_code: string;
+  notes: Generated<string>;
+  status: Generated<"active" | "banned" | "removed">;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface MembershipsTable {
+  id: Generated<string>;
+  gym_id: string;
+  member_id: string;
+  plan_id: string;
+  status: Generated<MembershipStatus>;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  price: Num;
+  amount_paid: ColumnType<string, number | string | undefined, number | string>;
+  visits_used: Generated<number>;
+  visit_limit: number | null;
+  max_freeze_days: Generated<number>;
+  freeze_days_used: Generated<number>;
+  frozen_on: ColumnType<string | null, string | null | undefined, string | null>;
+  freeze_until: ColumnType<string | null, string | null | undefined, string | null>;
+  status_reason: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface MembershipEventsTable {
+  id: Generated<string>;
+  membership_id: string;
+  from_status: string | null;
+  to_status: string;
+  reason: string | null;
+  actor_user_id: string | null;
+  created_at: Timestamp;
+}
+export interface GymPaymentsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  membership_id: string | null;
+  member_id: string | null;
+  amount: Num;
+  method: "cash" | "card" | "wallet" | "bank_transfer" | "online";
+  note: Generated<string>;
+  received_by: string | null;
+  created_at: Timestamp;
+}
+export type CheckInResult =
+  | "ok" | "duplicate" | "no_membership" | "expired" | "frozen" | "suspended" | "not_started" | "visit_limit" | "invalid_code" | "too_far" | "banned";
+export interface CheckInsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string;
+  member_id: string | null;
+  membership_id: string | null;
+  method: "member_qr" | "branch_qr" | "manual";
+  result: CheckInResult;
+  device: Json;
+  staff_user_id: string | null;
+  created_at: Timestamp;
+}
+export interface NotificationsTable {
+  id: Generated<string>;
+  user_id: string;
+  type: string;
+  title_en: string;
+  title_ar: string;
+  body_en: Generated<string>;
+  body_ar: Generated<string>;
+  data: Json;
+  dedupe_key: string | null;
+  read_at: Date | null;
+  created_at: Timestamp;
+}
+
 export interface DB {
+  membership_plans: MembershipPlansTable;
+  gym_members: GymMembersTable;
+  memberships: MembershipsTable;
+  membership_events: MembershipEventsTable;
+  gym_payments: GymPaymentsTable;
+  check_ins: CheckInsTable;
+  notifications: NotificationsTable;
   coach_profiles: CoachProfilesTable;
   coach_certifications: CoachCertificationsTable;
   coach_clients: CoachClientsTable;

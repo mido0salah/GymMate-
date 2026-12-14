@@ -20,6 +20,10 @@ const Env = z
     DEV_LOGIN: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
     /** Turn off the LISTEN connection for real-time events (e.g. serverless). */
     REALTIME: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+    /** Signs members' rotating check-in QR codes. Required outside dev/test. */
+    QR_SECRET: z.string().min(32).optional(),
+    /** Run membership status jobs (expiry, freezes, reminders) in this process. */
+    JOBS: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .refine((e) => e.SUPABASE_URL || e.SUPABASE_JWT_SECRET, {
@@ -36,6 +40,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (parsed.data.NODE_ENV === "production" && !parsed.data.SUPABASE_URL) {
     throw new Error("Production must verify tokens with SUPABASE_URL (JWKS).");
+  }
+  if (["staging", "production"].includes(parsed.data.NODE_ENV) && !parsed.data.QR_SECRET) {
+    throw new Error("Set QR_SECRET (32+ characters) to sign check-in QR codes.");
   }
   if (parsed.data.DEV_LOGIN && (parsed.data.NODE_ENV !== "development" || !parsed.data.SUPABASE_JWT_SECRET)) {
     throw new Error("DEV_LOGIN works only with NODE_ENV=development and SUPABASE_JWT_SECRET.");
