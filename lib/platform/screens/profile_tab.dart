@@ -8,6 +8,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'profile_setup_screen.dart';
 import '../payments/payments.dart';
+import '../shop/shop.dart';
 
 class ProfileTab extends ConsumerWidget {
   const ProfileTab({super.key});
@@ -73,6 +74,22 @@ class ProfileTab extends ConsumerWidget {
           title: Text(tr(lang, 'مدفوعاتي', 'My payments')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyOrdersScreen())),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.shopping_bag_outlined),
+          title: Text(tr(lang, 'متجر المكملات', 'Supplements shop')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopScreen())),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.storefront_outlined),
+          title: Text(roles.contains('supplement_seller') ? tr(lang, 'متجري', 'My store') : tr(lang, 'بيع في المتجر', 'Sell in the shop')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SellerScreen())),
         ),
       ),
       if (roles.intersection({'gym_owner', 'gym_manager', 'receptionist', 'branch_manager', 'gym_coach'}).isNotEmpty)

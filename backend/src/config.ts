@@ -36,6 +36,7 @@ const Env = z
     /** Platform commission on coach sales and gym sales (0.15 = 15%). */
     COMMISSION_COACH: z.coerce.number().min(0).max(0.5).default(0.15),
     COMMISSION_GYM: z.coerce.number().min(0).max(0.5).default(0.05),
+    COMMISSION_SHOP: z.coerce.number().min(0).max(0.5).default(0.1),
     /** Days a sale is held (refund window) before it can be paid out. */
     PAYOUT_HOLD_DAYS: z.coerce.number().int().min(0).max(60).default(7),
     /** Claude API key for AI meal plans, programs and Q&A. Unset: AI features answer 503. */

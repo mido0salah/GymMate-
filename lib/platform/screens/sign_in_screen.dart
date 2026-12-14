@@ -24,6 +24,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     ('ahmed.fathy@demo.gymmate.app', 'أحمد فتحي · صاحب جيم', 'Ahmed Fathy · gym owner'),
     ('yasmin.tarek@demo.gymmate.app', 'ياسمين طارق · عضوة في Power Zone', 'Yasmin Tarek · Power Zone member'),
     ('nour.el.din.hassan@demo.gymmate.app', 'نور الدين · ريسبشن', 'Nour El-Din · front desk'),
+    ('hossam.ibrahim@demo.gymmate.app', 'حسام إبراهيم · بائع مكملات', 'Hossam Ibrahim · supplement seller'),
   ];
 
   @override

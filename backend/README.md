@@ -77,6 +77,12 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - Each feature has a flag (`ai.nutrition`, `ai.program`, `ai.assistant`) and a per-user daily limit (`AI_DAILY_LIMIT`); every call is logged in `ai_requests` (tokens, latency, status) for cost tracking. No key: 503 `ai_unavailable`.
 - Camera form checks stay on the phone; the app uploads only the summary to `/me/form-sessions` (coaches with an active link can read it).
 
+## Supplements shop (phase 7)
+- Behind the `marketplace.supplements` flag (403 `shop_closed` when off). Sellers apply (`POST /seller/apply`); admins approve them (`/admin/sellers/:id/review`), which grants the `supplement_seller` role, and can block products.
+- Buyers: `GET /shop/products` (search, category), `POST /shop/checkout` (one seller per order, rows locked and stock reserved, delivery fee added, idempotent), `/shop/orders`, and `POST /shop/orders/:id/received`.
+- Sellers: products CRUD, orders, status moves (paid → preparing/shipped → delivered), cancel with a full refund, wallet and payouts. They share the order, ledger and payout system with coaches and gyms; the commission (`COMMISSION_SHOP`) is taken on goods only, not on delivery.
+- Stock comes back when a payment fails, expires or is refunded, and is taken again if a late success arrives.
+
 ## Try it on your phone (no accounts needed)
 
 `docker compose up --build` starts Postgres and the API with `DEV_LOGIN=true`: `POST /api/v1/dev/login {"email": "..."}` returns a token for that email, and demo accounts are seeded (for example `karim.samir@demo.gymmate.app`, a published coach, and `ahmed.fathy@demo.gymmate.app`, owner of the Power Zone gym). Dev sign-in refuses to start unless `NODE_ENV=development`, so it can't be switched on in staging or production.

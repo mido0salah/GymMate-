@@ -471,10 +471,10 @@ export type OrderStatus = "pending" | "paid" | "failed" | "expired" | "refunded"
 export interface OrdersTable {
   id: Generated<string>;
   user_id: string;
-  kind: "coach_package" | "gym_plan";
+  kind: "coach_package" | "gym_plan" | "shop";
   coach_package_id: string | null;
   plan_id: string | null;
-  payee_type: "coach" | "gym";
+  payee_type: "coach" | "gym" | "seller";
   payee_id: string;
   title: string;
   amount: Money;
@@ -516,7 +516,7 @@ export interface CoachSubscriptionsTable {
   status: Generated<"active" | "ended" | "refunded">;
   created_at: Timestamp;
 }
-export type AccountType = "coach" | "gym" | "platform";
+export type AccountType = "coach" | "gym" | "seller" | "platform";
 export interface LedgerEntriesTable {
   id: Generated<string>;
   account_type: AccountType;
@@ -530,7 +530,7 @@ export interface LedgerEntriesTable {
 }
 export interface PayoutsTable {
   id: Generated<string>;
-  account_type: "coach" | "gym";
+  account_type: "coach" | "gym" | "seller";
   account_id: string;
   amount: Money;
   method: "instapay" | "bank_transfer" | "mobile_wallet";
@@ -578,7 +578,69 @@ export interface FormSessionsTable {
   model: string;
   created_at: Timestamp;
 }
+export interface SellersTable {
+  id: Generated<string>;
+  owner_user_id: string;
+  name: string;
+  phone: string;
+  city: string;
+  license_no: string;
+  shipping_fee: ColumnType<string, number | string | undefined, number | string>;
+  status: Generated<"pending" | "approved" | "rejected" | "suspended">;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export type ProductCategory = "protein" | "creatine" | "pre_workout" | "vitamins" | "snacks" | "gear" | "apparel" | "other";
+export interface ProductsTable {
+  id: Generated<string>;
+  seller_id: string;
+  title_en: string;
+  title_ar: string;
+  description: Generated<string>;
+  category: ProductCategory;
+  brand: Generated<string>;
+  price: Money;
+  stock: Generated<number>;
+  image_path: string | null;
+  status: Generated<"active" | "archived" | "blocked">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export type ShopStatus = "awaiting_payment" | "paid" | "preparing" | "shipped" | "delivered" | "cancelled" | "refunded";
+export interface ShopOrdersTable {
+  id: Generated<string>;
+  order_id: string;
+  user_id: string;
+  seller_id: string;
+  status: Generated<ShopStatus>;
+  items_total: Money;
+  shipping_fee: Money;
+  ship_name: string;
+  ship_phone: string;
+  ship_city: string;
+  ship_address: string;
+  tracking: string | null;
+  stock_released: Generated<boolean>;
+  shipped_at: Date | null;
+  delivered_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface ShopOrderItemsTable {
+  shop_order_id: string;
+  product_id: string;
+  title: string;
+  unit_price: Money;
+  quantity: number;
+}
 export interface DB {
+  sellers: SellersTable;
+  products: ProductsTable;
+  shop_orders: ShopOrdersTable;
+  shop_order_items: ShopOrderItemsTable;
   ai_requests: AiRequestsTable;
   ai_meal_plans: AiMealPlansTable;
   form_sessions: FormSessionsTable;

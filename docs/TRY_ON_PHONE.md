@@ -12,7 +12,7 @@ The new app runs against the new GymMate server on your own computer. No account
 1. **Get the code** (in the project folder):
    ```sh
    git fetch origin
-   git checkout phase-6-ai
+   git checkout phase-7-shop
    ```
    (Once the pull requests are merged, use `main` instead.)
 
@@ -85,6 +85,12 @@ To try both sides at the same time, run the app on a second phone or an emulator
 3. **Train → AI program**: pick days, time and equipment; it builds a program from the exercise library. Press **Start this program**.
 4. **Train → Ask GymMate**: training and food questions in Arabic or English.
 Without a key these screens say AI isn't set up; everything else works. The camera rep counter and form checks run on the phone and don't need a key.
+
+**Supplements shop (test checkout):**
+1. **Me → Supplements shop** (or **Train → Shop**): browse Hossam Nutrition's products, search, or filter by category.
+2. Open a product, choose the quantity, **Add to cart**, then open the cart, type a delivery address and press **Pay**. Pay on the test page and go back; the order shows in **My orders** (receipt icon).
+3. Sign out and tap **Hossam Ibrahim · supplement seller**. **Me → My store**: **Orders** (move a paid order to preparing, shipped, delivered, or cancel it with a full refund), **Products** (add or edit, set stock), and **Earnings**.
+4. Your own account can press **Me → Sell in the shop** to apply as a seller; an admin approves it.
 
 ## إيقاف · Stopping
 Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.

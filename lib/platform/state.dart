@@ -384,6 +384,6 @@ final myOrdersProvider = FutureProvider<List<Order>>((ref) async {
 
 /// `coach` or a gym id.
 final walletProvider = FutureProvider.family<Wallet, String>((ref, account) async {
-  final path = account == 'coach' ? '/coach/wallet' : '/gyms/$account/wallet';
+  final path = account == 'coach' ? '/coach/wallet' : account == 'seller' ? '/seller/wallet' : '/gyms/$account/wallet';
   return Wallet(await ref.watch(apiProvider).get(path) as Map<String, dynamic>);
 });

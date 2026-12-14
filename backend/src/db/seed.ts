@@ -147,6 +147,25 @@ await db.transaction().execute(async (tx) => {
   if (gymIds.length) await tx.updateTable("membership_plans").set({ sell_online: true }).where("gym_id", "in", gymIds).where("name_en", "in", ["Monthly", "3 months"]).execute();
   console.log("seeded coaching packages and online gym plans");
 });
+// A demo supplement store (Hossam), and the shop switched on for this dev database.
+await db.transaction().execute(async (tx) => {
+  const owner = ids[7]!;
+  if (await tx.selectFrom("sellers").select("id").where("owner_user_id", "=", owner).executeTakeFirst()) return;
+  const seller = await tx.insertInto("sellers").values({
+    owner_user_id: owner, name: "Hossam Nutrition", phone: "+201000000007", city: "Cairo", license_no: "CR-DEMO-001", shipping_fee: 50, status: "approved", reviewed_at: new Date(),
+  }).returning("id").executeTakeFirstOrThrow();
+  await tx.insertInto("user_roles").values({ user_id: owner, role_code: "supplement_seller" }).onConflict((oc) => oc.doNothing()).execute();
+  await tx.insertInto("products").values([
+    { seller_id: seller.id, title_en: "Whey protein 2 lb, chocolate", title_ar: "واي بروتين ٢ رطل شوكولاتة", category: "protein", brand: "Demo Labs", price: 2400, stock: 12, description: "24 g protein per scoop. Imported, with batch number on the box." },
+    { seller_id: seller.id, title_en: "Creatine monohydrate 300 g", title_ar: "كرياتين مونوهيدرات ٣٠٠ جرام", category: "creatine", brand: "Demo Labs", price: 850, stock: 20, description: "5 g a day. Unflavoured." },
+    { seller_id: seller.id, title_en: "Multivitamin, 60 tablets", title_ar: "مالتي فيتامين ٦٠ قرص", category: "vitamins", brand: "Demo Labs", price: 420, stock: 30 },
+    { seller_id: seller.id, title_en: "Peanut butter 1 kg", title_ar: "زبدة فول سوداني ١ كيلو", category: "snacks", brand: "Local", price: 260, stock: 40 },
+    { seller_id: seller.id, title_en: "Lifting belt, leather", title_ar: "حزام رفع أثقال جلد", category: "gear", brand: "Local", price: 950, stock: 6 },
+    { seller_id: seller.id, title_en: "Shaker bottle 700 ml", title_ar: "شيكر ٧٠٠ مل", category: "gear", brand: "Local", price: 150, stock: 0 },
+  ]).execute();
+  await tx.updateTable("feature_flags").set({ enabled: true }).where("key", "=", "marketplace.supplements").execute();
+  console.log("seeded a demo shop");
+});
 await db.destroy();
 
 /** Small deterministic PRNG so demo data looks the same on every machine. */

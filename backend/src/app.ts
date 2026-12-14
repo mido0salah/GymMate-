@@ -39,6 +39,7 @@ import { myGymRoutes } from "./routes/my-gyms.js";
 import { startScheduler } from "./jobs/scheduler.js";
 import { paymentRoutes } from "./routes/payments.js";
 import { aiRoutes, formSessionRoutes } from "./routes/ai.js";
+import { shopRoutes } from "./routes/shop.js";
 import { ClaudeModel, type AiModel } from "./ai/model.js";
 import type { PaymentProvider } from "./payments/provider.js";
 import { PaymobProvider } from "./payments/paymob.js";
@@ -178,10 +179,12 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
         db, dailyLimit: config.AI_DAILY_LIMIT,
         model: opts.ai !== undefined ? opts.ai : config.ANTHROPIC_API_KEY ? new ClaudeModel(config.ANTHROPIC_API_KEY, config.AI_MODEL) : null,
       });
-      await v1.register(paymentRoutes, {
+      const payments = {
         db, provider: opts.payments !== undefined ? opts.payments : paymentProviderFor(config), publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, ""),
-        settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, holdDays: config.PAYOUT_HOLD_DAYS },
-      });
+        settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, commissionShop: config.COMMISSION_SHOP, holdDays: config.PAYOUT_HOLD_DAYS },
+      };
+      await v1.register(paymentRoutes, payments);
+      await v1.register(shopRoutes, payments);
       if (config.DEV_LOGIN && config.SUPABASE_JWT_SECRET) await v1.register(devRoutes, { db, secret: config.SUPABASE_JWT_SECRET });
       // The member's own data under /me, and the same read endpoints for
       // their coaches under /coach/clients/:clientId.
