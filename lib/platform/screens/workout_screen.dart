@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -89,6 +90,13 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     if (movement == null) return;
     final ex = Exercise(id: pe.slug, nameEn: pe.name('en'), nameAr: pe.name('ar'), muscle: '', tracked: movement);
     final res = await Navigator.of(context).push<TrackerResult>(MaterialPageRoute(builder: (_) => CameraTrackerScreen(exercise: ex)));
+    if (res != null && res.reps > 0) {
+      // History of camera checks (best effort; the set itself carries the numbers too).
+      unawaited(ref.read(apiProvider).post('/me/form-sessions', {
+        'clientId': newId(), 'exerciseId': pe.exerciseId, 'movement': movement.name, 'reps': res.reps, 'badReps': res.badReps.clamp(0, res.reps),
+        'avgConfidence': double.parse(res.confidence.clamp(0, 1).toStringAsFixed(3)), 'model': TrackerResult.model,
+      }).catchError((_) => null));
+    }
     if (res != null && res.reps > 0 && mounted) await _logSet(pe, ai: res);
   }
 

@@ -544,7 +544,44 @@ export interface PayoutsTable {
   created_at: Timestamp;
   updated_at: Timestamp;
 }
+export interface AiRequestsTable {
+  id: Generated<string>;
+  user_id: string | null;
+  feature: "meal_plan" | "program" | "ask";
+  model: string | null;
+  status: "ok" | "refused" | "invalid" | "error" | "limited";
+  input_tokens: Generated<number>;
+  output_tokens: Generated<number>;
+  latency_ms: Generated<number>;
+  created_at: Timestamp;
+}
+export interface AiMealPlansTable {
+  id: Generated<string>;
+  user_id: string;
+  request: Json;
+  plan: Json;
+  model: string;
+  created_at: Timestamp;
+}
+export interface FormSessionsTable {
+  id: Generated<string>;
+  user_id: string;
+  client_id: string;
+  workout_session_id: string | null;
+  exercise_id: string | null;
+  movement: string;
+  reps: number;
+  bad_reps: number;
+  avg_confidence: string | null;
+  duration_s: Generated<number>;
+  issues: Json;
+  model: string;
+  created_at: Timestamp;
+}
 export interface DB {
+  ai_requests: AiRequestsTable;
+  ai_meal_plans: AiMealPlansTable;
+  form_sessions: FormSessionsTable;
   coach_packages: CoachPackagesTable;
   orders: OrdersTable;
   payment_events: PaymentEventsTable;

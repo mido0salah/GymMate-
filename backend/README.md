@@ -69,6 +69,14 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - Jobs: abandoned checkouts expire after 2 hours; paid coaching periods end and remind 3 days before.
 - Paymob setup: in the dashboard set the transaction processed callback to `https://<api>/api/v1/payments/paymob/callback` and the redirection URL to `https://<api>/api/v1/payments/return`, then set the env vars in `.env.example`.
 
+## AI (phase 6)
+- `POST /me/ai/meal-plan`: Egyptian meal plan for the member's targets (days, meals per day, budget, foods to avoid), stored; `GET /me/ai/meal-plans/latest`.
+- `POST /me/ai/program`: a program built only from exercises in the library that match the member's equipment; unknown exercises are dropped and numbers clamped, then it's saved as an `ai` program.
+- `POST /me/ai/ask`: short training/nutrition answers in Arabic or English, with a "see a professional" signal.
+- Claude (`AI_MODEL`, default `claude-opus-5-5`) is called server-side with structured JSON output, adaptive thinking at low/medium effort, and the server-side refusal fallback. A shared safety prompt forbids diagnoses, drugs and crash diets; user text is fenced as data.
+- Each feature has a flag (`ai.nutrition`, `ai.program`, `ai.assistant`) and a per-user daily limit (`AI_DAILY_LIMIT`); every call is logged in `ai_requests` (tokens, latency, status) for cost tracking. No key: 503 `ai_unavailable`.
+- Camera form checks stay on the phone; the app uploads only the summary to `/me/form-sessions` (coaches with an active link can read it).
+
 ## Try it on your phone (no accounts needed)
 
 `docker compose up --build` starts Postgres and the API with `DEV_LOGIN=true`: `POST /api/v1/dev/login {"email": "..."}` returns a token for that email, and demo accounts are seeded (for example `karim.samir@demo.gymmate.app`, a published coach, and `ahmed.fathy@demo.gymmate.app`, owner of the Power Zone gym). Dev sign-in refuses to start unless `NODE_ENV=development`, so it can't be switched on in staging or production.

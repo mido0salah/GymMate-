@@ -12,7 +12,7 @@ The new app runs against the new GymMate server on your own computer. No account
 1. **Get the code** (in the project folder):
    ```sh
    git fetch origin
-   git checkout phase-5-payments
+   git checkout phase-6-ai
    ```
    (Once the pull requests are merged, use `main` instead.)
 
@@ -78,6 +78,13 @@ To try both sides at the same time, run the app on a second phone or an emulator
 4. As **Karim**, the coach dashboard has two new buttons at the top: **My packages** (add or change prices) and **Earnings** (each sale is held 7 days before it can be withdrawn; the 15% platform commission is already taken off).
 5. As **Ahmed (owner)**: **Gym dashboard → Plans**, tap a plan to sell it online or at the front desk only. The overview has **Online sales and withdrawals**.
 6. Press **Decline** on the test page to see a failed payment.
+
+**AI features (need a Claude API key):**
+1. Create a file `backend/.env` with one line: `ANTHROPIC_API_KEY=your-key`, then restart `docker compose up`.
+2. **Nutrition → AI meal plan**: Egyptian meals for your targets and budget.
+3. **Train → AI program**: pick days, time and equipment; it builds a program from the exercise library. Press **Start this program**.
+4. **Train → Ask GymMate**: training and food questions in Arabic or English.
+Without a key these screens say AI isn't set up; everything else works. The camera rep counter and form checks run on the phone and don't need a key.
 
 ## إيقاف · Stopping
 Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.

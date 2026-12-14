@@ -6,6 +6,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'workout_screen.dart';
 import '../gym/my_gym_screen.dart';
+import '../ai/ai_screens.dart';
 
 class TrainTab extends ConsumerWidget {
   const TrainTab({super.key});
@@ -37,6 +38,7 @@ class TrainTab extends ConsumerWidget {
             }),
           ]),
           const _GymStrip(),
+          const AiShortcuts(),
           const _PendingSync(),
           AsyncView(
             active,

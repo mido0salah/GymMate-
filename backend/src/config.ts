@@ -38,6 +38,11 @@ const Env = z
     COMMISSION_GYM: z.coerce.number().min(0).max(0.5).default(0.05),
     /** Days a sale is held (refund window) before it can be paid out. */
     PAYOUT_HOLD_DAYS: z.coerce.number().int().min(0).max(60).default(7),
+    /** Claude API key for AI meal plans, programs and Q&A. Unset: AI features answer 503. */
+    ANTHROPIC_API_KEY: z.string().min(20).optional(),
+    AI_MODEL: z.string().default("claude-opus-5-5"),
+    /** Requests per user, per AI feature, per 24 hours. */
+    AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(200).default(10),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .refine((e) => e.SUPABASE_URL || e.SUPABASE_JWT_SECRET, {
@@ -47,7 +52,8 @@ const Env = z
 export type Config = z.infer<typeof Env>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = Env.safeParse(env);
+  // Empty values (e.g. `KEY=` or an unset docker-compose variable) count as unset.
+  const parsed = Env.safeParse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== "")));
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "env"}: ${i.message}`).join("; ");
     throw new Error(`Invalid configuration: ${issues}`);

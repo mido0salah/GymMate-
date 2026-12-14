@@ -38,6 +38,8 @@ import { gymOpsRoutes } from "./routes/gym-ops.js";
 import { myGymRoutes } from "./routes/my-gyms.js";
 import { startScheduler } from "./jobs/scheduler.js";
 import { paymentRoutes } from "./routes/payments.js";
+import { aiRoutes, formSessionRoutes } from "./routes/ai.js";
+import { ClaudeModel, type AiModel } from "./ai/model.js";
 import type { PaymentProvider } from "./payments/provider.js";
 import { PaymobProvider } from "./payments/paymob.js";
 import { TestProvider } from "./payments/test-provider.js";
@@ -69,12 +71,12 @@ export function paymentProviderFor(config: Config): PaymentProvider | null {
   return null;
 }
 
-export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean; jobs?: boolean; payments?: PaymentProvider | null } = {}) {
+export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean; jobs?: boolean; payments?: PaymentProvider | null; ai?: AiModel | null } = {}) {
   const storage = opts.storage !== undefined ? opts.storage : storageFor(config);
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
-      redact: { paths: ["req.headers.authorization", "req.headers.cookie", "*.password", "*.token"], censor: "[redacted]" },
+      redact: { paths: ["req.headers.authorization", "req.headers[\"x-api-key\"]", "req.headers.cookie", "*.password", "*.token"], censor: "[redacted]" },
     },
     genReqId: (req) => (req.headers["x-request-id"] as string | undefined)?.slice(0, 64) || randomUUID(),
     trustProxy: true,
@@ -172,6 +174,10 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(chatRoutes, { db, events });
       await v1.register(gymOpsRoutes, { db, qrSecret });
       await v1.register(myGymRoutes, { db, qrSecret });
+      await v1.register(aiRoutes, {
+        db, dailyLimit: config.AI_DAILY_LIMIT,
+        model: opts.ai !== undefined ? opts.ai : config.ANTHROPIC_API_KEY ? new ClaudeModel(config.ANTHROPIC_API_KEY, config.AI_MODEL) : null,
+      });
       await v1.register(paymentRoutes, {
         db, provider: opts.payments !== undefined ? opts.payments : paymentProviderFor(config), publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, ""),
         settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, holdDays: config.PAYOUT_HOLD_DAYS },
@@ -186,6 +192,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
             await s.register(workoutRoutes, { db });
             await s.register(progressRoutes, { db });
             await s.register(photoRoutes, { db, storage });
+            await s.register(formSessionRoutes, { db });
           },
           { prefix },
         );
