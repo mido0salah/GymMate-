@@ -83,6 +83,13 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - Sellers: products CRUD, orders, status moves (paid → preparing/shipped → delivered), cancel with a full refund, wallet and payouts. They share the order, ledger and payout system with coaches and gyms; the commission (`COMMISSION_SHOP`) is taken on goods only, not on delivery.
 - Stock comes back when a payment fails, expires or is refunded, and is taken again if a late success arrives.
 
+## Community (phase 8)
+- Behind the `community` flag (403 `community_closed` when off); `GET /community/status` tells the app whether it's open and which gyms the user can post to.
+- `GET /community/feed?scope=all|following|gym|user`: newest first, cursor-paged. Gym posts are visible only to that gym's members and staff. Blocked people (either direction) never see each other.
+- Posts (text, or a workout/record/progress summary card), likes, comments, follows, blocks. Authors can delete their posts and comments on them. Links are refused; 20 posts and 200 comments a day per person.
+- Reports (`POST /community/reports`): three different people reporting a post or comment hides it until a moderator decides. Moderators (`platform.moderate`, given to super and support admins) use `GET /admin/reports` and `POST /admin/reports/:id/resolve` (remove, restore, dismiss).
+- Likes, comments and new followers send notifications.
+
 ## Try it on your phone (no accounts needed)
 
 `docker compose up --build` starts Postgres and the API with `DEV_LOGIN=true`: `POST /api/v1/dev/login {"email": "..."}` returns a token for that email, and demo accounts are seeded (for example `karim.samir@demo.gymmate.app`, a published coach, and `ahmed.fathy@demo.gymmate.app`, owner of the Power Zone gym). Dev sign-in refuses to start unless `NODE_ENV=development`, so it can't be switched on in staging or production.

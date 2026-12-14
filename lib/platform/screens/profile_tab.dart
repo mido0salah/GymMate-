@@ -9,6 +9,7 @@ import '../ui.dart';
 import 'profile_setup_screen.dart';
 import '../payments/payments.dart';
 import '../shop/shop.dart';
+import '../community/community.dart';
 
 class ProfileTab extends ConsumerWidget {
   const ProfileTab({super.key});
@@ -74,6 +75,15 @@ class ProfileTab extends ConsumerWidget {
           title: Text(tr(lang, 'مدفوعاتي', 'My payments')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyOrdersScreen())),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.groups_outlined),
+          title: Text(tr(lang, 'المجتمع', 'Community')),
+          subtitle: Text(tr(lang, 'شارك تمارينك وتابع ناس', 'Share workouts and follow people')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityScreen())),
         ),
       ),
       Card(

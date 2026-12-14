@@ -166,6 +166,30 @@ await db.transaction().execute(async (tx) => {
   await tx.updateTable("feature_flags").set({ enabled: true }).where("key", "=", "marketplace.supplements").execute();
   console.log("seeded a demo shop");
 });
+await db.transaction().execute(async (tx) => {
+  if (await tx.selectFrom("posts").select("id").where("author_user_id", "in", ids).limit(1).executeTakeFirst()) return;
+  const pz = await tx.selectFrom("gyms").select("id").where("slug", "=", "demo-power-zone").executeTakeFirstOrThrow();
+  const ago = (h: number) => new Date(Date.now() - h * 3600_000);
+  const posts = await tx.insertInto("posts").values([
+    { author_user_id: ids[2]!, body: "Tip of the week: add 2.5 kg only when you hit the top of your rep range on every set. Slow progress is still progress.", created_at: ago(30) },
+    { author_user_id: ids[4]!, kind: "record", body: "Finally! 💪", attachment: JSON.stringify({ title: "Deadlift", exercise: "Deadlift", weightKg: 90, reps: 3 }), created_at: ago(20) },
+    { author_user_id: ids[9]!, kind: "workout", body: "Push day done", attachment: JSON.stringify({ title: "Push day", durationMin: 62, exercises: 5, sets: 18, volumeKg: 7420 }), created_at: ago(8) },
+    { author_user_id: ids[4]!, gym_id: pz.id, body: "Anyone training legs at Nasr City tomorrow at 7 pm?", created_at: ago(3) },
+    { author_user_id: ids[6]!, body: "Ful and eggs are a great high-protein Egyptian breakfast. Go easy on the oil.", created_at: ago(1) },
+  ]).returning("id").execute();
+  await tx.insertInto("post_likes").values([
+    { post_id: posts[1]!.id, user_id: ids[2]! }, { post_id: posts[1]!.id, user_id: ids[5]! }, { post_id: posts[0]!.id, user_id: ids[4]! }, { post_id: posts[2]!.id, user_id: ids[4]! },
+  ]).execute();
+  await tx.insertInto("post_comments").values([
+    { post_id: posts[1]!.id, author_user_id: ids[2]!, body: "Clean form too. Next stop 100 kg!" },
+    { post_id: posts[3]!.id, author_user_id: ids[3]!, body: "The squat racks are free after 8." },
+  ]).execute();
+  for (const [i, likes, comments] of [[0, 1, 0], [1, 2, 1], [2, 1, 0], [3, 0, 1]] as const)
+    await tx.updateTable("posts").set({ like_count: likes, comment_count: comments }).where("id", "=", posts[i]!.id).execute();
+  await tx.insertInto("follows").values([{ follower_id: ids[4]!, followee_id: ids[2]! }, { follower_id: ids[9]!, followee_id: ids[4]! }]).execute();
+  await tx.updateTable("feature_flags").set({ enabled: true }).where("key", "=", "community").execute();
+  console.log("seeded the community feed");
+});
 await db.destroy();
 
 /** Small deterministic PRNG so demo data looks the same on every machine. */

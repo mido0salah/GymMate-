@@ -40,6 +40,7 @@ import { startScheduler } from "./jobs/scheduler.js";
 import { paymentRoutes } from "./routes/payments.js";
 import { aiRoutes, formSessionRoutes } from "./routes/ai.js";
 import { shopRoutes } from "./routes/shop.js";
+import { communityRoutes } from "./routes/community.js";
 import { ClaudeModel, type AiModel } from "./ai/model.js";
 import type { PaymentProvider } from "./payments/provider.js";
 import { PaymobProvider } from "./payments/paymob.js";
@@ -185,6 +186,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       };
       await v1.register(paymentRoutes, payments);
       await v1.register(shopRoutes, payments);
+      await v1.register(communityRoutes, { db });
       if (config.DEV_LOGIN && config.SUPABASE_JWT_SECRET) await v1.register(devRoutes, { db, secret: config.SUPABASE_JWT_SECRET });
       // The member's own data under /me, and the same read endpoints for
       // their coaches under /coach/clients/:clientId.

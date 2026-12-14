@@ -12,7 +12,7 @@ The new app runs against the new GymMate server on your own computer. No account
 1. **Get the code** (in the project folder):
    ```sh
    git fetch origin
-   git checkout phase-7-shop
+   git checkout phase-8-community
    ```
    (Once the pull requests are merged, use `main` instead.)
 
@@ -91,6 +91,13 @@ Without a key these screens say AI isn't set up; everything else works. The came
 2. Open a product, choose the quantity, **Add to cart**, then open the cart, type a delivery address and press **Pay**. Pay on the test page and go back; the order shows in **My orders** (receipt icon).
 3. Sign out and tap **Hossam Ibrahim · supplement seller**. **Me → My store**: **Orders** (move a paid order to preparing, shipped, delivered, or cancel it with a full refund), **Products** (add or edit, set stock), and **Earnings**.
 4. Your own account can press **Me → Sell in the shop** to apply as a seller; an admin approves it.
+
+**Community:**
+1. Tap the people icon on **Train** (or **Me → Community**). **Everyone** has demo posts from Karim, Yasmin and others; like one and add a comment.
+2. **New post**: write something and choose who sees it: everyone, or only your gym's members (Yasmin can post to Power Zone only).
+3. Tap a name to open their profile and **Follow**; their posts then show under **Following**. The menu on a post lets you **Report** or **Block**.
+4. Finish a workout and press **Share with the community** to post a summary card (time, sets, volume and any new records).
+5. Links are refused, and three reports from different people hide a post until a moderator looks at it.
 
 ## إيقاف · Stopping
 Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.
