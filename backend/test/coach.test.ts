@@ -94,6 +94,10 @@ describe("coach access to client data", () => {
     expect((await call("DELETE", `/api/v1/me/programs/${pid}`, client)).statusCode).toBe(403);
     expect((await call("PUT", `/api/v1/coach/clients/${client.id}/programs/${pid}`, coach, { ...body, titleEn: "Strength block v2" })).json().version).toBe(2);
     expect((await call("PUT", `/api/v1/coach/clients/${client.id}/programs/${pid}`, stranger, body)).statusCode).toBe(404);
+    const assigned = (await call("GET", `/api/v1/coach/clients/${client.id}/programs`, coach)).json().items;
+    expect(assigned).toHaveLength(1);
+    expect(assigned[0]).toMatchObject({ id: pid, version: 2, isActive: true, titleEn: "Strength block v2" });
+    expect(assigned[0].days[0].exercises[0].slug).toBe("bench_press");
   });
 
   it("weekly check-ins: Saturday weeks, upserted, coach replies", async () => {

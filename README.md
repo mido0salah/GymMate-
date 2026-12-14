@@ -103,3 +103,7 @@ CI (`.github/workflows/ci.yml`) runs all three on every pull request.
 - Replace the support email in `hosting/privacy.html` and `hosting/terms.html`, and have the terms reviewed for your business (refund policy, commission).
 - The app icon is generated from `assets/icon/icon.png` (`dart run flutter_launcher_icons` after replacing it).
 - Store listing: data safety form (camera processed on device; account, fitness and health data stored; payments by Paymob), screenshots, and the content rating questionnaire.
+
+## Try the new platform on your phone
+
+Releasing to the stores: [docs/RELEASE.md](docs/RELEASE.md). See [docs/TRY_ON_PHONE.md](docs/TRY_ON_PHONE.md): `docker compose up --build` in `backend/`, then `flutter run -t lib/main_platform.dart`. The app in `lib/platform/` uses the new API (programs, workouts with camera tracking and offline sync, progress, coaching, chat). `lib/main.dart` is still the Firebase build.

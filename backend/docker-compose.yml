@@ -9,7 +9,8 @@ services:
       POSTGRES_USER: gymmate
       POSTGRES_PASSWORD: gymmate
       POSTGRES_DB: gymmate_dev
-    ports: ["5432:5432"]
+    # Reachable from your computer on port 5433 (5432 is often taken by a local Postgres).
+    ports: ["127.0.0.1:5433:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gymmate -d gymmate_dev"]
@@ -25,6 +26,11 @@ services:
       DATABASE_URL: postgres://gymmate:gymmate@db:5432/gymmate_dev
       SUPABASE_JWT_SECRET: local-dev-secret-not-for-production-0001
       DEV_LOGIN: "true"
+      CORS_ORIGINS: "*"
+      # Test checkout page instead of Paymob: no real money moves.
+      PAYMENTS_PROVIDER: test
+      # Optional: AI meal plans, programs and questions. Put ANTHROPIC_API_KEY=... in backend/.env.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LOG_LEVEL: info
     ports: ["8080:8080"]
     # Migrates, adds demo gyms/coaches once, then starts the API.

@@ -30,7 +30,7 @@ export const ProgramIn = z.object({
     .max(14),
 });
 
-const ProgramOut = z.object({
+export const ProgramOut = z.object({
   id: z.string(),
   source: z.string(),
   titleEn: z.string(),
@@ -103,7 +103,7 @@ export async function writeProgramDays(tx: Transaction<DB>, db: Db, programId: s
   }
 }
 
-const strip = <T extends { ownerUserId?: unknown }>(p: T) => {
+export const strip = <T extends { ownerUserId?: unknown }>(p: T) => {
   const { ownerUserId: _o, ...rest } = p;
   return rest;
 };
