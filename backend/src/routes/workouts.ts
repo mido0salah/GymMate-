@@ -58,7 +58,6 @@ const RecordOut = z.object({ exerciseId: z.string(), kind: z.string(), value: z.
 const num = (v: string | null) => (v === null ? null : Number(v));
 
 export const workoutRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
-  app.addHook("onRequest", app.authenticate);
 
   const loadSession = async (userId: string, where: { id?: string; clientId?: string }) => {
     let q = db.selectFrom("workout_sessions").selectAll().where("user_id", "=", userId);
@@ -79,7 +78,7 @@ export const workoutRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
   };
 
   app.put(
-    "/me/workouts/:clientId",
+    "/workouts/:clientId",
     {
       schema: {
         tags: ["workouts"],
@@ -94,7 +93,7 @@ export const workoutRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
     },
     async (req) => {
       const b = req.body;
-      const userId = req.user.id;
+      const userId = req.subject.userId;
       const exerciseIds = [...new Set(b.sets.map((s) => s.exerciseId))];
       if (exerciseIds.length) {
         const found = await visibleExercises(db, userId).select("id").where("id", "in", exerciseIds).execute();
@@ -165,7 +164,7 @@ export const workoutRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
   );
 
   app.get(
-    "/me/workouts",
+    "/workouts",
     {
       schema: {
         tags: ["workouts"],
@@ -182,7 +181,7 @@ export const workoutRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
         .leftJoin("workout_sets as w", (j) => j.onRef("w.session_id", "=", "s.id").on("w.is_warmup", "=", false))
         .selectAll("s")
         .select((eb) => [eb.fn.count<string>("w.id").as("set_count"), sql<string>`coalesce(sum(w.reps * w.weight_kg), 0)`.as("volume")])
-        .where("s.user_id", "=", req.user.id)
+        .where("s.user_id", "=", req.subject.userId)
         .groupBy("s.id");
       // Cursor over (started_at, id) using the generic created_at/id cursor shape.
       if (c) q = q.where((eb) => eb.or([eb("s.started_at", "<", new Date(c.createdAt)), eb.and([eb("s.started_at", "=", new Date(c.createdAt)), eb("s.id", "<", c.id)])]));
@@ -199,20 +198,20 @@ export const workoutRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
   );
 
   app.get(
-    "/me/workouts/:id",
+    "/workouts/:id",
     { schema: { tags: ["workouts"], params: z.object({ id: Uuid }), response: { 200: SessionOut, ...errorResponses } } },
     async (req) => {
-      const s = await loadSession(req.user.id, { id: req.params.id });
+      const s = await loadSession(req.subject.userId, { id: req.params.id });
       if (!s) throw notFound("Workout");
       return s;
     },
   );
 
   app.delete(
-    "/me/workouts/:id",
+    "/workouts/:id",
     { schema: { tags: ["workouts"], params: z.object({ id: Uuid }), response: { 204: z.null(), ...errorResponses } } },
     async (req, reply) => {
-      const r = await db.deleteFrom("workout_sessions").where("id", "=", req.params.id).where("user_id", "=", req.user.id).executeTakeFirst();
+      const r = await db.deleteFrom("workout_sessions").where("id", "=", req.params.id).where("user_id", "=", req.subject.userId).executeTakeFirst();
       if (!r.numDeletedRows) throw notFound("Workout");
       return reply.code(204).send(null);
     },

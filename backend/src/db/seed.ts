@@ -1,13 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { DEV_NS, uuidv5 } from "../lib/uuid.js";
 import { createDb } from "./database.js";
 import { migrate } from "./migrate.js";
 
 /**
  * Demo data for development and staging only: fictional Egyptian gyms, staff
- * and members. Refuses to run against production. The demo accounts have no
- * sign-in; to log in as one, create the user in Supabase Auth with the same
- * email and the API links it on first sign-in only if the ids match, so use
- * `npm run grant-role` on your own account instead for real testing.
+ * and members. Refuses to run against production. Ids are derived from the
+ * email, so with DEV_LOGIN=true you can sign in as any demo account by its
+ * email (e.g. karim.samir@demo.gymmate.app, a published coach, or
+ * ahmed.fathy@demo.gymmate.app, owner of Power Zone).
  */
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is required");
@@ -34,9 +34,9 @@ await db.transaction().execute(async (tx) => {
   }
   const ids: string[] = [];
   for (const [i, [name, sex]] of people.entries()) {
-    const id = randomUUID();
-    ids.push(id);
     const email = `${name.toLowerCase().replace(/[^a-z]+/g, ".")}@demo.gymmate.app`;
+    const id = uuidv5(email, DEV_NS);
+    ids.push(id);
     await tx.insertInto("users").values({ id, email, phone: `+2010000000${String(i).padStart(2, "0")}`, cohorts: i % 3 === 0 ? ["beta"] : [] }).execute();
     await tx.insertInto("profiles").values({
       user_id: id, display_name: name, sex, height_cm: sex === "male" ? 172 + (i % 10) : 160 + (i % 8),
@@ -58,6 +58,19 @@ await db.transaction().execute(async (tx) => {
       await tx.insertInto("user_roles").values({ user_id: desk, role_code: "receptionist", gym_id: gym.id, branch_id: branch.id, granted_by: ownerId }).execute();
     }
   }
-  console.log(`seeded ${people.length} people and ${gyms.length} gyms`);
+  // Two published coaches so members can find and request one.
+  const coaches = [
+    { i: 2, headline: "Strength & powerlifting coach, Nasr City", bio: "Ten years coaching strength in Cairo. Powerlifting meets, first pull-ups, and beginners who want to train safely.", specialties: ["strength", "powerlifting", "beginners"], modes: ["online", "in_gym"], years: 10, city: "Cairo" },
+    { i: 6, headline: "Fat loss and women's training", bio: "Certified nutrition and training coach. Realistic Egyptian meal plans, home or gym workouts, weekly check-ins.", specialties: ["fat_loss", "women", "nutrition"], modes: ["online"], years: 6, city: "Alexandria" },
+  ];
+  for (const c of coaches) {
+    const uid = ids[c.i]!;
+    await tx.insertInto("coach_profiles").values({
+      user_id: uid, display_name: people[c.i]![0], headline: c.headline, bio: c.bio, specialties: c.specialties, languages: ["ar", "en"], modes: c.modes,
+      years_experience: c.years, city: c.city, status: "published", verified_at: new Date(),
+    }).execute();
+    await tx.insertInto("user_roles").values({ user_id: uid, role_code: "online_coach" }).onConflict((oc) => oc.doNothing()).execute();
+  }
+  console.log(`seeded ${people.length} people, ${gyms.length} gyms and ${coaches.length} coaches`);
 });
 await db.destroy();

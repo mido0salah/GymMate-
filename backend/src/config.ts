@@ -16,6 +16,10 @@ const Env = z
     CORS_ORIGINS: z.string().default(""),
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().default(300),
     SENTRY_DSN: z.string().url().optional(),
+    /** Development-only email sign-in for trying the app without Supabase. */
+    DEV_LOGIN: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
+    /** Turn off the LISTEN connection for real-time events (e.g. serverless). */
+    REALTIME: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .refine((e) => e.SUPABASE_URL || e.SUPABASE_JWT_SECRET, {
@@ -32,6 +36,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   if (parsed.data.NODE_ENV === "production" && !parsed.data.SUPABASE_URL) {
     throw new Error("Production must verify tokens with SUPABASE_URL (JWKS).");
+  }
+  if (parsed.data.DEV_LOGIN && (parsed.data.NODE_ENV !== "development" || !parsed.data.SUPABASE_JWT_SECRET)) {
+    throw new Error("DEV_LOGIN works only with NODE_ENV=development and SUPABASE_JWT_SECRET.");
   }
   return parsed.data;
 }

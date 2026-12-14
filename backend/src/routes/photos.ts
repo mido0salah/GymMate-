@@ -13,7 +13,6 @@ const PhotoOut = z.object({
 const URL_TTL = 600;
 
 export const photoRoutes: FastifyPluginAsyncZod<{ db: Db; storage: ObjectStorage | null }> = async (app, { db, storage }) => {
-  app.addHook("onRequest", app.authenticate);
   const bucket = BUCKETS.progressPhotos.id;
   const store = () => {
     if (!storage) throw new ApiError(503, "storage_unavailable", "Photo storage isn't configured on this server");
@@ -21,7 +20,7 @@ export const photoRoutes: FastifyPluginAsyncZod<{ db: Db; storage: ObjectStorage
   };
 
   app.post(
-    "/me/progress-photos",
+    "/progress-photos",
     {
       schema: {
         tags: ["progress photos"],
@@ -38,24 +37,24 @@ export const photoRoutes: FastifyPluginAsyncZod<{ db: Db; storage: ObjectStorage
     },
     async (req, reply) => {
       const s = store();
-      const pending = await db.selectFrom("progress_photos").select((eb) => eb.fn.countAll<string>().as("n")).where("user_id", "=", req.user.id).where("status", "=", "pending").executeTakeFirstOrThrow();
+      const pending = await db.selectFrom("progress_photos").select((eb) => eb.fn.countAll<string>().as("n")).where("user_id", "=", req.subject.userId).where("status", "=", "pending").executeTakeFirstOrThrow();
       if (Number(pending.n) >= 10) throw conflict("Finish your other uploads first");
       const id = crypto.randomUUID();
-      const path = `${req.user.id}/${id}.${EXT[req.body.contentType]}`;
+      const path = `${req.subject.userId}/${id}.${EXT[req.body.contentType]}`;
       await db
         .insertInto("progress_photos")
-        .values({ id, user_id: req.user.id, storage_path: path, content_type: req.body.contentType, bytes: req.body.bytes, pose: req.body.pose, taken_on: req.body.takenOn })
+        .values({ id, user_id: req.subject.userId, storage_path: path, content_type: req.body.contentType, bytes: req.body.bytes, pose: req.body.pose, taken_on: req.body.takenOn })
         .execute();
       return reply.code(201).send({ id, uploadUrl: await s.createUploadUrl(bucket, path) });
     },
   );
 
   app.post(
-    "/me/progress-photos/:id/complete",
+    "/progress-photos/:id/complete",
     { schema: { tags: ["progress photos"], params: z.object({ id: Uuid }), response: { 200: PhotoOut, ...errorResponses } } },
     async (req) => {
       const s = store();
-      const p = await db.selectFrom("progress_photos").selectAll().where("id", "=", req.params.id).where("user_id", "=", req.user.id).executeTakeFirst();
+      const p = await db.selectFrom("progress_photos").selectAll().where("id", "=", req.params.id).where("user_id", "=", req.subject.userId).executeTakeFirst();
       if (!p) throw notFound("Photo");
       const url = await s.createDownloadUrl(bucket, p.storage_path, URL_TTL);
       if (!url) throw new ApiError(409, "upload_missing", "The file hasn't been uploaded yet");
@@ -68,11 +67,16 @@ export const photoRoutes: FastifyPluginAsyncZod<{ db: Db; storage: ObjectStorage
   );
 
   app.get(
-    "/me/progress-photos",
+    "/progress-photos",
     { schema: { tags: ["progress photos"], summary: "My photos with short-lived links", response: { 200: z.object({ items: z.array(PhotoOut) }), ...errorResponses } } },
     async (req) => {
       const s = store();
-      const rows = await db.selectFrom("progress_photos").selectAll().where("user_id", "=", req.user.id).where("status", "=", "ready").orderBy("taken_on", "desc").limit(200).execute();
+      let q = db.selectFrom("progress_photos").selectAll().where("user_id", "=", req.subject.userId).where("status", "=", "ready");
+      if (req.subject.viewer === "coach") {
+        // Private photos are never shown; "gym_coaches" only to in-gym coaches.
+        q = q.where("visibility", "in", req.subject.mode === "in_gym" ? ["coaches", "gym_coaches", "public"] : ["coaches", "public"]);
+      }
+      const rows = await q.orderBy("taken_on", "desc").limit(200).execute();
       return {
         items: await Promise.all(
           rows.map(async (p) => ({
@@ -86,7 +90,7 @@ export const photoRoutes: FastifyPluginAsyncZod<{ db: Db; storage: ObjectStorage
   );
 
   app.patch(
-    "/me/progress-photos/:id",
+    "/progress-photos/:id",
     {
       schema: {
         tags: ["progress photos"],
@@ -97,17 +101,17 @@ export const photoRoutes: FastifyPluginAsyncZod<{ db: Db; storage: ObjectStorage
       },
     },
     async (req, reply) => {
-      const r = await db.updateTable("progress_photos").set({ visibility: req.body.visibility }).where("id", "=", req.params.id).where("user_id", "=", req.user.id).executeTakeFirst();
+      const r = await db.updateTable("progress_photos").set({ visibility: req.body.visibility }).where("id", "=", req.params.id).where("user_id", "=", req.subject.userId).executeTakeFirst();
       if (!r.numUpdatedRows) throw notFound("Photo");
       return reply.code(204).send(null);
     },
   );
 
   app.delete(
-    "/me/progress-photos/:id",
+    "/progress-photos/:id",
     { schema: { tags: ["progress photos"], params: z.object({ id: Uuid }), response: { 204: z.null(), ...errorResponses } } },
     async (req, reply) => {
-      const p = await db.selectFrom("progress_photos").select(["id", "storage_path"]).where("id", "=", req.params.id).where("user_id", "=", req.user.id).executeTakeFirst();
+      const p = await db.selectFrom("progress_photos").select(["id", "storage_path"]).where("id", "=", req.params.id).where("user_id", "=", req.subject.userId).executeTakeFirst();
       if (!p) throw notFound("Photo");
       await store().remove(bucket, [p.storage_path]);
       await db.deleteFrom("progress_photos").where("id", "=", p.id).execute();

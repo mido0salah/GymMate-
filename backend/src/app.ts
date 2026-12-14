@@ -16,6 +16,7 @@ import {
 import type { Config } from "./config.js";
 import type { Db } from "./db/database.js";
 import { authPlugin } from "./auth/plugin.js";
+import { coachClientScope, selfScope } from "./auth/subject.js";
 import { createVerifier, type TokenVerifier } from "./auth/jwt.js";
 import { ApiError } from "./lib/errors.js";
 import { healthRoutes } from "./routes/health.js";
@@ -29,6 +30,10 @@ import { programRoutes } from "./routes/programs.js";
 import { workoutRoutes } from "./routes/workouts.js";
 import { progressRoutes } from "./routes/progress.js";
 import { photoRoutes } from "./routes/photos.js";
+import { coachRoutes } from "./routes/coach.js";
+import { chatRoutes } from "./routes/chat.js";
+import { devRoutes } from "./routes/dev.js";
+import { EventHub } from "./lib/events.js";
 import { MemoryStorage, SupabaseStorage, type ObjectStorage } from "./lib/storage.js";
 
 const PG_ERRORS: Record<string, [number, string, string]> = {
@@ -43,7 +48,7 @@ export function storageFor(config: Config): ObjectStorage | null {
   return config.NODE_ENV === "test" || config.NODE_ENV === "development" ? new MemoryStorage() : null;
 }
 
-export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null } = {}) {
+export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean } = {}) {
   const storage = opts.storage !== undefined ? opts.storage : storageFor(config);
   const app = Fastify({
     logger: {
@@ -115,6 +120,12 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
     reply.header("x-request-id", req.id);
   });
 
+  const events = (opts.realtime ?? config.REALTIME) ? new EventHub(config.DATABASE_URL, app.log) : null;
+  if (events) {
+    app.addHook("onReady", async () => events.start());
+    app.addHook("onClose", async () => events.stop());
+  }
+
   await app.register(authPlugin, { db, verify: opts.verify ?? createVerifier(config) });
   await app.register(healthRoutes, { db });
   await app.register(
@@ -126,9 +137,22 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(adminRoutes, { db });
       await v1.register(exerciseRoutes, { db });
       await v1.register(programRoutes, { db });
-      await v1.register(workoutRoutes, { db });
-      await v1.register(progressRoutes, { db });
-      await v1.register(photoRoutes, { db, storage });
+      await v1.register(coachRoutes, { db, storage });
+      await v1.register(chatRoutes, { db, events });
+      if (config.DEV_LOGIN && config.SUPABASE_JWT_SECRET) await v1.register(devRoutes, { db, secret: config.SUPABASE_JWT_SECRET });
+      // The member's own data under /me, and the same read endpoints for
+      // their coaches under /coach/clients/:clientId.
+      for (const [prefix, scope] of [["/me", selfScope], ["/coach/clients/:clientId", coachClientScope(db)]] as const) {
+        await v1.register(
+          async (s) => {
+            await s.register(scope);
+            await s.register(workoutRoutes, { db });
+            await s.register(progressRoutes, { db });
+            await s.register(photoRoutes, { db, storage });
+          },
+          { prefix },
+        );
+      }
     },
     { prefix: "/api/v1" },
   );

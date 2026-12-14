@@ -1,4 +1,7 @@
-# Local Postgres for development: docker compose up -d
+# Run the whole backend on your computer:   docker compose up --build
+# The API is then at http://localhost:8080 (docs: /api/docs) and the phone
+# reaches it at http://<your computer's Wi-Fi IP>:8080 on the same network.
+# Development only: DEV_LOGIN lets anyone sign in with just an email.
 services:
   db:
     image: postgres:16
@@ -8,5 +11,23 @@ services:
       POSTGRES_DB: gymmate_dev
     ports: ["5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gymmate -d gymmate_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://gymmate:gymmate@db:5432/gymmate_dev
+      SUPABASE_JWT_SECRET: local-dev-secret-not-for-production-0001
+      DEV_LOGIN: "true"
+      LOG_LEVEL: info
+    ports: ["8080:8080"]
+    # Migrates, adds demo gyms/coaches once, then starts the API.
+    command: ["sh", "-c", "node dist/db/seed.js && node dist/server.js"]
 volumes:
   pgdata:
