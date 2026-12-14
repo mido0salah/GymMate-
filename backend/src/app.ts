@@ -92,7 +92,9 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
 
   await app.register(helmet, { contentSecurityPolicy: false });
   const origins = config.CORS_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
-  await app.register(cors, { origin: origins.length ? origins : false, credentials: true });
+  // "*" lets the web dashboard run from any local address during development only.
+  const anyOrigin = origins.includes("*") && config.NODE_ENV === "development";
+  await app.register(cors, { origin: anyOrigin ? true : origins.filter((o) => o !== "*").length ? origins.filter((o) => o !== "*") : false, credentials: true });
   await app.register(rateLimit, {
     max: config.RATE_LIMIT_PER_MINUTE,
     timeWindow: "1 minute",

@@ -110,7 +110,7 @@ class _Gate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     if (session.isLoading && !session.hasValue) return const _Splash();
-    if (!(session.value?.signedIn ?? false)) return const SignInScreen();
+    if (!(session.value?.signedIn ?? false)) return const SignInGate();
     final me = ref.watch(meProvider);
     return me.when(
       skipLoadingOnRefresh: true,
@@ -130,7 +130,7 @@ class _Gate extends ConsumerWidget {
         ),
       ),
       data: (m) {
-        if (m == null) return const SignInScreen();
+        if (m == null) return const SignInGate();
         if (!m.profileComplete) return const ProfileSetupScreen();
         // Keep the live connection open while signed in.
         ref.watch(liveEventsProvider);

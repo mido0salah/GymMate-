@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -269,7 +270,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
             const SizedBox(height: 12),
             Row(children: [
               Expanded(child: OutlinedButton.icon(onPressed: () => _logSet(pe), icon: const Icon(Icons.add), label: Text(tr(lang, 'سجّل سِت', 'Log set')))),
-              if (pe.trackedMovement != null) ...[
+              if (pe.trackedMovement != null && !kIsWeb) ...[
                 const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton.tonalIcon(

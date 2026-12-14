@@ -12,7 +12,7 @@ The new app runs against the new GymMate server on your own computer. No account
 1. **Get the code** (in the project folder):
    ```sh
    git fetch origin
-   git checkout phase-9-hardening
+   git checkout web-dashboards
    ```
    (Once the pull requests are merged, use `main` instead.)
 
@@ -102,6 +102,17 @@ Without a key these screens say AI isn't set up; everything else works. The came
 **Privacy:**
 - **Me → Privacy and my data → Download my data** shows everything the server holds about you.
 - **Delete my account** asks you to type the word to confirm, then deletes your data and signs you out. Try it on a throwaway email, not on a demo account you still need. Ahmed (gym owner) is told to close or transfer the gym first.
+
+## لوحة التحكم على الكمبيوتر · Web dashboard
+
+The same app runs in Chrome on your computer, which is easier for the gym dashboard and the admin console.
+
+1. With the server running, open a second terminal in the project folder and run `flutter run -d chrome -t lib/main_platform.dart`.
+2. Server address: `http://localhost:8080`.
+3. Tap **Ahmed Fathy · gym owner**, then **Me → Gym dashboard** for members, check-ins, plans and reports.
+4. Or tap **Rana Magdy · platform admin**, then **Me → Admin console**: reports from the community, coach certificates, seller applications, payout requests, orders and refunds, users, and switching features on or off. On a wide window it shows a side menu.
+
+The camera rep counter is phone-only, so the web version hides that button.
 
 ## إيقاف · Stopping
 Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.
