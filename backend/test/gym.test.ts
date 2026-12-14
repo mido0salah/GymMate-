@@ -212,3 +212,39 @@ describe("status changes and jobs", () => {
     expect((await call("GET", g("/reports/overview"), stranger)).statusCode).toBe(403);
   });
 });
+
+describe("gym discovery and owner numbers", () => {
+  it("owners set capacity and photo links; only https photos", async () => {
+    const ok = await call("PATCH", g(`/branches/${branchA}`), owner, { capacity: 2, photoUrls: ["https://example.com/a.jpg"] });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ capacity: 2, photoUrls: ["https://example.com/a.jpg"] });
+    expect((await call("PATCH", g(`/branches/${branchA}`), owner, { photoUrls: ["http://example.com/a.jpg"] })).statusCode).toBe(400);
+    expect((await call("PATCH", g(`/branches/${branchA}`), desk, { capacity: 50 })).statusCode).toBe(403);
+  });
+
+  it("members find gyms nearest first with prices and how busy they are", async () => {
+    await db.insertInto("check_ins").values({ gym_id: gymId, branch_id: branchA, method: "manual", result: "ok" }).execute();
+    const res = await call("GET", "/api/v1/discover/gyms?lat=30.06&lng=31.22&q=Iron", stranger);
+    expect(res.statusCode).toBe(200);
+    const items = res.json().items as { branchId: string; distanceM: number | null; crowd: { level: string; inside: number }; plans: unknown[]; photoUrls: string[] }[];
+    expect(items.map((i) => i.branchId)).toEqual([branchB, branchA]); // Zamalek has coordinates, Maadi doesn't
+    expect(items[0]!.distanceM).toBeLessThan(1000);
+    expect(items[1]!.distanceM).toBeNull();
+    expect(items[1]!.crowd.inside).toBeGreaterThanOrEqual(1);
+    expect(items[1]!.crowd.level).not.toBe("quiet");
+    expect(items[1]!.photoUrls).toEqual(["https://example.com/a.jpg"]);
+    expect(items[0]!.plans.length).toBeGreaterThan(0);
+  });
+
+  it("the overview has the renewal rate and people inside now", async () => {
+    const o = (await call("GET", g("/reports/overview"), owner)).json();
+    expect(o.crowd.inside).toBeGreaterThanOrEqual(1);
+    expect(o).toHaveProperty("renewalRate");
+  });
+
+  it("an unlisted gym leaves the directory", async () => {
+    expect((await call("PATCH", `/api/v1/gyms/${gymId}`, owner, { listed: false })).json().listed).toBe(false);
+    expect((await call("GET", "/api/v1/discover/gyms?q=Iron", stranger)).json().items).toEqual([]);
+    await call("PATCH", `/api/v1/gyms/${gymId}`, owner, { listed: true });
+  });
+});

@@ -39,6 +39,7 @@ export interface GymsTable {
   city: Generated<string>;
   currency: Generated<string>;
   status: Generated<"active" | "suspended" | "closed">;
+  listed: Generated<boolean>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -56,6 +57,8 @@ export interface GymBranchesTable {
   status: Generated<"active" | "closed">;
   qr_secret: Generated<string>;
   checkin_radius_m: Generated<number>;
+  capacity: number | null;
+  photo_urls: Generated<string[]>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
