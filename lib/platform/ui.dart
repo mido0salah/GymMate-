@@ -16,6 +16,7 @@ extension LangRef on WidgetRef {
 
 String errorText(Object e, String lang) {
   if (e is ApiException) {
+    if (e.code == 'update_required') return tr(lang, 'حدّث GymMate من المتجر عشان تكمل.', 'Update GymMate from the store to keep using it.');
     if (e.isNetwork) return tr(lang, 'مش قادر أوصل للسيرفر. اتأكد إن الموبايل والكمبيوتر على نفس الواي فاي.', "Can't reach the server. Check the phone and computer are on the same Wi-Fi.");
     return e.message;
   }

@@ -7,6 +7,7 @@ import '../gym/my_gym_screen.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'profile_setup_screen.dart';
+import 'privacy_screen.dart';
 import '../payments/payments.dart';
 import '../shop/shop.dart';
 import '../community/community.dart';
@@ -119,6 +120,12 @@ class ProfileTab extends ConsumerWidget {
             leading: const Icon(Icons.dns_outlined),
             title: Text(tr(lang, 'السيرفر', 'Server')),
             subtitle: Text(session?.baseUrl ?? ''),
+          ),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined),
+            title: Text(tr(lang, 'الخصوصية وبياناتي', 'Privacy and my data')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
           ),
           ListTile(
             leading: const Icon(Icons.logout),

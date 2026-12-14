@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/providers.dart' as legacy;
 import '../app/theme.dart';
 import '../core/models/user_profile.dart';
+import 'api/api_client.dart';
 import 'api/models.dart';
 import 'screens/home_shell.dart';
 import 'screens/profile_setup_screen.dart';
@@ -70,7 +71,34 @@ class PlatformApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: const _Gate(),
+      home: ValueListenableBuilder<bool>(
+        valueListenable: ApiClient.updateRequired,
+        builder: (_, mustUpdate, _) => mustUpdate ? const _UpdateRequired() : const _Gate(),
+      ),
+    );
+  }
+}
+
+class _UpdateRequired extends ConsumerWidget {
+  const _UpdateRequired();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.system_update, size: 64),
+            const SizedBox(height: 16),
+            Text(tr(lang, 'فيه نسخة جديدة من GymMate', 'A new version of GymMate is out'), style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(tr(lang, 'حدّث التطبيق من Google Play أو App Store عشان تكمل.', 'Update the app from Google Play or the App Store to keep going.'), textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: () => ApiClient.updateRequired.value = false, child: Text(tr(lang, 'حاول تاني', 'Try again'))),
+          ]),
+        ),
+      ),
     );
   }
 }
