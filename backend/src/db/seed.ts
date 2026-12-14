@@ -188,6 +188,8 @@ await db.transaction().execute(async (tx) => {
     await tx.updateTable("posts").set({ like_count: likes, comment_count: comments }).where("id", "=", posts[i]!.id).execute();
   await tx.insertInto("follows").values([{ follower_id: ids[4]!, followee_id: ids[2]! }, { follower_id: ids[9]!, followee_id: ids[4]! }]).execute();
   await tx.updateTable("feature_flags").set({ enabled: true }).where("key", "=", "community").execute();
+  // Rana Magdy is the demo platform admin (web admin console).
+  await tx.insertInto("user_roles").values({ user_id: ids[8]!, role_code: "super_admin" }).onConflict((oc) => oc.doNothing()).execute();
   console.log("seeded the community feed");
 });
 await db.destroy();

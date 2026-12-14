@@ -72,6 +72,15 @@ flutter build ipa -t lib/main_platform.dart --release --dart-define=...   # same
 - When you release a version that older phones must not use, raise `version:` in `pubspec.yaml`, `appVersion` in `lib/platform/api/api_client.dart`, and `MIN_APP_VERSION` on the server after the new version is live in both stores.
 - Release builds only talk HTTPS. For testing on your Wi-Fi with `http://`, use `flutter run` (debug).
 
+### Web dashboard (gyms and admins)
+
+```
+flutter build web -t lib/main_platform.dart --release --no-web-resources-cdn \
+  --dart-define=API_URL=https://api.gymmate.app --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+```
+
+Upload `build/web` to any static host (Firebase Hosting, Netlify, Cloudflare Pages) at e.g. `https://app.gymmate.app`, and add that address to the server's `CORS_ORIGINS`. Gym staff and admins sign in there with the same code sign-in.
+
 ## 5. Store listing (draft)
 
 **Name:** GymMate: جيم، كوتش وتغذية

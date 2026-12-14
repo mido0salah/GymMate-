@@ -8,6 +8,7 @@ import '../state.dart';
 import '../ui.dart';
 import 'profile_setup_screen.dart';
 import 'privacy_screen.dart';
+import '../admin/admin_console.dart';
 import '../payments/payments.dart';
 import '../shop/shop.dart';
 import '../community/community.dart';
@@ -103,6 +104,16 @@ class ProfileTab extends ConsumerWidget {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SellerScreen())),
         ),
       ),
+      if (roles.intersection({'super_admin', 'support_admin'}).isNotEmpty)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.admin_panel_settings_outlined),
+            title: Text(tr(lang, 'لوحة الإدارة', 'Admin console')),
+            subtitle: Text(tr(lang, 'البلاغات والكوتشات والبايعين والتحويلات', 'Reports, coaches, sellers and payouts')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminConsole())),
+          ),
+        ),
       if (roles.intersection({'gym_owner', 'gym_manager', 'receptionist', 'branch_manager', 'gym_coach'}).isNotEmpty)
         Card(
           child: ListTile(
