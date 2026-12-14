@@ -132,6 +132,18 @@ Optional. Instead of the demo email sign-in, the app sends a 6-digit code to you
 4. Type your email, then the code from the message. The demo accounts are hidden in this mode.
 5. Make yourself admin once: `docker compose exec api node dist/scripts/grant-role.js you@example.com super_admin`.
 
+## سيرفر أونلاين للتجربة · Online test server (Render)
+
+To let someone far away try the app, run the server on Render's free plan with your Supabase database.
+
+1. Render → **New → Blueprint** → pick this repository. It reads `render.yaml` and asks for two values:
+   - `DATABASE_URL`: Supabase → **Connect** → **Session pooler** string, with your database password in it.
+   - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Settings → API Keys → secret key (`sb_secret_...`).
+2. Wait for the deploy, then open `https://<your-service>.onrender.com/ready`. It should show `{"ok":true}`.
+3. GitHub → **Actions → Test APK → Run workflow**, paste that address, and run it. The APK appears under **Releases → test-build**; send it to testers.
+
+Free servers sleep after 15 minutes without use; the first open after that takes about a minute. Online payments are off on this server.
+
 ## إيقاف · Stopping
 Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.
 
