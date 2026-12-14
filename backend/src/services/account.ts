@@ -2,7 +2,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../db/types.js";
 import { audit, type AuditContext } from "../lib/audit.js";
 import { ApiError } from "../lib/errors.js";
-import { BUCKETS, type ObjectStorage } from "../lib/storage.js";
+import { BUCKETS, supabaseKeyHeaders, type ObjectStorage } from "../lib/storage.js";
 import { balance } from "./payments.js";
 
 /** Deletes the sign-in identity at the auth provider (Supabase) after the data is gone. */
@@ -15,7 +15,7 @@ export class SupabaseAuthAdmin implements AuthAdmin {
   async deleteUser(userId: string): Promise<void> {
     const res = await this.fetchFn(`${this.url.replace(/\/$/, "")}/auth/v1/admin/users/${userId}`, {
       method: "DELETE",
-      headers: { authorization: `Bearer ${this.serviceKey}`, apikey: this.serviceKey },
+      headers: supabaseKeyHeaders(this.serviceKey),
     });
     if (!res.ok && res.status !== 404) throw new Error(`auth delete failed: ${res.status}`);
   }

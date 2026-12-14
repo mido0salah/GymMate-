@@ -114,6 +114,24 @@ The same app runs in Chrome on your computer, which is easier for the gym dashbo
 
 The camera rep counter is phone-only, so the web version hides that button.
 
+## الدخول بكود على الإيميل (Supabase) · Real code sign-in
+
+Optional. Instead of the demo email sign-in, the app sends a 6-digit code to your email through your Supabase project.
+
+1. In `backend/.env` (create it next to `docker-compose.yml`; never commit it):
+   ```
+   SUPABASE_URL=https://<project>.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=sb_secret_...
+   ```
+   The secret key is in Supabase → Settings → API Keys → Secret keys. If Settings → JWT Keys says the project still signs with the **Legacy HS256** secret, also add `SUPABASE_JWT_SECRET=<that secret>`.
+2. Restart the server: `docker compose up --build`. On start it also creates the private photo buckets.
+3. Run the app with your server address and the **publishable** key (`sb_publishable_...`, safe to put in the app):
+   ```sh
+   flutter run -t lib/main_platform.dart --dart-define=API_URL=http://192.168.1.20:8080 --dart-define=SUPABASE_URL=https://<project>.supabase.co --dart-define=SUPABASE_ANON_KEY=sb_publishable_...
+   ```
+4. Type your email, then the code from the message. The demo accounts are hidden in this mode.
+5. Make yourself admin once: `docker compose exec api node dist/scripts/grant-role.js you@example.com super_admin`.
+
 ## إيقاف · Stopping
 Press `Ctrl+C` in the server window. Your data stays for next time. To start over with a clean database, run `docker compose down -v`.
 

@@ -76,3 +76,24 @@ describe("helpers", () => {
     expect(() => decodeCursor("nope")).toThrow();
   });
 });
+
+describe("supabase keys and tokens", () => {
+  it("sends new sb_ keys only on the apikey header", async () => {
+    const { supabaseKeyHeaders } = await import("../src/lib/storage.js");
+    expect(supabaseKeyHeaders("sb_secret_abc")).toEqual({ apikey: "sb_secret_abc" });
+    expect(supabaseKeyHeaders("eyJhbGc.legacy.jwt")).toEqual({ apikey: "eyJhbGc.legacy.jwt", authorization: "Bearer eyJhbGc.legacy.jwt" });
+  });
+
+  it("accepts HS256 tokens from a legacy-secret project even when SUPABASE_URL is set", async () => {
+    const { SignJWT } = await import("jose");
+    const { createVerifier } = await import("../src/auth/jwt.js");
+    const url = "https://example.supabase.co";
+    const secret = "s".repeat(40);
+    const config = loadConfig({ DATABASE_URL: "postgres://a@b/c", SUPABASE_URL: url, SUPABASE_JWT_SECRET: secret });
+    const sub = "11111111-2222-3333-4444-555555555555";
+    const token = await new SignJWT({ email: "A@B.com" }).setProtectedHeader({ alg: "HS256" }).setSubject(sub)
+      .setAudience("authenticated").setIssuer(`${url}/auth/v1`).setExpirationTime("5m").sign(new TextEncoder().encode(secret));
+    await expect(createVerifier(config)(token)).resolves.toEqual({ sub, email: "a@b.com", phone: null });
+    await expect(createVerifier(config)("not-a-token")).rejects.toThrow();
+  });
+});
