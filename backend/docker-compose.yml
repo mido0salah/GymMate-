@@ -26,6 +26,11 @@ services:
       DATABASE_URL: postgres://gymmate:gymmate@db:5432/gymmate_dev
       SUPABASE_JWT_SECRET: local-dev-secret-not-for-production-0001
       DEV_LOGIN: "true"
+      CORS_ORIGINS: "*"
+      # Test checkout page instead of Paymob: no real money moves.
+      PAYMENTS_PROVIDER: test
+      # Optional: AI meal plans, programs and questions. Put ANTHROPIC_API_KEY=... in backend/.env.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LOG_LEVEL: info
     ports: ["8080:8080"]
     # Migrates, adds demo gyms/coaches once, then starts the API.

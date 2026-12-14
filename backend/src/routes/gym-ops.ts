@@ -19,10 +19,11 @@ const Device = z.object({ platform: z.string().max(20).optional(), model: z.stri
 
 export const PlanOut = z.object({
   id: z.string(), nameEn: z.string(), nameAr: z.string(), durationDays: z.number(), price: z.number(), maxFreezeDays: z.number(),
-  visitLimit: z.number().nullable(), status: z.string(),
+  visitLimit: z.number().nullable(), status: z.string(), sellOnline: z.boolean(),
 });
-export const toPlan = (p: { id: string; name_en: string; name_ar: string; duration_days: number; price: string; max_freeze_days: number; visit_limit: number | null; status: string }) => ({
+export const toPlan = (p: { id: string; name_en: string; name_ar: string; duration_days: number; price: string; max_freeze_days: number; visit_limit: number | null; status: string; sell_online: boolean }) => ({
   id: p.id, nameEn: p.name_en, nameAr: p.name_ar, durationDays: p.duration_days, price: Number(p.price), maxFreezeDays: p.max_freeze_days, visitLimit: p.visit_limit, status: p.status,
+  sellOnline: p.sell_online,
 });
 
 export const MembershipOut = z.object({
@@ -120,6 +121,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
   const PlanIn = z.object({
     nameEn: z.string().trim().min(2).max(80), nameAr: z.string().trim().min(2).max(80), durationDays: z.number().int().min(1).max(731), price: Money,
     maxFreezeDays: z.number().int().min(0).max(180).default(0), visitLimit: z.number().int().min(1).max(1000).nullable().default(null),
+    sellOnline: z.boolean().default(false),
   });
 
   app.post(
@@ -131,7 +133,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
       const b = req.body;
       const row = await db.transaction().execute(async (tx) => {
         const r = await tx.insertInto("membership_plans").values({
-          gym_id: req.params.gymId, name_en: b.nameEn, name_ar: b.nameAr, duration_days: b.durationDays, price: b.price, max_freeze_days: b.maxFreezeDays, visit_limit: b.visitLimit,
+          gym_id: req.params.gymId, name_en: b.nameEn, name_ar: b.nameAr, duration_days: b.durationDays, price: b.price, max_freeze_days: b.maxFreezeDays, visit_limit: b.visitLimit, sell_online: b.sellOnline,
         }).returningAll().executeTakeFirstOrThrow();
         await audit(tx, req.auditCtx, { action: "plan.created", entityType: "membership_plan", entityId: r.id, gymId: req.params.gymId, after: b });
         return r;
@@ -159,7 +161,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
           ...(b.nameEn !== undefined && { name_en: b.nameEn }), ...(b.nameAr !== undefined && { name_ar: b.nameAr }),
           ...(b.durationDays !== undefined && { duration_days: b.durationDays }), ...(b.price !== undefined && { price: b.price }),
           ...(b.maxFreezeDays !== undefined && { max_freeze_days: b.maxFreezeDays }), ...(b.visitLimit !== undefined && { visit_limit: b.visitLimit }),
-          ...(b.status !== undefined && { status: b.status }),
+          ...(b.status !== undefined && { status: b.status }), ...(b.sellOnline !== undefined && { sell_online: b.sellOnline }),
         }).where("id", "=", before.id).returningAll().executeTakeFirstOrThrow();
         await audit(tx, req.auditCtx, { action: "plan.updated", entityType: "membership_plan", entityId: r.id, gymId: req.params.gymId, before: toPlan(before), after: toPlan(r) });
         return r;

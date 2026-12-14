@@ -10,6 +10,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
+import '../payments/payments.dart';
 
 String membershipStatusName(String s, String lang) => switch (s) {
       'active' => tr(lang, 'ساري', 'Active'),
@@ -143,6 +144,12 @@ class _GymCard extends ConsumerWidget {
               ),
             ),
           ]),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OnlinePlansSheet(gymId: gym.gymId, gymName: gym.gymName))),
+            icon: const Icon(Icons.payments_outlined),
+            label: Text(tr(lang, 'جدّد أو اشترك أونلاين', 'Renew or buy online')),
+          ),
         ]),
       ),
     );

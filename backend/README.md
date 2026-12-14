@@ -60,6 +60,47 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - `GET /gyms/:gymId/reports/overview`: active/expiring/expired counts, check-ins, revenue (owner or gym-wide revenue permission), busy hours and churn risk.
 - Daily membership jobs (`run_membership_jobs`) expire, unfreeze and start memberships and send 3-day reminders. They run every 10 minutes in the API (`JOBS=true`, one instance at a time through an advisory lock) or once with `npm run jobs` from a scheduler.
 
+## Payments (phase 5)
+- Providers sit behind one interface (`src/payments/provider.ts`): **Paymob** (Intention API + Unified Checkout, HMAC-verified callbacks, refunds) and a **test** checkout page for development (`PAYMENTS_PROVIDER=test`, refused in staging/production). With no provider set, checkout answers 503 `payments_unavailable`.
+- `POST /checkout` creates an order (idempotent per key) with the price and commission frozen, and returns `checkoutUrl`. The app opens it and polls `GET /me/orders/:id`.
+- `POST /payments/paymob/callback` stores every callback in `payment_events` (append-only); only verified ones change an order. Duplicates are ignored, wrong amounts are flagged, a late success after expiry still delivers.
+- Delivery: a coach package activates the coach link and adds a paid period (`coach_subscriptions`); a gym plan creates the gym member if needed and sells the membership (queued after a running one).
+- Money: `ledger_entries` (append-only) holds each coach's and gym's share, held `PAYOUT_HOLD_DAYS` before it can be withdrawn, and the platform commission (`COMMISSION_COACH`, `COMMISSION_GYM`). Payout requests reserve the amount; admins mark them sent or reject them (`/admin/payouts`). Admin refunds go through the provider and reverse the ledger and the delivery.
+- Jobs: abandoned checkouts expire after 2 hours; paid coaching periods end and remind 3 days before.
+- Paymob setup: in the dashboard set the transaction processed callback to `https://<api>/api/v1/payments/paymob/callback` and the redirection URL to `https://<api>/api/v1/payments/return`, then set the env vars in `.env.example`.
+
+## AI (phase 6)
+- `POST /me/ai/meal-plan`: Egyptian meal plan for the member's targets (days, meals per day, budget, foods to avoid), stored; `GET /me/ai/meal-plans/latest`.
+- `POST /me/ai/program`: a program built only from exercises in the library that match the member's equipment; unknown exercises are dropped and numbers clamped, then it's saved as an `ai` program.
+- `POST /me/ai/ask`: short training/nutrition answers in Arabic or English, with a "see a professional" signal.
+- Claude (`AI_MODEL`, default `claude-opus-5-5`) is called server-side with structured JSON output, adaptive thinking at low/medium effort, and the server-side refusal fallback. A shared safety prompt forbids diagnoses, drugs and crash diets; user text is fenced as data.
+- Each feature has a flag (`ai.nutrition`, `ai.program`, `ai.assistant`) and a per-user daily limit (`AI_DAILY_LIMIT`); every call is logged in `ai_requests` (tokens, latency, status) for cost tracking. No key: 503 `ai_unavailable`.
+- Camera form checks stay on the phone; the app uploads only the summary to `/me/form-sessions` (coaches with an active link can read it).
+
+## Supplements shop (phase 7)
+- Behind the `marketplace.supplements` flag (403 `shop_closed` when off). Sellers apply (`POST /seller/apply`); admins approve them (`/admin/sellers/:id/review`), which grants the `supplement_seller` role, and can block products.
+- Buyers: `GET /shop/products` (search, category), `POST /shop/checkout` (one seller per order, rows locked and stock reserved, delivery fee added, idempotent), `/shop/orders`, and `POST /shop/orders/:id/received`.
+- Sellers: products CRUD, orders, status moves (paid → preparing/shipped → delivered), cancel with a full refund, wallet and payouts. They share the order, ledger and payout system with coaches and gyms; the commission (`COMMISSION_SHOP`) is taken on goods only, not on delivery.
+- Stock comes back when a payment fails, expires or is refunded, and is taken again if a late success arrives.
+
+## Community (phase 8)
+- Behind the `community` flag (403 `community_closed` when off); `GET /community/status` tells the app whether it's open and which gyms the user can post to.
+- `GET /community/feed?scope=all|following|gym|user`: newest first, cursor-paged. Gym posts are visible only to that gym's members and staff. Blocked people (either direction) never see each other.
+- Posts (text, or a workout/record/progress summary card), likes, comments, follows, blocks. Authors can delete their posts and comments on them. Links are refused; 20 posts and 200 comments a day per person.
+- Reports (`POST /community/reports`): three different people reporting a post or comment hides it until a moderator decides. Moderators (`platform.moderate`, given to super and support admins) use `GET /admin/reports` and `POST /admin/reports/:id/resolve` (remove, restore, dismiss).
+- Likes, comments and new followers send notifications.
+
+## Privacy and hardening (phase 9)
+- `GET /me/export`: everything we hold about the person as one JSON file (push tokens, storage paths and payment links left out).
+- `GET /me/deletion-check` and `POST /me/delete {"confirm":"DELETE"}`: in-app account deletion, which Google Play and the App Store require. Health, training, community and chat data are deleted, progress photos are removed from storage, and the Supabase sign-in is deleted (with `SUPABASE_SERVICE_ROLE_KEY`). Payments, the ledger, the audit log and a gym's own member record stay, without the person's identity. Gym owners, sellers with open orders and anyone with unpaid earnings must settle those first.
+- `MIN_APP_VERSION`: phones older than this get 426 `update_required` and the app shows an update screen. Requests without `x-app-version` (web, scripts) are not affected.
+- Retention: once a day the job runner deletes read notifications and AI logs older than `RETENTION_DAYS` (default 180), unread notifications after twice that, and push tokens not seen for that long.
+- Already in place from earlier phases: per-token rate limiting, helmet headers, CORS allow-list, 1 MB body limit, structured logs with secrets redacted, Sentry, row-level security on every table (the API is the only client), append-only payment and check-in tables, audit log on every change.
+
+## Web dashboard
+- The Flutter app also builds for the web (`flutter build web -t lib/main_platform.dart --no-web-resources-cdn`), which serves as the gym dashboard and the platform admin console (`Me → Admin console` for super and support admins).
+- `CORS_ORIGINS` must list the dashboard's address. `CORS_ORIGINS=*` is accepted only with `NODE_ENV=development` (docker compose uses it so `flutter run -d chrome` works from any local port).
+
 ## Try it on your phone (no accounts needed)
 
 `docker compose up --build` starts Postgres and the API with `DEV_LOGIN=true`: `POST /api/v1/dev/login {"email": "..."}` returns a token for that email, and demo accounts are seeded (for example `karim.samir@demo.gymmate.app`, a published coach, and `ahmed.fathy@demo.gymmate.app`, owner of the Power Zone gym). Dev sign-in refuses to start unless `NODE_ENV=development`, so it can't be switched on in staging or production.

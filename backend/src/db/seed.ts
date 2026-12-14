@@ -132,6 +132,66 @@ await db.transaction().execute(async (tx) => {
   }
   console.log(`seeded ${members} gym members with memberships, payments and check-ins`);
 });
+
+// Things to buy in the app: coaching packages and gym plans sold online.
+await db.transaction().execute(async (tx) => {
+  const coachIds = [ids[2]!, ids[6]!];
+  const have = await tx.selectFrom("coach_packages").select("id").where("coach_user_id", "in", coachIds).executeTakeFirst();
+  if (have) return;
+  await tx.insertInto("coach_packages").values([
+    { coach_user_id: ids[2]!, title_en: "Monthly strength coaching", title_ar: "متابعة قوة شهرية", description: "A program built for you, updated every week, chat and weekly check-ins.", mode: "online", duration_days: 30, price: 1200 },
+    { coach_user_id: ids[2]!, title_en: "3-month powerlifting block", title_ar: "برنامج باورليفتنج ٣ شهور", description: "Peaking block for your first meet, video form reviews.", mode: "online", duration_days: 90, price: 3000 },
+    { coach_user_id: ids[6]!, title_en: "Fat loss month", title_ar: "شهر تخسيس", description: "Egyptian meal plan, home or gym workouts, weekly check-in.", mode: "online", duration_days: 30, price: 900 },
+  ]).execute();
+  const gymIds = (await tx.selectFrom("gyms").select("id").where("slug", "in", gyms.map((x) => x.slug)).execute()).map((g) => g.id);
+  if (gymIds.length) await tx.updateTable("membership_plans").set({ sell_online: true }).where("gym_id", "in", gymIds).where("name_en", "in", ["Monthly", "3 months"]).execute();
+  console.log("seeded coaching packages and online gym plans");
+});
+// A demo supplement store (Hossam), and the shop switched on for this dev database.
+await db.transaction().execute(async (tx) => {
+  const owner = ids[7]!;
+  if (await tx.selectFrom("sellers").select("id").where("owner_user_id", "=", owner).executeTakeFirst()) return;
+  const seller = await tx.insertInto("sellers").values({
+    owner_user_id: owner, name: "Hossam Nutrition", phone: "+201000000007", city: "Cairo", license_no: "CR-DEMO-001", shipping_fee: 50, status: "approved", reviewed_at: new Date(),
+  }).returning("id").executeTakeFirstOrThrow();
+  await tx.insertInto("user_roles").values({ user_id: owner, role_code: "supplement_seller" }).onConflict((oc) => oc.doNothing()).execute();
+  await tx.insertInto("products").values([
+    { seller_id: seller.id, title_en: "Whey protein 2 lb, chocolate", title_ar: "واي بروتين ٢ رطل شوكولاتة", category: "protein", brand: "Demo Labs", price: 2400, stock: 12, description: "24 g protein per scoop. Imported, with batch number on the box." },
+    { seller_id: seller.id, title_en: "Creatine monohydrate 300 g", title_ar: "كرياتين مونوهيدرات ٣٠٠ جرام", category: "creatine", brand: "Demo Labs", price: 850, stock: 20, description: "5 g a day. Unflavoured." },
+    { seller_id: seller.id, title_en: "Multivitamin, 60 tablets", title_ar: "مالتي فيتامين ٦٠ قرص", category: "vitamins", brand: "Demo Labs", price: 420, stock: 30 },
+    { seller_id: seller.id, title_en: "Peanut butter 1 kg", title_ar: "زبدة فول سوداني ١ كيلو", category: "snacks", brand: "Local", price: 260, stock: 40 },
+    { seller_id: seller.id, title_en: "Lifting belt, leather", title_ar: "حزام رفع أثقال جلد", category: "gear", brand: "Local", price: 950, stock: 6 },
+    { seller_id: seller.id, title_en: "Shaker bottle 700 ml", title_ar: "شيكر ٧٠٠ مل", category: "gear", brand: "Local", price: 150, stock: 0 },
+  ]).execute();
+  await tx.updateTable("feature_flags").set({ enabled: true }).where("key", "=", "marketplace.supplements").execute();
+  console.log("seeded a demo shop");
+});
+await db.transaction().execute(async (tx) => {
+  if (await tx.selectFrom("posts").select("id").where("author_user_id", "in", ids).limit(1).executeTakeFirst()) return;
+  const pz = await tx.selectFrom("gyms").select("id").where("slug", "=", "demo-power-zone").executeTakeFirstOrThrow();
+  const ago = (h: number) => new Date(Date.now() - h * 3600_000);
+  const posts = await tx.insertInto("posts").values([
+    { author_user_id: ids[2]!, body: "Tip of the week: add 2.5 kg only when you hit the top of your rep range on every set. Slow progress is still progress.", created_at: ago(30) },
+    { author_user_id: ids[4]!, kind: "record", body: "Finally! 💪", attachment: JSON.stringify({ title: "Deadlift", exercise: "Deadlift", weightKg: 90, reps: 3 }), created_at: ago(20) },
+    { author_user_id: ids[9]!, kind: "workout", body: "Push day done", attachment: JSON.stringify({ title: "Push day", durationMin: 62, exercises: 5, sets: 18, volumeKg: 7420 }), created_at: ago(8) },
+    { author_user_id: ids[4]!, gym_id: pz.id, body: "Anyone training legs at Nasr City tomorrow at 7 pm?", created_at: ago(3) },
+    { author_user_id: ids[6]!, body: "Ful and eggs are a great high-protein Egyptian breakfast. Go easy on the oil.", created_at: ago(1) },
+  ]).returning("id").execute();
+  await tx.insertInto("post_likes").values([
+    { post_id: posts[1]!.id, user_id: ids[2]! }, { post_id: posts[1]!.id, user_id: ids[5]! }, { post_id: posts[0]!.id, user_id: ids[4]! }, { post_id: posts[2]!.id, user_id: ids[4]! },
+  ]).execute();
+  await tx.insertInto("post_comments").values([
+    { post_id: posts[1]!.id, author_user_id: ids[2]!, body: "Clean form too. Next stop 100 kg!" },
+    { post_id: posts[3]!.id, author_user_id: ids[3]!, body: "The squat racks are free after 8." },
+  ]).execute();
+  for (const [i, likes, comments] of [[0, 1, 0], [1, 2, 1], [2, 1, 0], [3, 0, 1]] as const)
+    await tx.updateTable("posts").set({ like_count: likes, comment_count: comments }).where("id", "=", posts[i]!.id).execute();
+  await tx.insertInto("follows").values([{ follower_id: ids[4]!, followee_id: ids[2]! }, { follower_id: ids[9]!, followee_id: ids[4]! }]).execute();
+  await tx.updateTable("feature_flags").set({ enabled: true }).where("key", "=", "community").execute();
+  // Rana Magdy is the demo platform admin (web admin console).
+  await tx.insertInto("user_roles").values({ user_id: ids[8]!, role_code: "super_admin" }).onConflict((oc) => oc.doNothing()).execute();
+  console.log("seeded the community feed");
+});
 await db.destroy();
 
 /** Small deterministic PRNG so demo data looks the same on every machine. */

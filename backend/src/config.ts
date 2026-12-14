@@ -24,6 +24,30 @@ const Env = z
     QR_SECRET: z.string().min(32).optional(),
     /** Run membership status jobs (expiry, freezes, reminders) in this process. */
     JOBS: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+    /** Public https URL of this API (payment callbacks and return page). */
+    PUBLIC_API_URL: z.string().url().optional(),
+    /** `paymob` for real payments; `test` (development/test only) for a fake checkout page. Unset: payments off. */
+    PAYMENTS_PROVIDER: z.enum(["paymob", "test"]).optional(),
+    PAYMOB_SECRET_KEY: z.string().min(10).optional(),
+    PAYMOB_PUBLIC_KEY: z.string().min(10).optional(),
+    PAYMOB_HMAC_SECRET: z.string().min(10).optional(),
+    /** Comma-separated integration ids (card, wallet, ...). */
+    PAYMOB_INTEGRATION_IDS: z.string().regex(/^\d+(,\d+)*$/).optional(),
+    /** Platform commission on coach sales and gym sales (0.15 = 15%). */
+    COMMISSION_COACH: z.coerce.number().min(0).max(0.5).default(0.15),
+    COMMISSION_GYM: z.coerce.number().min(0).max(0.5).default(0.05),
+    COMMISSION_SHOP: z.coerce.number().min(0).max(0.5).default(0.1),
+    /** Days a sale is held (refund window) before it can be paid out. */
+    PAYOUT_HOLD_DAYS: z.coerce.number().int().min(0).max(60).default(7),
+    /** Claude API key for AI meal plans, programs and Q&A. Unset: AI features answer 503. */
+    ANTHROPIC_API_KEY: z.string().min(20).optional(),
+    AI_MODEL: z.string().default("claude-opus-5-5"),
+    /** Requests per user, per AI feature, per 24 hours. */
+    AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(200).default(10),
+    /** Phones older than this get 426 update_required (they send x-app-version). */
+    MIN_APP_VERSION: z.string().regex(/^\d+(\.\d+){0,2}$/).optional(),
+    /** Days to keep read notifications and AI request logs before the nightly purge. */
+    RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(180),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .refine((e) => e.SUPABASE_URL || e.SUPABASE_JWT_SECRET, {
@@ -33,7 +57,8 @@ const Env = z
 export type Config = z.infer<typeof Env>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = Env.safeParse(env);
+  // Empty values (e.g. `KEY=` or an unset docker-compose variable) count as unset.
+  const parsed = Env.safeParse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== "")));
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".") || "env"}: ${i.message}`).join("; ");
     throw new Error(`Invalid configuration: ${issues}`);
@@ -47,5 +72,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (parsed.data.DEV_LOGIN && (parsed.data.NODE_ENV !== "development" || !parsed.data.SUPABASE_JWT_SECRET)) {
     throw new Error("DEV_LOGIN works only with NODE_ENV=development and SUPABASE_JWT_SECRET.");
   }
-  return parsed.data;
+  const d = parsed.data;
+  if (d.PAYMENTS_PROVIDER === "test" && !["development", "test"].includes(d.NODE_ENV)) {
+    throw new Error("PAYMENTS_PROVIDER=test works only in development and test.");
+  }
+  if (d.PAYMENTS_PROVIDER === "paymob" && !(d.PAYMOB_SECRET_KEY && d.PAYMOB_PUBLIC_KEY && d.PAYMOB_HMAC_SECRET && d.PAYMOB_INTEGRATION_IDS && d.PUBLIC_API_URL)) {
+    throw new Error("PAYMENTS_PROVIDER=paymob needs PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_HMAC_SECRET, PAYMOB_INTEGRATION_IDS and PUBLIC_API_URL.");
+  }
+  return d;
 }

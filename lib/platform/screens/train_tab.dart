@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
+import '../community/community.dart';
 import 'workout_screen.dart';
 import '../gym/my_gym_screen.dart';
+import '../ai/ai_screens.dart';
 
 class TrainTab extends ConsumerWidget {
   const TrainTab({super.key});
@@ -28,6 +30,7 @@ class TrainTab extends ConsumerWidget {
         children: [
           Row(children: [
             Expanded(child: Text(tr(lang, 'أهلاً ${me?.displayName ?? ''} 👋', 'Hi ${me?.displayName ?? ''} 👋'), style: Theme.of(context).textTheme.headlineSmall)),
+            const CommunityButton(),
             Builder(builder: (context) {
               final unread = ref.watch(notificationsProvider).value?.$2 ?? 0;
               return IconButton(
@@ -37,6 +40,7 @@ class TrainTab extends ConsumerWidget {
             }),
           ]),
           const _GymStrip(),
+          const AiShortcuts(),
           const _PendingSync(),
           AsyncView(
             active,

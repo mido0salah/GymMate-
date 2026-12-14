@@ -8,6 +8,7 @@ import 'coaching_tab.dart';
 import 'profile_tab.dart';
 import 'progress_screen.dart';
 import 'train_tab.dart';
+import '../ai/ai_screens.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -35,7 +36,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final unread = ref.watch(unreadCountProvider);
-    const pages = [TrainTab(), NutritionScreen(), CoachingTab(), ProgressScreen(), ProfileTab()];
+    const pages = [TrainTab(), Column(children: [AiNutritionCard(), Expanded(child: NutritionScreen())]), CoachingTab(), ProgressScreen(), ProfileTab()];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),
       bottomNavigationBar: NavigationBar(

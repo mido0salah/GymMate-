@@ -1,0 +1,488 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../payments/payments.dart' show egp, urlOpenerProvider;
+import '../state.dart';
+import '../ui.dart';
+
+/// Platform admin console: works on the phone and, on wide screens (the web
+/// build), with a side rail. Every action goes through the same API as the app.
+
+typedef _Json = Map<String, dynamic>;
+
+final adminGetProvider = FutureProvider.family<_Json, String>((ref, path) async => await ref.watch(apiProvider).get(path) as _Json);
+
+List<_Json> _items(_Json r) => [for (final i in r['items'] as List) i as _Json];
+String _date(Object? v, String lang) => v == null ? '' : DateFormat.yMMMd(lang).add_Hm().format(DateTime.parse(v as String).toLocal());
+
+class _Section {
+  const _Section(this.icon, this.ar, this.en, this.build);
+  final IconData icon;
+  final String ar, en;
+  final Widget Function() build;
+}
+
+final _sections = [
+  _Section(Icons.dashboard_outlined, 'نظرة عامة', 'Overview', () => const _Overview()),
+  _Section(Icons.flag_outlined, 'البلاغات', 'Reports', () => const _Reports()),
+  _Section(Icons.verified_outlined, 'الكوتشات', 'Coaches', () => const _Certifications()),
+  _Section(Icons.storefront_outlined, 'البايعين', 'Sellers', () => const _Sellers()),
+  _Section(Icons.payments_outlined, 'التحويلات', 'Payouts', () => const _Payouts()),
+  _Section(Icons.receipt_long_outlined, 'الطلبات', 'Orders', () => const _Orders()),
+  _Section(Icons.people_outline, 'المستخدمين', 'Users', () => const _Users()),
+  _Section(Icons.toggle_on_outlined, 'المميزات', 'Features', () => const _Flags()),
+];
+
+class AdminConsole extends ConsumerStatefulWidget {
+  const AdminConsole({super.key});
+  @override
+  ConsumerState<AdminConsole> createState() => _AdminConsoleState();
+}
+
+class _AdminConsoleState extends ConsumerState<AdminConsole> {
+  int _i = 0;
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final s = _sections[_i];
+    final body = KeyedSubtree(key: ValueKey(_i), child: s.build());
+    return Scaffold(
+      appBar: AppBar(title: Text('${tr(lang, 'الإدارة', 'Admin')} · ${tr(lang, s.ar, s.en)}'), actions: [
+        IconButton(tooltip: tr(lang, 'تحديث', 'Refresh'), icon: const Icon(Icons.refresh), onPressed: () => ref.invalidate(adminGetProvider)),
+      ]),
+      drawer: wide
+          ? null
+          : Drawer(
+              child: SafeArea(
+                child: ListView(children: [
+                  for (var i = 0; i < _sections.length; i++)
+                    ListTile(
+                      leading: Icon(_sections[i].icon),
+                      title: Text(tr(lang, _sections[i].ar, _sections[i].en)),
+                      selected: i == _i,
+                      onTap: () {
+                        setState(() => _i = i);
+                        Navigator.pop(context);
+                      },
+                    ),
+                ]),
+              ),
+            ),
+      body: wide
+          ? Row(children: [
+              NavigationRail(
+                selectedIndex: _i,
+                labelType: NavigationRailLabelType.all,
+                onDestinationSelected: (i) => setState(() => _i = i),
+                destinations: [for (final x in _sections) NavigationRailDestination(icon: Icon(x.icon), label: Text(tr(lang, x.ar, x.en)))],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: body))),
+            ])
+          : body,
+    );
+  }
+}
+
+/// Runs an admin action, refreshes the lists and reports the result.
+Future<bool> _act(BuildContext context, WidgetRef ref, Future<void> Function() f, String done) async {
+  try {
+    await f();
+    ref.invalidate(adminGetProvider);
+    if (context.mounted) toast(context, done);
+    return true;
+  } catch (e) {
+    if (context.mounted) showError(context, ref, e);
+    return false;
+  }
+}
+
+/// Asks for a short text (a reason, a reference). Null when cancelled.
+Future<String?> _ask(BuildContext context, String title, String label, {String? initial}) async {
+  final ctl = TextEditingController(text: initial);
+  final r = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: TextField(controller: ctl, autofocus: true, decoration: InputDecoration(labelText: label)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('✕')),
+        FilledButton(onPressed: () => Navigator.pop(c, ctl.text.trim()), child: const Text('OK')),
+      ],
+    ),
+  );
+  return r == null || r.isEmpty ? null : r;
+}
+
+class _Overview extends ConsumerWidget {
+  const _Overview();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final fin = ref.watch(adminGetProvider('/admin/finance/summary'));
+    int n(String path) => (ref.watch(adminGetProvider(path)).value?['items'] as List?)?.length ?? 0;
+    final queues = [
+      (Icons.flag_outlined, tr(lang, 'بلاغات مفتوحة', 'Open reports'), n('/admin/reports')),
+      (Icons.verified_outlined, tr(lang, 'شهادات مستنية', 'Certificates to review'), n('/admin/coach-certifications')),
+      (Icons.storefront_outlined, tr(lang, 'بايعين مستنيين', 'Seller applications'), n('/admin/sellers')),
+      (Icons.payments_outlined, tr(lang, 'طلبات سحب', 'Payout requests'), n('/admin/payouts')),
+    ];
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      SectionTitle(tr(lang, 'الشهر ده', 'This month')),
+      AsyncView(
+        fin,
+        onRetry: () => ref.invalidate(adminGetProvider('/admin/finance/summary')),
+        builder: (f) => Column(children: [
+          Row(children: [
+            StatTile(tr(lang, 'المبيعات', 'Sales'), egp(((f['salesMonth'] as num?) ?? 0).toDouble(), lang)),
+            StatTile(tr(lang, 'العمولة', 'Commission'), egp(((f['commissionMonth'] as num?) ?? 0).toDouble(), lang)),
+          ]),
+          Row(children: [
+            StatTile(tr(lang, 'مرتجعات', 'Refunds'), egp(((f['refundsMonth'] as num?) ?? 0).toDouble(), lang)),
+            StatTile(tr(lang, 'مستحق للناس', 'Owed to payees'), egp(((f['owedToPayees'] as num?) ?? 0).toDouble(), lang)),
+          ]),
+        ]),
+      ),
+      SectionTitle(tr(lang, 'محتاج منك', 'Needs you')),
+      for (final q in queues)
+        Card(child: ListTile(leading: Icon(q.$1), title: Text(q.$2), trailing: Text('${q.$3}', style: Theme.of(context).textTheme.titleLarge))),
+    ]);
+  }
+}
+
+class _Reports extends ConsumerWidget {
+  const _Reports();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    const path = '/admin/reports';
+    return AsyncView(
+      ref.watch(adminGetProvider(path)),
+      onRetry: () => ref.invalidate(adminGetProvider(path)),
+      builder: (r) {
+        final items = _items(r);
+        if (items.isEmpty) return Center(child: Text(tr(lang, 'مفيش بلاغات مفتوحة 🎉', 'No open reports 🎉')));
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          for (final x in items)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Chip(label: Text(x['targetType'] as String)),
+                    const SizedBox(width: 8),
+                    Chip(label: Text(x['reason'] as String)),
+                    const Spacer(),
+                    Text(tr(lang, '${x['reports']} بلاغ', '${x['reports']} reports')),
+                  ]),
+                  if ((x['targetStatus'] as String?) == 'hidden') Text(tr(lang, 'مستخبي تلقائياً', 'Auto-hidden'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(x['preview'] as String, style: Theme.of(context).textTheme.bodyLarge)),
+                  if ((x['note'] as String).isNotEmpty) Text('“${x['note']}”'),
+                  Text('${tr(lang, 'من', 'By')} ${x['reporterName']} · ${_date(x['createdAt'], lang)}', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, children: [
+                    FilledButton.tonal(
+                      onPressed: () => _act(context, ref, () => ref.read(apiProvider).post('/admin/reports/${x['id']}/resolve', {'action': 'remove'}), tr(lang, 'اتشال', 'Removed')),
+                      child: Text(tr(lang, 'شيله', 'Remove')),
+                    ),
+                    if (x['targetType'] != 'user')
+                      OutlinedButton(
+                        onPressed: () => _act(context, ref, () => ref.read(apiProvider).post('/admin/reports/${x['id']}/resolve', {'action': 'restore'}), tr(lang, 'رجع', 'Restored')),
+                        child: Text(tr(lang, 'رجّعه', 'Restore')),
+                      ),
+                    TextButton(
+                      onPressed: () => _act(context, ref, () => ref.read(apiProvider).post('/admin/reports/${x['id']}/resolve', {'action': 'dismiss'}), tr(lang, 'اتقفل', 'Dismissed')),
+                      child: Text(tr(lang, 'تجاهل', 'Dismiss')),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+}
+
+class _Certifications extends ConsumerWidget {
+  const _Certifications();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    const path = '/admin/coach-certifications';
+    Future<void> review(_Json x, String decision) async {
+      final note = decision == 'rejected' ? await _ask(context, tr(lang, 'سبب الرفض', 'Reason'), tr(lang, 'هيوصل للكوتش', 'Sent to the coach')) : null;
+      if (decision == 'rejected' && note == null) return;
+      if (!context.mounted) return;
+      await _act(context, ref, () => ref.read(apiProvider).post('/admin/coach-certifications/${x['id']}/review', {'decision': decision, 'note': note}), tr(lang, 'اتراجع', 'Reviewed'));
+    }
+
+    return AsyncView(
+      ref.watch(adminGetProvider(path)),
+      onRetry: () => ref.invalidate(adminGetProvider(path)),
+      builder: (r) {
+        final items = _items(r);
+        if (items.isEmpty) return Center(child: Text(tr(lang, 'مفيش شهادات مستنية', 'Nothing to review')));
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          for (final x in items)
+            Card(
+              child: ListTile(
+                title: Text('${x['coachName']} · ${x['title']}'),
+                subtitle: Text('${x['issuer']}${x['issuedOn'] != null ? ' · ${x['issuedOn']}' : ''}'),
+                trailing: Wrap(spacing: 4, children: [
+                  if (x['fileUrl'] != null)
+                    IconButton(tooltip: tr(lang, 'افتح الملف', 'Open file'), icon: const Icon(Icons.open_in_new), onPressed: () => ref.read(urlOpenerProvider)(Uri.parse(x['fileUrl'] as String))),
+                  IconButton(tooltip: tr(lang, 'وافق', 'Approve'), icon: const Icon(Icons.check_circle_outline), onPressed: () => review(x, 'approved')),
+                  IconButton(tooltip: tr(lang, 'ارفض', 'Reject'), icon: const Icon(Icons.cancel_outlined), onPressed: () => review(x, 'rejected')),
+                ]),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+}
+
+class _Sellers extends ConsumerStatefulWidget {
+  const _Sellers();
+  @override
+  ConsumerState<_Sellers> createState() => _SellersState();
+}
+
+class _SellersState extends ConsumerState<_Sellers> {
+  String _status = 'pending';
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final path = '/admin/sellers?status=$_status';
+    Future<void> review(_Json x, String status) async {
+      final note = status != 'approved' ? await _ask(context, tr(lang, 'السبب', 'Reason'), tr(lang, 'هيوصل للبايع', 'Sent to the seller')) : null;
+      if (status != 'approved' && note == null) return;
+      if (!mounted) return;
+      await _act(this.context, ref, () => ref.read(apiProvider).post('/admin/sellers/${x['id']}/review', {'status': status, 'note': ?note}), tr(lang, 'اتحدث', 'Updated'));
+    }
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: SegmentedButton<String>(
+          segments: [
+            ButtonSegment(value: 'pending', label: Text(tr(lang, 'مستنيين', 'Pending'))),
+            ButtonSegment(value: 'approved', label: Text(tr(lang, 'شغالين', 'Approved'))),
+            ButtonSegment(value: 'suspended', label: Text(tr(lang, 'موقوفين', 'Suspended'))),
+          ],
+          selected: {_status},
+          onSelectionChanged: (v) => setState(() => _status = v.first),
+        ),
+      ),
+      Expanded(
+        child: AsyncView(
+          ref.watch(adminGetProvider(path)),
+          onRetry: () => ref.invalidate(adminGetProvider(path)),
+          builder: (r) {
+            final items = _items(r);
+            if (items.isEmpty) return Center(child: Text(tr(lang, 'مفيش حد هنا', 'Nobody here')));
+            return ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+              for (final x in items)
+                Card(
+                  child: ListTile(
+                    title: Text('${x['name']} · ${x['city']}'),
+                    subtitle: Text('${x['phone']} · ${tr(lang, 'سجل تجاري', 'License')} ${x['licenseNo']} · ${tr(lang, 'توصيل', 'Delivery')} ${egp((x['shippingFee'] as num).toDouble(), lang)}'),
+                    trailing: Wrap(spacing: 4, children: [
+                      if (_status != 'approved') IconButton(tooltip: tr(lang, 'وافق', 'Approve'), icon: const Icon(Icons.check_circle_outline), onPressed: () => review(x, 'approved')),
+                      if (_status == 'pending') IconButton(tooltip: tr(lang, 'ارفض', 'Reject'), icon: const Icon(Icons.cancel_outlined), onPressed: () => review(x, 'rejected')),
+                      if (_status == 'approved') IconButton(tooltip: tr(lang, 'أوقف', 'Suspend'), icon: const Icon(Icons.block), onPressed: () => review(x, 'suspended')),
+                    ]),
+                  ),
+                ),
+            ]);
+          },
+        ),
+      ),
+    ]);
+  }
+}
+
+class _Payouts extends ConsumerWidget {
+  const _Payouts();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    const path = '/admin/payouts';
+    Future<void> paid(_Json x) async {
+      final refNo = await _ask(context, tr(lang, 'رقم التحويل', 'Transfer reference'), tr(lang, 'من InstaPay أو البنك', 'From InstaPay or the bank'));
+      if (refNo == null || !context.mounted) return;
+      await _act(context, ref, () => ref.read(apiProvider).post('/admin/payouts/${x['id']}/review', {'status': 'paid', 'reference': refNo}), tr(lang, 'اتسجل إنه اتحول', 'Marked as paid'));
+    }
+
+    Future<void> reject(_Json x) async {
+      final note = await _ask(context, tr(lang, 'سبب الرفض', 'Reason'), tr(lang, 'هيوصل لصاحب الطلب', 'Sent to the requester'));
+      if (note == null || !context.mounted) return;
+      await _act(context, ref, () => ref.read(apiProvider).post('/admin/payouts/${x['id']}/review', {'status': 'rejected', 'note': note}), tr(lang, 'اترفض', 'Rejected'));
+    }
+
+    return AsyncView(
+      ref.watch(adminGetProvider(path)),
+      onRetry: () => ref.invalidate(adminGetProvider(path)),
+      builder: (r) {
+        final items = _items(r);
+        if (items.isEmpty) return Center(child: Text(tr(lang, 'مفيش طلبات سحب', 'No payout requests')));
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          for (final x in items)
+            Card(
+              child: ListTile(
+                title: Text('${x['accountName'] ?? x['accountType']} · ${egp((x['amount'] as num).toDouble(), lang)}'),
+                subtitle: Text('${x['accountType']} · ${x['method']}: ${x['destination']}\n${_date(x['createdAt'], lang)}'),
+                isThreeLine: true,
+                trailing: Wrap(spacing: 4, children: [
+                  IconButton(tooltip: tr(lang, 'اتحول', 'Mark paid'), icon: const Icon(Icons.check_circle_outline), onPressed: () => paid(x)),
+                  IconButton(tooltip: tr(lang, 'ارفض', 'Reject'), icon: const Icon(Icons.cancel_outlined), onPressed: () => reject(x)),
+                ]),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+}
+
+class _Orders extends ConsumerStatefulWidget {
+  const _Orders();
+  @override
+  ConsumerState<_Orders> createState() => _OrdersState();
+}
+
+class _OrdersState extends ConsumerState<_Orders> {
+  String _status = 'paid';
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final path = '/admin/orders?status=$_status&limit=100';
+    Future<void> refund(_Json x) async {
+      final reason = await _ask(context, tr(lang, 'استرداد ${egp((x['amount'] as num).toDouble(), lang)}', 'Refund ${egp((x['amount'] as num).toDouble(), lang)}'), tr(lang, 'السبب', 'Reason'));
+      if (reason == null || !mounted) return;
+      await _act(this.context, ref, () => ref.read(apiProvider).post('/admin/orders/${x['id']}/refund', {'reason': reason}), tr(lang, 'اترجع المبلغ', 'Refunded'));
+    }
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: SegmentedButton<String>(
+          segments: [
+            for (final s in ['paid', 'pending', 'failed', 'refunded']) ButtonSegment(value: s, label: Text(s)),
+          ],
+          selected: {_status},
+          onSelectionChanged: (v) => setState(() => _status = v.first),
+        ),
+      ),
+      Expanded(
+        child: AsyncView(
+          ref.watch(adminGetProvider(path)),
+          onRetry: () => ref.invalidate(adminGetProvider(path)),
+          builder: (r) {
+            final items = _items(r);
+            if (items.isEmpty) return Center(child: Text(tr(lang, 'مفيش طلبات', 'No orders')));
+            return ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+              for (final x in items)
+                Card(
+                  child: ListTile(
+                    title: Text('${x['title']} · ${egp((x['amount'] as num).toDouble(), lang)}'),
+                    subtitle: Text('${x['kind']} · ${tr(lang, 'عمولة', 'commission')} ${egp((x['commissionAmount'] as num).toDouble(), lang)} · ${_date(x['createdAt'], lang)}'),
+                    trailing: _status == 'paid' ? TextButton(onPressed: () => refund(x), child: Text(tr(lang, 'استرداد', 'Refund'))) : null,
+                  ),
+                ),
+            ]);
+          },
+        ),
+      ),
+    ]);
+  }
+}
+
+class _Users extends ConsumerStatefulWidget {
+  const _Users();
+  @override
+  ConsumerState<_Users> createState() => _UsersState();
+}
+
+class _UsersState extends ConsumerState<_Users> {
+  String _q = '';
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final path = _q.length >= 2 ? '/admin/users?q=${Uri.encodeQueryComponent(_q)}&limit=50' : '/admin/users?limit=50';
+    Future<void> setStatus(_Json x, String status) async {
+      final reason = await _ask(context, status == 'suspended' ? tr(lang, 'إيقاف ${x['displayName']}', 'Suspend ${x['displayName']}') : tr(lang, 'تفعيل ${x['displayName']}', 'Reactivate ${x['displayName']}'), tr(lang, 'السبب', 'Reason'));
+      if (reason == null || !mounted) return;
+      await _act(this.context, ref, () => ref.read(apiProvider).post('/admin/users/${x['id']}/status', {'status': status, 'reason': reason}), tr(lang, 'اتحدث', 'Updated'));
+    }
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: TextField(
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr(lang, 'اسم أو إيميل أو موبايل', 'Name, email or phone'), border: const OutlineInputBorder()),
+          onSubmitted: (v) => setState(() => _q = v.trim()),
+        ),
+      ),
+      Expanded(
+        child: AsyncView(
+          ref.watch(adminGetProvider(path)),
+          onRetry: () => ref.invalidate(adminGetProvider(path)),
+          builder: (r) => ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+            for (final x in _items(r))
+              Card(
+                child: ListTile(
+                  title: Text(x['displayName'] as String),
+                  subtitle: Text([x['email'], x['phone'], x['status']].whereType<String>().join(' · ')),
+                  trailing: x['status'] == 'active'
+                      ? TextButton(onPressed: () => setStatus(x, 'suspended'), child: Text(tr(lang, 'إيقاف', 'Suspend')))
+                      : x['status'] == 'suspended'
+                          ? TextButton(onPressed: () => setStatus(x, 'active'), child: Text(tr(lang, 'تفعيل', 'Reactivate')))
+                          : null,
+                ),
+              ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+
+class _Flags extends ConsumerWidget {
+  const _Flags();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    const path = '/admin/feature-flags';
+    return AsyncView(
+      ref.watch(adminGetProvider(path)),
+      onRetry: () => ref.invalidate(adminGetProvider(path)),
+      builder: (r) => ListView(padding: const EdgeInsets.all(12), children: [
+        Text(tr(lang, 'الميزة المقفولة بتختفي من التطبيق عند كل الناس. القواعد (بلد، جيم، نسبة) بتتعدل من الـ API.', 'A switched-off feature disappears for everyone. Rollout rules (country, gym, percentage) are edited through the API.'),
+            style: Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height: 8),
+        for (final f in _items(r))
+          Card(
+            child: SwitchListTile(
+              title: Text(f['key'] as String),
+              subtitle: Text('${f['description']}${(f['rules'] as List).isEmpty ? '' : ' · ${tr(lang, '${(f['rules'] as List).length} قاعدة', '${(f['rules'] as List).length} rules')}'}'),
+              value: f['enabled'] as bool,
+              onChanged: (v) => _act(
+                context,
+                ref,
+                () => ref.read(apiProvider).put('/admin/feature-flags/${f['key']}', {
+                  'description': f['description'],
+                  'enabled': v,
+                  'rules': [for (final rule in f['rules'] as List) Map<String, dynamic>.from(rule as Map)..remove('id')],
+                }),
+                v ? tr(lang, 'اتفتحت', 'Turned on') : tr(lang, 'اتقفلت', 'Turned off'),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}

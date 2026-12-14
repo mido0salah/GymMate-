@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+/// Sent as x-app-version; keep in step with `version:` in pubspec.yaml.
+const appVersion = '1.0.0';
 
 /// An error from the GymMate API, with the server's code and readable message.
 class ApiException implements Exception {
@@ -27,6 +31,9 @@ class ApiClient {
 
   static const _timeout = Duration(seconds: 20);
 
+  /// Set when the server says this app version is too old (HTTP 426).
+  static final updateRequired = ValueNotifier<bool>(false);
+
   Uri uri(String path, [Map<String, Object?>? query]) {
     final q = <String, String>{
       for (final e in (query ?? const {}).entries)
@@ -38,6 +45,7 @@ class ApiClient {
 
   Map<String, String> get headers => {
         'accept': 'application/json',
+        'x-app-version': appVersion,
         if (token != null) 'authorization': 'Bearer $token',
       };
 
@@ -64,6 +72,7 @@ class ApiClient {
     final text = utf8.decode(res.bodyBytes);
     final json = text.isEmpty ? null : jsonDecode(text);
     if (res.statusCode >= 200 && res.statusCode < 300) return json;
+    if (res.statusCode == 426) updateRequired.value = true;
     final err = json is Map && json['error'] is Map ? json['error'] as Map : const {};
     throw ApiException(res.statusCode, '${err['code'] ?? 'error'}', '${err['message'] ?? 'Request failed (${res.statusCode})'}');
   }
