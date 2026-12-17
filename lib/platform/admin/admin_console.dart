@@ -26,6 +26,7 @@ class _Section {
 final _sections = [
   _Section(Icons.dashboard_outlined, 'نظرة عامة', 'Overview', () => const _Overview()),
   _Section(Icons.flag_outlined, 'البلاغات', 'Reports', () => const _Reports()),
+  _Section(Icons.store_mall_directory_outlined, 'الجيمات', 'Gyms', () => const _Gyms()),
   _Section(Icons.verified_outlined, 'الكوتشات', 'Coaches', () => const _Certifications()),
   _Section(Icons.storefront_outlined, 'البايعين', 'Sellers', () => const _Sellers()),
   _Section(Icons.payments_outlined, 'التحويلات', 'Payouts', () => const _Payouts()),
@@ -197,6 +198,54 @@ class _Reports extends ConsumerWidget {
                       child: Text(tr(lang, 'تجاهل', 'Dismiss')),
                     ),
                   ]),
+                ]),
+              ),
+            ),
+        ]);
+      },
+    );
+  }
+}
+
+/// New gyms wait here until GymMate checks they're real; only verified gyms
+/// show up for members nearby and sell plans online.
+class _Gyms extends ConsumerWidget {
+  const _Gyms();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    const path = '/admin/gyms?status=pending';
+    Future<void> decide(_Json g, String status) async {
+      final note = status == 'rejected' ? await _ask(context, tr(lang, 'سبب الرفض', 'Reason'), tr(lang, 'هيوصل لصاحب الجيم', 'Sent to the gym owner')) : null;
+      if (status == 'rejected' && note == null) return;
+      if (!context.mounted) return;
+      await _act(
+        context,
+        ref,
+        () => ref.read(apiProvider).post('/admin/gyms/${g['id']}/verification', {'status': status, 'note': ?note}),
+        status == 'verified' ? tr(lang, 'الجيم اتوثّق', 'Gym verified') : tr(lang, 'الجيم اترفض', 'Gym rejected'),
+      );
+    }
+
+    return AsyncView(
+      ref.watch(adminGetProvider(path)),
+      onRetry: () => ref.invalidate(adminGetProvider(path)),
+      builder: (r) {
+        final items = _items(r);
+        if (items.isEmpty) return Center(child: Text(tr(lang, 'مفيش جيمات مستنية توثيق', 'No gyms waiting for verification')));
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          for (final g in items)
+            Card(
+              child: ListTile(
+                title: Text('${g['name']} · ${g['city']}'),
+                subtitle: Text([
+                  '${g['ownerName']}${g['ownerContact'] != null ? ' · ${g['ownerContact']}' : ''}',
+                  tr(lang, '${g['branches']} فرع · ${_date(g['createdAt'], lang)}', '${g['branches']} branches · ${_date(g['createdAt'], lang)}'),
+                ].join('\n')),
+                isThreeLine: true,
+                trailing: Wrap(spacing: 4, children: [
+                  IconButton(tooltip: tr(lang, 'وثّق', 'Verify'), icon: const Icon(Icons.check_circle_outline), onPressed: () => decide(g, 'verified')),
+                  IconButton(tooltip: tr(lang, 'ارفض', 'Reject'), icon: const Icon(Icons.cancel_outlined), onPressed: () => decide(g, 'rejected')),
                 ]),
               ),
             ),

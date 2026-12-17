@@ -144,7 +144,8 @@ export const myGymRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> = 
     "/me/notifications",
     { schema: { tags: ["notifications"], querystring: z.object({ lang: z.enum(["ar", "en"]).default("ar") }), response: { 200: z.object({ items: z.array(NotificationOut), unread: z.number() }) } } },
     async (req) => {
-      const rows = await db.selectFrom("notifications").selectAll().where("user_id", "=", req.user.id).orderBy("created_at", "desc").limit(50).execute();
+      // Chat pushes live in the chat, not in this list.
+      const rows = await db.selectFrom("notifications").selectAll().where("user_id", "=", req.user.id).where("type", "<>", "chat.message").orderBy("created_at", "desc").limit(50).execute();
       const ar = req.query.lang === "ar";
       return {
         items: rows.map((n) => ({ id: n.id, type: n.type, title: ar ? n.title_ar : n.title_en, body: ar ? n.body_ar : n.body_en, data: n.data, read: n.read_at !== null, createdAt: n.created_at })),

@@ -232,6 +232,10 @@ class GymInfo {
   String get id => json['id'] as String;
   String get name => json['name'] as String;
   String get currency => json['currency'] as String? ?? 'EGP';
+
+  /// pending until GymMate checks the gym: until then it isn't listed for members and doesn't sell online.
+  String get verificationStatus => json['verificationStatus'] as String? ?? 'verified';
+  String? get verificationNote => json['verificationNote'] as String?;
 }
 
 class Branch {

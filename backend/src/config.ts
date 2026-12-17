@@ -48,6 +48,8 @@ const Env = z
     MIN_APP_VERSION: z.string().regex(/^\d+(\.\d+){0,2}$/).optional(),
     /** Days to keep read notifications and AI request logs before the nightly purge. */
     RETENTION_DAYS: z.coerce.number().int().min(30).max(3650).default(180),
+    /** Firebase service-account JSON (raw or base64) for push notifications. Unset: no push. */
+    FCM_SERVICE_ACCOUNT: z.string().min(20).optional(),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   })
   .refine((e) => e.SUPABASE_URL || e.SUPABASE_JWT_SECRET, {

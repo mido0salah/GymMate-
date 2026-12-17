@@ -50,7 +50,8 @@ export const discoverRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         .select(["b.id", "b.gym_id", "b.name", "b.city", "b.address", "b.latitude", "b.longitude", "b.photo_urls", "b.opening_hours", "b.capacity", "g.name as gym_name", "g.currency"])
         .where("b.status", "=", "active")
         .where("g.status", "=", "active")
-        .where("g.listed", "=", true);
+        .where("g.listed", "=", true)
+        .where("g.verification_status", "=", "verified");
       if (q) {
         const like = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
         query = query.where((eb) => eb.or([eb("g.name", "ilike", like), eb("b.name", "ilike", like), eb("b.city", "ilike", like), eb("b.address", "ilike", like)]));

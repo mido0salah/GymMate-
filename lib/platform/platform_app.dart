@@ -3,7 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWid
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app/providers.dart' as legacy;
+import '../core/providers.dart' as shared;
 import 'theme.dart';
 import '../core/models/user_profile.dart';
 import 'api/api_client.dart';
@@ -13,6 +13,7 @@ import 'roles/role_home.dart';
 import 'roles/role_picker.dart';
 import 'screens/profile_setup_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'push.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -43,18 +44,12 @@ UserProfile? toUserProfile(Me? me) {
   );
 }
 
-/// The screens shared with the Firebase build (nutrition, camera coach) read
-/// these providers; point them at the API data instead of Firebase.
+/// The shared screens (nutrition, camera coach) read these providers; point
+/// them at the signed-in account.
 final platformOverrides = [
-  legacy.profileProvider.overrideWith((ref) => Stream.value(toUserProfile(ref.watch(meProvider).value))),
-  legacy.mealPlanProvider.overrideWith((ref) => Stream.value(null)),
-  legacy.localeProvider.overrideWith(_LocaleFromApi.new),
+  shared.profileProvider.overrideWith((ref) => toUserProfile(ref.watch(meProvider).value)),
+  shared.langCodeProvider.overrideWith((ref) => ref.watch(langProvider)),
 ];
-
-class _LocaleFromApi extends legacy.LocaleNotifier {
-  @override
-  String build() => ref.watch(langProvider);
-}
 
 class PlatformApp extends ConsumerWidget {
   const PlatformApp({super.key});
@@ -141,6 +136,7 @@ class _Gate extends ConsumerWidget {
         if (p != Persona.member && m.displayName.isEmpty) return const NameSetupScreen();
         // Keep the live connection open while signed in.
         ref.watch(liveEventsProvider);
+        ref.watch(pushRegistrationProvider);
         return RoleHome(persona: p);
       },
     );

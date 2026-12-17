@@ -20,6 +20,8 @@ import { coachClientScope, selfScope } from "./auth/subject.js";
 import { createVerifier, type TokenVerifier } from "./auth/jwt.js";
 import { ApiError } from "./lib/errors.js";
 import { healthRoutes } from "./routes/health.js";
+import { legalRoutes } from "./routes/legal.js";
+import { fcmFromConfig, startPushLoop, type PushSender } from "./services/push.js";
 import { meRoutes } from "./routes/me.js";
 import { gymRoutes } from "./routes/gyms.js";
 import { discoverRoutes } from "./routes/discover.js";
@@ -76,7 +78,7 @@ export function paymentProviderFor(config: Config): PaymentProvider | null {
   return null;
 }
 
-export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean; jobs?: boolean; payments?: PaymentProvider | null; ai?: AiModel | null; authAdmin?: AuthAdmin | null } = {}) {
+export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVerifier; storage?: ObjectStorage | null; realtime?: boolean; jobs?: boolean; payments?: PaymentProvider | null; ai?: AiModel | null; authAdmin?: AuthAdmin | null; push?: PushSender | null } = {}) {
   const storage = opts.storage !== undefined ? opts.storage : storageFor(config);
   const app = Fastify({
     logger: {
@@ -166,8 +168,19 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
     app.addHook("onClose", async () => stop?.());
   }
 
+  // Push notifications: off until FCM_SERVICE_ACCOUNT is set (the in-app list still works).
+  const push = opts.push !== undefined ? opts.push : fcmFromConfig(config.FCM_SERVICE_ACCOUNT);
+  if (push && (opts.jobs ?? (config.JOBS && config.NODE_ENV !== "test"))) {
+    let stopPush: (() => void) | undefined;
+    app.addHook("onReady", async () => {
+      stopPush = startPushLoop(db, push, app.log);
+    });
+    app.addHook("onClose", async () => stopPush?.());
+  }
+
   await app.register(authPlugin, { db, verify: opts.verify ?? createVerifier(config) });
   await app.register(healthRoutes, { db });
+  await app.register(legalRoutes);
   await app.register(
     async (v1) => {
       if (config.MIN_APP_VERSION) {

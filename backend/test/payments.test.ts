@@ -36,6 +36,8 @@ beforeAll(async () => {
   await call("PUT", "/api/v1/coach/profile", coach, { displayName: "Coach Karim", bio: "Ten years of strength coaching in Cairo. Powerlifting and beginners welcome.", specialties: ["strength"], modes: ["online"] });
   await call("POST", "/api/v1/coach/profile/publish", coach, { published: true });
   gymId = (await call("POST", "/api/v1/gyms", owner, { name: "Iron Temple", city: "Cairo", firstBranch: { name: "Maadi" } })).json().id;
+  // Only verified gyms sell online.
+  expect((await call("POST", `/api/v1/admin/gyms/${gymId}/verification`, admin, { status: "verified" })).statusCode).toBe(200);
 });
 afterAll(async () => {
   await app.close();

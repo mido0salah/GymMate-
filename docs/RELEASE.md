@@ -13,7 +13,8 @@ This is the path from the code in this repo to the app in Google Play and the Ap
 | Paymob | accept.paymob.com, live mode after KYC | Card and wallet payments |
 | Anthropic API key | console.anthropic.com | AI meal plans, programs, Ask GymMate |
 | SMS provider | Twilio or Vonage, connected in Supabase → Auth → Phone | Phone sign-in codes (email codes work without it) |
-| Sentry | sentry.io (free tier is enough to start) | Error reports |
+| Sentry | sentry.io (free tier is enough to start) | Error reports from the server and the app (one project each) |
+| Firebase project | console.firebase.google.com, free plan | Push notifications only (Cloud Messaging). Add an Android and an iOS app. |
 | Google Play Console | one-time $25 | Android release |
 | Apple Developer Program | $99 a year, plus a Mac or Codemagic for builds | iOS release |
 | Support email | e.g. `support@gymmate.app` | Store listings, privacy policy |
@@ -42,6 +43,7 @@ PAYMENTS_PROVIDER=paymob
 PAYMOB_SECRET_KEY=... PAYMOB_PUBLIC_KEY=... PAYMOB_HMAC_SECRET=... PAYMOB_INTEGRATION_IDS=...
 ANTHROPIC_API_KEY=...
 SENTRY_DSN=...
+FCM_SERVICE_ACCOUNT=...                # Firebase → Project settings → Service accounts → Generate new private key (JSON, or base64 of it)
 MIN_APP_VERSION=1.0.0
 JOBS=true                              # or run `npm run jobs` every 10 minutes from a scheduler
 ```
@@ -57,17 +59,21 @@ Then:
 
 ## 4. App builds
 
-The store app is `lib/main_platform.dart`. Production builds take the server and Supabase project at build time, which switches sign-in to phone or email codes and hides the demo accounts.
+The store app is `lib/main.dart`. Production builds take the server and Supabase project at build time, which switches sign-in to phone or email codes and hides the demo accounts.
 
 ```
-flutter build appbundle -t lib/main_platform.dart --release \
+flutter build appbundle --release \
   --dart-define=API_URL=https://api.gymmate.app \
   --dart-define=SUPABASE_URL=https://<project>.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=<anon key>
+  --dart-define=SUPABASE_ANON_KEY=<anon key> \
+  --dart-define=SENTRY_DSN=<app project DSN> \
+  --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... \
+  --dart-define=FIREBASE_SENDER_ID=... --dart-define=FIREBASE_PROJECT_ID=...
 
-flutter build ipa -t lib/main_platform.dart --release --dart-define=...   # same three values, on a Mac or Codemagic
+flutter build ipa --release --dart-define=...   # same values, on a Mac or Codemagic
 ```
 
+- Push: the FIREBASE_* values are in Firebase → Project settings → Your apps (Android app). Instead, you can put `google-services.json` in `android/app/` and `GoogleService-Info.plist` in `ios/Runner/` (both git-ignored). For iOS also upload an APNs key in Firebase → Cloud Messaging and turn on the Push Notifications capability in Xcode. Without any of this the app works, just without push.
 - Android signing: create an upload key once (`keytool -genkey -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`) and fill `android/key.properties`. Keep the keystore safe and out of git.
 - When you release a version that older phones must not use, raise `version:` in `pubspec.yaml`, `appVersion` in `lib/platform/api/api_client.dart`, and `MIN_APP_VERSION` on the server after the new version is live in both stores.
 - Release builds only talk HTTPS. For testing on your Wi-Fi with `http://`, use `flutter run` (debug).
@@ -75,7 +81,7 @@ flutter build ipa -t lib/main_platform.dart --release --dart-define=...   # same
 ### Web dashboard (gyms and admins)
 
 ```
-flutter build web -t lib/main_platform.dart --release --no-web-resources-cdn \
+flutter build web --release --no-web-resources-cdn \
   --dart-define=API_URL=https://api.gymmate.app --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
 ```
 
@@ -110,7 +116,7 @@ Upload `build/web` to any static host (Firebase Hosting, Netlify, Cloudflare Pag
 - Collected: name, email, phone (account); health and fitness (workouts, body measurements); photos (progress photos, optional); purchase history; messages (coach chat); user-generated content (community); app interactions; crash logs; device id (push).
 - Shared: purchase data with Paymob; profile and question text with Anthropic (only when the person uses AI features); delivery address with the seller.
 - Encrypted in transit: yes. Deletion: yes, in the app (Me → Privacy and my data) and by email.
-- Privacy policy URL: `https://gymmate.app/privacy.html` (from `hosting/`).
+- Privacy policy URL: `https://api.gymmate.app/privacy` (served by the API from `backend/public/`; terms at `/terms`).
 - Account deletion URL (Play asks for a web link too): point it to the privacy page's "Your rights" section or a support form.
 
 **App Store → App privacy:** the same data types, "Data linked to you", not used for tracking. Sign in with Apple is **not** required because the app only offers its own phone/email sign-in.
@@ -119,11 +125,15 @@ Upload `build/web` to any static host (Firebase Hosting, Netlify, Cloudflare Pag
 
 ## 7. Launch checklist
 
-- [ ] Legal review of `hosting/privacy.html` and `hosting/terms.html` (Egyptian Personal Data Protection Law 151/2020; consumer protection for the shop).
+- [ ] Legal review of `backend/public/privacy.html` and `backend/public/terms.html` (Egyptian Personal Data Protection Law 151/2020; consumer protection for the shop).
 - [ ] Commission rates confirmed (`COMMISSION_COACH`, `COMMISSION_GYM`, `COMMISSION_SHOP`).
 - [ ] Paymob live mode tested with a real small payment and a refund.
 - [ ] One real gym onboarded end to end: plans, staff, members, check-in at the door.
 - [ ] Two or three real coaches published and verified.
 - [ ] Support email answered daily; someone assigned to the moderation queue (`/admin/reports`) and payouts (`/admin/payouts`).
 - [ ] Sentry alerts go to your phone.
+- [ ] Server on an always-on plan (on Render: `starter`, not `free`), `NODE_ENV=production`, `SEED_DEMO=false`, and a clean database without the demo gyms.
+- [ ] `FCM_SERVICE_ACCOUNT` set and a test push received on Android and iPhone (renew reminder, chat message).
+- [ ] New gyms verified in the admin console (Admin → Gyms). Unverified gyms work for their own desk, but members don't see them and can't buy online.
+- [ ] Google Play: new personal developer accounts must run a closed test with at least 12 testers for 14 days before production access.
 - [ ] Internal testing track on Play and TestFlight with 10–20 people for a week before public release.

@@ -69,8 +69,8 @@ class _CodeSignInScreenState extends ConsumerState<CodeSignInScreen> {
 
   Future<void> _verify() async {
     final code = _code.text.trim();
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      setState(() => _error = tr(ref.read(langProvider), 'الكود 6 أرقام', 'The code is 6 digits'));
+    if (!RegExp(r'^\d{6,8}$').hasMatch(code)) {
+      setState(() => _error = tr(ref.read(langProvider), 'الكود من 6 لـ 8 أرقام', 'The code is 6 to 8 digits'));
       return;
     }
     await _run(() => ref.read(sessionProvider.notifier).verifyCode(_sentTo!, code));
@@ -117,19 +117,20 @@ class _CodeSignInScreenState extends ConsumerState<CodeSignInScreen> {
             const SizedBox(height: 16),
             FilledButton(onPressed: _busy ? null : _send, child: Text(tr(lang, 'ابعتلي كود', 'Send me a code'))),
           ] else ...[
-            Text(tr(lang, 'بعتنا كود من 6 أرقام لـ', 'We sent a 6-digit code to'), textAlign: TextAlign.center),
+            Text(tr(lang, 'بعتنا كود دخول لـ', 'We sent a sign-in code to'), textAlign: TextAlign.center),
             Text(_sentTo!, textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: theme.textTheme.titleMedium),
             const SizedBox(height: 16),
             TextField(
               controller: _code,
               autofocus: true,
               keyboardType: TextInputType.number,
-              maxLength: 6,
+              maxLength: 8,
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall?.copyWith(letterSpacing: 8),
               decoration: InputDecoration(labelText: tr(lang, 'الكود', 'Code'), border: const OutlineInputBorder(), counterText: ''),
               onChanged: (v) {
-                if (v.length == 6 && !_busy) _verify();
+                // Email codes are 8 digits, SMS codes 6.
+                if ((v.length == 8 || (_phone && v.length == 6)) && !_busy) _verify();
               },
             ),
             const SizedBox(height: 16),

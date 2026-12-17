@@ -42,11 +42,25 @@ jobs:
           API_URL: ${{ inputs.api_url }}
           SUPABASE_URL: ${{ inputs.supabase_url }}
           SUPABASE_KEY: ${{ inputs.supabase_publishable_key }}
+          # Optional, from Settings → Secrets and variables → Actions → Variables.
+          # Push notifications (Firebase console → Project settings → Your apps → Android app):
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          FIREBASE_SENDER_ID: ${{ vars.FIREBASE_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          # Crash reports (Sentry → Project settings → Client keys):
+          SENTRY_DSN: ${{ vars.SENTRY_DSN_APP }}
         run: |
-          flutter build apk --release -t lib/main_platform.dart \
+          flutter build apk --release \
             --dart-define=API_URL="${API_URL%/}" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_KEY"
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_KEY" \
+            --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
+            --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID" \
+            --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            --dart-define=SENTRY_DSN="$SENTRY_DSN" \
+            --dart-define=APP_ENV=staging
           cp build/app/outputs/flutter-apk/app-release.apk GymMate-test.apk
       - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4

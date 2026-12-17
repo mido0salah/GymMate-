@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../app/providers.dart';
+import '../../core/providers.dart';
 import '../../core/services/meal_planner.dart';
 import '../../core/services/nutrition_calculator.dart';
 
@@ -17,8 +17,6 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
   static const _seedKey = 'mealPlanSeedOffset';
   int _seedOffset = 0;
   int _day = (DateTime.now().weekday - 1);
-  bool _loadingAi = false;
-  String? _error;
 
   @override
   void initState() {
@@ -41,25 +39,10 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
     await p.setInt(_seedKey, _seedOffset);
   }
 
-  Future<void> _generateAi() async {
-    setState(() {
-      _loadingAi = true;
-      _error = null;
-    });
-    try {
-      await ref.read(userRepoProvider).generateMealPlan();
-    } catch (_) {
-      setState(() => _error = ref.read(stringsProvider).mealPlanError);
-    } finally {
-      if (mounted) setState(() => _loadingAi = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final profile = ref.watch(profileProvider).value;
-    final aiPlan = ref.watch(mealPlanProvider).value;
+    final profile = ref.watch(profileProvider);
     if (profile == null) return const Center(child: CircularProgressIndicator());
     final t = NutritionCalculator.calculate(profile);
     final week = MealPlanner(targets: t, seed: _seed(profile.uid)).week();
@@ -137,17 +120,6 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
             trailing: Text('${day.kcal.round()} kcal'),
           ),
         ),
-        const SizedBox(height: 20),
-        OutlinedButton.icon(
-          onPressed: _loadingAi ? null : _generateAi,
-          icon: _loadingAi
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.auto_awesome),
-          label: Text(_loadingAi ? s.generating : s.aiPlanOptional),
-        ),
-        if (_error != null)
-          Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: scheme.error))),
-        if (aiPlan != null) ..._aiPlanView(aiPlan),
         const SizedBox(height: 16),
         Text(s.nutritionDisclaimer, style: Theme.of(context).textTheme.bodySmall),
       ],
@@ -182,32 +154,6 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen> {
         ),
       ),
     );
-  }
-
-  List<Widget> _aiPlanView(Map<String, dynamic> plan) {
-    final meals = (plan['meals'] as List?) ?? const [];
-    return [
-      const SizedBox(height: 12),
-      for (final m in meals.cast<Map>())
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text('${m['name']}', style: Theme.of(context).textTheme.titleMedium)),
-                  Text('${m['calories']} kcal'),
-                ]),
-                const SizedBox(height: 6),
-                for (final item in (m['items'] as List? ?? const [])) Text('• $item'),
-              ]),
-            ),
-          ),
-        ),
-      if (plan['tips'] is List)
-        for (final tip in (plan['tips'] as List)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('💡 $tip')),
-    ];
   }
 }
 

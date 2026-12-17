@@ -211,6 +211,7 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
         const rows = await db.selectFrom("membership_plans as p").innerJoin("gyms as g", "g.id", "p.gym_id")
           .select(["p.id", "p.name_en", "p.name_ar", "p.duration_days", "p.price", "p.visit_limit"])
           .where("p.gym_id", "=", req.params.gymId).where("p.status", "=", "active").where("p.sell_online", "=", true).where("g.status", "=", "active")
+          .where("g.verification_status", "=", "verified")
           .orderBy("p.price").execute();
         return {
           items: rows.map((p) => ({ id: p.id, nameEn: p.name_en, nameAr: p.name_ar, durationDays: p.duration_days, price: Number(p.price), visitLimit: p.visit_limit })),

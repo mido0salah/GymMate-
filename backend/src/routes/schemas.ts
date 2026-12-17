@@ -15,6 +15,9 @@ export const GymOut = z.object({
   currency: z.string(),
   status: z.string(),
   listed: z.boolean(),
+  /** pending until GymMate checks the gym; only verified gyms are listed and sell online. */
+  verificationStatus: z.enum(["pending", "verified", "rejected"]),
+  verificationNote: z.string().nullable(),
   createdAt: z.date(),
 });
 
@@ -34,10 +37,11 @@ export const BranchOut = z.object({
 });
 
 export const toGym = (g: {
-  id: string; name: string; slug: string; owner_user_id: string; city: string; currency: string; status: string; listed: boolean; created_at: Date;
+  id: string; name: string; slug: string; owner_user_id: string; city: string; currency: string; status: string; listed: boolean;
+  verification_status: "pending" | "verified" | "rejected"; verification_note: string | null; created_at: Date;
 }) => ({
   id: g.id, name: g.name, slug: g.slug, ownerUserId: g.owner_user_id, city: g.city, currency: g.currency, status: g.status,
-  listed: g.listed, createdAt: g.created_at,
+  listed: g.listed, verificationStatus: g.verification_status, verificationNote: g.verification_note, createdAt: g.created_at,
 });
 
 export const toBranch = (b: {

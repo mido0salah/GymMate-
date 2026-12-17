@@ -82,10 +82,12 @@ export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: P
   const plan = await tx
     .selectFrom("membership_plans as p")
     .innerJoin("gyms as g", "g.id", "p.gym_id")
-    .select(["p.id", "p.gym_id", "p.name_en", "p.price", "p.status", "p.sell_online", "g.name as gym_name", "g.status as gym_status"])
+    .select(["p.id", "p.gym_id", "p.name_en", "p.price", "p.status", "p.sell_online", "g.name as gym_name", "g.status as gym_status", "g.verification_status"])
     .where("p.id", "=", item.itemId)
     .executeTakeFirst();
   if (!plan || plan.status !== "active" || !plan.sell_online || plan.gym_status !== "active") throw notFound("Plan");
+  // Online sales open once GymMate has verified the gym.
+  if (plan.verification_status !== "verified") throw notFound("Plan");
   const member = await tx.selectFrom("gym_members").select("id").where("gym_id", "=", plan.gym_id).where("user_id", "=", userId).executeTakeFirst();
   if (member) {
     const queued = await tx.selectFrom("memberships").select("id").where("member_id", "=", member.id).where("status", "=", "pending").executeTakeFirst();

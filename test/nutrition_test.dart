@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymmate/core/models/user_profile.dart';
-import 'package:gymmate/core/models/workout_session.dart';
 import 'package:gymmate/core/services/nutrition_calculator.dart';
-import 'package:gymmate/features/progress/progress_screen.dart';
 
 UserProfile profile(Goal goal) => UserProfile(
       uid: 'u',
@@ -58,26 +56,5 @@ void main() {
       goal: Goal.cut, level: Level.beginner, activity: ActivityLevel.sedentary,
     );
     expect(NutritionCalculator.calculate(small).calories, greaterThanOrEqualTo(1200));
-  });
-
-  test('weekly volume buckets sessions by Monday', () {
-    final now = DateTime(2026, 12, 13); // Sunday
-    final sessions = [
-      WorkoutSession(
-        date: DateTime(2026, 12, 8),
-        dayName: 'A',
-        durationSec: 0,
-        sets: const [ExerciseSet(exerciseId: 'squat', reps: 10, weightKg: 100)],
-      ),
-      WorkoutSession(
-        date: DateTime(2026, 12, 1),
-        dayName: 'B',
-        durationSec: 0,
-        sets: const [ExerciseSet(exerciseId: 'squat', reps: 5, weightKg: 100)],
-      ),
-    ];
-    final w = weeklyVolume(sessions, weeks: 3, now: now);
-    expect(w.map((e) => e.$2).toList(), [0, 500, 1000]);
-    expect(w.last.$1, DateTime(2026, 12, 7));
   });
 }

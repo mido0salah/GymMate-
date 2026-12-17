@@ -4,7 +4,8 @@ import type { Db } from "../db/database.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
-import { Uuid, errorResponses } from "./schemas.js";
+import { GymOut, Uuid, errorResponses, toGym } from "./schemas.js";
+import { notify } from "../services/payments.js";
 
 const Version = z.string().regex(/^\d+\.\d+\.\d+$/);
 const RuleIn = z.object({
@@ -191,6 +192,86 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
         });
       });
       return reply.code(204).send(null);
+    },
+  );
+
+  // ------------------------------------------------------ gym verification
+  const AdminGymOut = GymOut.extend({ ownerName: z.string(), ownerContact: z.string().nullable(), branches: z.number() });
+  app.get(
+    "/admin/gyms",
+    {
+      schema: {
+        tags: ["admin"],
+        summary: "Gyms by verification status, oldest first",
+        querystring: z.object({ status: z.enum(["pending", "verified", "rejected"]).default("pending"), limit: z.coerce.number().int().min(1).max(100).default(50) }),
+        response: { 200: z.object({ items: z.array(AdminGymOut) }), ...errorResponses },
+      },
+    },
+    async (req) => {
+      req.authz.requirePlatform("platform.gyms.verify");
+      const rows = await db
+        .selectFrom("gyms as g")
+        .innerJoin("users as u", "u.id", "g.owner_user_id")
+        .innerJoin("profiles as p", "p.user_id", "g.owner_user_id")
+        .selectAll("g")
+        .select(["p.display_name as owner_name", "u.email as owner_email", "u.phone as owner_phone"])
+        .select((eb) => eb.selectFrom("gym_branches as b").select(eb.fn.countAll<string>().as("n")).whereRef("b.gym_id", "=", "g.id").as("branches"))
+        .where("g.verification_status", "=", req.query.status)
+        .orderBy("g.created_at", "asc")
+        .limit(req.query.limit)
+        .execute();
+      return {
+        items: rows.map((g) => ({ ...toGym(g), ownerName: g.owner_name, ownerContact: g.owner_phone ?? g.owner_email, branches: Number(g.branches ?? 0) })),
+      };
+    },
+  );
+
+  app.post(
+    "/admin/gyms/:gymId/verification",
+    {
+      schema: {
+        tags: ["admin"],
+        summary: "Verify or reject a gym (the owner is notified)",
+        params: z.object({ gymId: Uuid }),
+        body: z.object({ status: z.enum(["verified", "rejected"]), note: z.string().trim().max(300).optional() }),
+        response: { 200: GymOut, ...errorResponses },
+      },
+    },
+    async (req) => {
+      req.authz.requirePlatform("platform.gyms.verify");
+      const { status, note } = req.body;
+      if (status === "rejected" && !note) throw badRequest("Say why the gym was rejected, so the owner can fix it");
+      const gym = await db.transaction().execute(async (tx) => {
+        const before = await tx.selectFrom("gyms").selectAll().where("id", "=", req.params.gymId).forUpdate().executeTakeFirst();
+        if (!before) throw notFound("Gym");
+        const after = await tx
+          .updateTable("gyms")
+          .set({
+            verification_status: status, verification_note: note ?? null,
+            verified_at: status === "verified" ? new Date() : null, verified_by: status === "verified" ? req.user.id : null,
+          })
+          .where("id", "=", before.id)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+        await audit(tx, req.auditCtx, {
+          action: status === "verified" ? "gym.verified" : "gym.rejected", entityType: "gym", entityId: before.id, gymId: before.id,
+          before: { verificationStatus: before.verification_status }, after: req.body,
+        });
+        await notify(tx, before.owner_user_id, status === "verified"
+          ? {
+              type: "gym.verified", data: { gymId: before.id },
+              titleEn: `${before.name} is verified`, titleAr: `تم توثيق ${before.name}`,
+              bodyEn: "Members can now find your gym in the app and buy plans online.",
+              bodyAr: "الأعضاء يقدروا دلوقتي يلاقوا جيمك في التطبيق ويشتركوا أونلاين.",
+            }
+          : {
+              type: "gym.rejected", data: { gymId: before.id },
+              titleEn: `We couldn't verify ${before.name}`, titleAr: `مقدرناش نوثّق ${before.name}`,
+              bodyEn: note ?? "", bodyAr: note ?? "",
+            });
+        return after;
+      });
+      return toGym(gym);
     },
   );
 

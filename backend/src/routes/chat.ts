@@ -30,6 +30,30 @@ export const chatRoutes: FastifyPluginAsyncZod<{ db: Db; events: EventHub | null
     return m;
   };
 
+  /**
+   * A push to the other people in the conversation: at most one per
+   * conversation every 10 minutes, so a burst of messages buzzes once. It's
+   * saved as already read, because the chat has its own unread count.
+   */
+  const pushToOthers = async (conversationId: string, senderId: string, body: string) => {
+    const [sender, others] = await Promise.all([
+      db.selectFrom("profiles").select("display_name").where("user_id", "=", senderId).executeTakeFirst(),
+      db.selectFrom("conversation_members").select("user_id").where("conversation_id", "=", conversationId).where("user_id", "<>", senderId).execute(),
+    ]);
+    if (others.length === 0) return;
+    const name = sender?.display_name || "GymMate";
+    const text = body.length > 140 ? `${body.slice(0, 139)}…` : body;
+    const window = Math.floor(Date.now() / 600_000);
+    await db
+      .insertInto("notifications")
+      .values(others.map((o) => ({
+        user_id: o.user_id, type: "chat.message", title_en: name, title_ar: name, body_en: text, body_ar: text,
+        data: JSON.stringify({ conversationId }), dedupe_key: `chat:${conversationId}:${window}`, read_at: new Date(),
+      })))
+      .onConflict((oc) => oc.columns(["user_id", "dedupe_key"]).where("dedupe_key", "is not", null).doNothing())
+      .execute();
+  };
+
   app.get(
     "/conversations",
     { schema: { tags: ["chat"], summary: "My conversations, newest first, with unread counts", response: { 200: z.object({ items: z.array(ConversationOut) }), ...errorResponses } } },
@@ -100,6 +124,7 @@ export const chatRoutes: FastifyPluginAsyncZod<{ db: Db; events: EventHub | null
         .executeTakeFirst();
       if (inserted) {
         await db.updateTable("conversation_members").set({ last_read_at: inserted.created_at }).where("conversation_id", "=", req.params.id).where("user_id", "=", req.user.id).execute();
+        await pushToOthers(req.params.id, req.user.id, inserted.body);
         return reply.code(201).send(toMessage(inserted));
       }
       const existing = await db.selectFrom("messages").selectAll().where("conversation_id", "=", req.params.id).where("sender_id", "=", req.user.id)

@@ -112,7 +112,10 @@ class _GymDashboardState extends ConsumerState<GymDashboard> {
               ?account,
             ],
           ),
-          body: IndexedStack(index: tab, children: pages),
+          body: Column(children: [
+            if (owner && gym.verificationStatus != 'verified') _VerificationBanner(gym: gym, lang: lang),
+            Expanded(child: IndexedStack(index: tab, children: pages)),
+          ]),
           bottomNavigationBar: NavigationBar(
             selectedIndex: tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
@@ -843,6 +846,35 @@ class _Plans extends ConsumerWidget {
             ),
         ]),
       ),
+    );
+  }
+}
+
+/// Tells a new gym's owner that GymMate is checking the gym, and what that holds back.
+class _VerificationBanner extends StatelessWidget {
+  const _VerificationBanner({required this.gym, required this.lang});
+  final GymInfo gym;
+  final String lang;
+  @override
+  Widget build(BuildContext context) {
+    final rejected = gym.verificationStatus == 'rejected';
+    return Container(
+      width: double.infinity,
+      color: rejected ? const Color(0xFF3A1A1A) : GM.warnBg,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(rejected ? Icons.error_outline : Icons.hourglass_top, color: rejected ? Colors.redAccent : GM.warn, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            rejected
+                ? tr(lang, 'مقدرناش نوثّق الجيم: ${gym.verificationNote ?? ''}\nكلمنا على الدعم بعد ما تظبطها.', "We couldn't verify this gym: ${gym.verificationNote ?? ''}\nContact support once it's fixed.")
+                : tr(lang, 'بنراجع الجيم بتاعك. تقدر تشتغل عادي، والجيم هيظهر للأعضاء ويبيع أونلاين بعد التوثيق.',
+                    'We are reviewing your gym. You can work as usual; members will find it and buy online once it is verified.'),
+            style: const TextStyle(fontSize: 13, height: 1.4),
+          ),
+        ),
+      ]),
     );
   }
 }
