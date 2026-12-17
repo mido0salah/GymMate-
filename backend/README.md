@@ -98,7 +98,7 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - Already in place from earlier phases: per-token rate limiting, helmet headers, CORS allow-list, 1 MB body limit, structured logs with secrets redacted, Sentry, row-level security on every table (the API is the only client), append-only payment and check-in tables, audit log on every change.
 
 ## Web dashboard
-- The Flutter app also builds for the web (`flutter build web -t lib/main_platform.dart --no-web-resources-cdn`), which serves as the gym dashboard and the platform admin console (`Me → Admin console` for super and support admins).
+- The Flutter app also builds for the web (`flutter build web --no-web-resources-cdn`), which serves as the gym dashboard and the platform admin console (`Me → Admin console` for super and support admins).
 - `CORS_ORIGINS` must list the dashboard's address. `CORS_ORIGINS=*` is accepted only with `NODE_ENV=development` (docker compose uses it so `flutter run -d chrome` works from any local port).
 
 ## Try it on your phone (no accounts needed)

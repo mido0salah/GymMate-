@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api/api_client.dart';
 import 'api/models.dart';
 import 'auth/supabase_auth.dart';
+import 'push.dart';
 
 /// Server address (dev builds can set it at build time with
 /// --dart-define=API_URL=http://192.168.1.20:8080, or type it on sign-in).
@@ -113,6 +114,11 @@ class SessionNotifier extends AsyncNotifier<Session> {
     _timer?.cancel();
     final p = await SharedPreferences.getInstance();
     final token = p.getString(_kToken);
+    if (token != null && Push.ready) {
+      final api = ApiClient(baseUrl: state.value?.baseUrl ?? defaultApiUrl, token: token);
+      await Push.unregister(api);
+      api.close();
+    }
     if (token != null && p.getString(_kRefresh) != null) unawaited(ref.read(supabaseAuthProvider).signOut(token));
     for (final k in [_kToken, _kUser, _kRefresh, _kExpires]) {
       await p.remove(k);

@@ -40,6 +40,10 @@ export interface GymsTable {
   currency: Generated<string>;
   status: Generated<"active" | "suspended" | "closed">;
   listed: Generated<boolean>;
+  verification_status: Generated<"pending" | "verified" | "rejected">;
+  verification_note: string | null;
+  verified_at: Date | null;
+  verified_by: string | null;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -453,6 +457,7 @@ export interface NotificationsTable {
   data: Json;
   dedupe_key: string | null;
   read_at: Date | null;
+  pushed_at: Date | null;
   created_at: Timestamp;
 }
 

@@ -30,7 +30,7 @@ The new app runs against the new GymMate server on your own computer. No account
 
 4. **Run the app on the phone** (connect it with a cable, open a second window in the project folder):
    ```sh
-   flutter run -t lib/main_platform.dart
+   flutter run
    ```
 
 5. **Sign in** in the app:
@@ -107,7 +107,7 @@ Without a key these screens say AI isn't set up; everything else works. The came
 
 The same app runs in Chrome on your computer, which is easier for the gym dashboard and the admin console.
 
-1. With the server running, open a second terminal in the project folder and run `flutter run -d chrome -t lib/main_platform.dart`.
+1. With the server running, open a second terminal in the project folder and run `flutter run -d chrome`.
 2. Server address: `http://localhost:8080`.
 3. Tap **Ahmed Fathy · gym owner**, then **Me → Gym dashboard** for members, check-ins, plans and reports.
 4. Or tap **Rana Magdy · platform admin**, then **Me → Admin console**: reports from the community, coach certificates, seller applications, payout requests, orders and refunds, users, and switching features on or off. On a wide window it shows a side menu.
@@ -127,7 +127,7 @@ Optional. Instead of the demo email sign-in, the app sends a 6-digit code to you
 2. Restart the server: `docker compose up --build`. On start it also creates the private photo buckets.
 3. Run the app with your server address and the **publishable** key (`sb_publishable_...`, safe to put in the app):
    ```sh
-   flutter run -t lib/main_platform.dart --dart-define=API_URL=http://192.168.1.20:8080 --dart-define=SUPABASE_URL=https://<project>.supabase.co --dart-define=SUPABASE_ANON_KEY=sb_publishable_...
+   flutter run --dart-define=API_URL=http://192.168.1.20:8080 --dart-define=SUPABASE_URL=https://<project>.supabase.co --dart-define=SUPABASE_ANON_KEY=sb_publishable_...
    ```
 4. Type your email, then the code from the message. The demo accounts are hidden in this mode.
 5. Make yourself admin once: `docker compose exec api node dist/scripts/grant-role.js you@example.com super_admin`.
@@ -149,4 +149,3 @@ Press `Ctrl+C` in the server window. Your data stays for next time. To start ove
 
 ## ملاحظات · Notes
 - Signing in with only an email works on this development server only. It refuses to start in staging or production. The real sign-in (password or phone code through Supabase) needs the Supabase project, which is on the setup list.
-- The original Firebase app is unchanged and still runs with plain `flutter run`.

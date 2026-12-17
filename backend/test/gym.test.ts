@@ -5,7 +5,7 @@ import type { Db } from "../src/db/database.js";
 import { branchCode, distanceM, memberToken, verifyMemberToken } from "../src/lib/qr.js";
 import { addDays, localDate } from "../src/services/memberships.js";
 import { runMembershipJobs } from "../src/jobs/scheduler.js";
-import { newUser, setup, type TestUser } from "./helpers.js";
+import { grantPlatformRole, newUser, setup, type TestUser } from "./helpers.js";
 
 let app: FastifyInstance;
 let db: Db;
@@ -220,6 +220,26 @@ describe("gym discovery and owner numbers", () => {
     expect(ok.json()).toMatchObject({ capacity: 2, photoUrls: ["https://example.com/a.jpg"] });
     expect((await call("PATCH", g(`/branches/${branchA}`), owner, { photoUrls: ["http://example.com/a.jpg"] })).statusCode).toBe(400);
     expect((await call("PATCH", g(`/branches/${branchA}`), desk, { capacity: 50 })).statusCode).toBe(403);
+  });
+
+  it("a new gym stays out of the directory until GymMate verifies it", async () => {
+    const admin = await newUser("admin");
+    await call("GET", "/api/v1/me", admin);
+    await grantPlatformRole(db, admin.id, "support_admin");
+    expect((await call("GET", "/api/v1/discover/gyms?q=Iron", stranger)).json().items).toEqual([]);
+    expect((await call("GET", `/api/v1/gyms/${gymId}`, owner)).json().verificationStatus).toBe("pending");
+
+    expect((await call("GET", "/api/v1/admin/gyms", owner)).statusCode).toBe(403);
+    expect((await call("POST", `/api/v1/admin/gyms/${gymId}/verification`, owner, { status: "verified" })).statusCode).toBe(403);
+    const pending = (await call("GET", "/api/v1/admin/gyms?status=pending", admin)).json().items as { id: string; branches: number }[];
+    expect(pending.find((x) => x.id === gymId)?.branches).toBe(2);
+    expect((await call("POST", `/api/v1/admin/gyms/${gymId}/verification`, admin, { status: "rejected" })).statusCode).toBe(400);
+
+    const ok = await call("POST", `/api/v1/admin/gyms/${gymId}/verification`, admin, { status: "verified" });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().verificationStatus).toBe("verified");
+    const inbox = (await call("GET", "/api/v1/me/notifications?lang=en", owner)).json().items as { type: string; title: string }[];
+    expect(inbox.find((n) => n.type === "gym.verified")?.title).toBe("Iron Temple is verified");
   });
 
   it("members find gyms nearest first with prices and how busy they are", async () => {

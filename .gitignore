@@ -57,3 +57,7 @@ functions/lib/
 /android/key.properties
 *.jks
 *.keystore
+
+# Firebase app config (push only); kept out of git, see docs/RELEASE.md
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist

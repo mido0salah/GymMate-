@@ -49,7 +49,7 @@ await db.transaction().execute(async (tx) => {
   }
   for (const [gi, g] of gyms.entries()) {
     const ownerId = ids[gi]!;
-    const gym = await tx.insertInto("gyms").values({ name: g.name, slug: g.slug, city: g.city, owner_user_id: ownerId }).returning("id").executeTakeFirstOrThrow();
+    const gym = await tx.insertInto("gyms").values({ name: g.name, slug: g.slug, city: g.city, owner_user_id: ownerId, verification_status: "verified", verified_at: new Date() }).returning("id").executeTakeFirstOrThrow();
     await tx.insertInto("user_roles").values({ user_id: ownerId, role_code: "gym_owner", gym_id: gym.id, granted_by: ownerId }).execute();
     for (const [bi, [name, address]] of g.branches.entries()) {
       const branch = await tx.insertInto("gym_branches").values({

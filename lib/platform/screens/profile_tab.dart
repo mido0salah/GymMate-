@@ -137,17 +137,29 @@ class ProfileTab extends ConsumerWidget {
       const SizedBox(height: 8),
       Card(
         child: Column(children: [
-          ListTile(
-            leading: const Icon(Icons.dns_outlined),
-            title: Text(tr(lang, 'السيرفر', 'Server')),
-            subtitle: Text(session?.baseUrl ?? ''),
-          ),
+          // Only dev builds, where the server is typed in at sign-in.
+          if (defaultApiUrl.isEmpty)
+            ListTile(
+              leading: const Icon(Icons.dns_outlined),
+              title: Text(tr(lang, 'السيرفر', 'Server')),
+              subtitle: Text(session?.baseUrl ?? ''),
+            ),
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
             title: Text(tr(lang, 'الخصوصية وبياناتي', 'Privacy and my data')),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
           ),
+          for (final (path, icon, ar, en) in [
+            ('privacy', Icons.policy_outlined, 'سياسة الخصوصية', 'Privacy policy'),
+            ('terms', Icons.gavel_outlined, 'الشروط والأحكام', 'Terms of use'),
+          ])
+            ListTile(
+              leading: Icon(icon),
+              title: Text(tr(lang, ar, en)),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => ref.read(urlOpenerProvider)(Uri.parse('${(session?.baseUrl ?? defaultApiUrl).replaceAll(RegExp(r'/+$'), '')}/$path')),
+            ),
           ListTile(
             leading: const Icon(Icons.logout),
             title: Text(tr(lang, 'خروج', 'Sign out')),

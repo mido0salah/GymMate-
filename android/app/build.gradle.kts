@@ -6,12 +6,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Firebase (the original app) needs android/app/google-services.json from
-// `flutterfire configure`. The GymMate platform app doesn't, so builds without
-// that file (CI, test APKs) skip the Firebase Gradle plugins.
+// Push notifications: google-services.json from the Firebase console is
+// optional; builds without it take the FIREBASE_* --dart-define values.
 if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
-    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 // Release signing: create android/key.properties (never commit it) with
@@ -35,7 +33,7 @@ android {
         applicationId = "com.gymmate.gymmate"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = 23 // Firebase Auth + ML Kit
+        minSdk = 23 // ML Kit pose detection
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -64,6 +62,8 @@ android {
                 signingConfigs.getByName("release")
             else
                 signingConfigs.getByName("debug")
+            // Keeps classes that libraries create by reflection (see the file).
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

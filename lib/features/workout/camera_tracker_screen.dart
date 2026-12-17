@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/providers.dart';
+import '../../core/providers.dart';
 import '../../core/models/split.dart';
 import '../../core/services/voice_coach.dart';
 import 'pose/geometry.dart';

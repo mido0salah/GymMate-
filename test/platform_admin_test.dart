@@ -27,6 +27,47 @@ void main() {
   setUpAll(() async => initializeDateFormatting());
   setUp(() => SharedPreferences.setMockInitialValues({'app.persona': 'member'}));
 
+  testWidgets('admins verify new gyms', (t) async {
+    t.view.physicalSize = const Size(1400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final posts = <String>[];
+    var pending = true;
+    final client = MockClient((req) async {
+      if (req.method != 'GET') {
+        posts.add('${req.method} ${req.url.path} ${req.body}');
+        pending = false;
+      }
+      final body = switch (req.url.path) {
+        '/api/v1/me' => me,
+        '/api/v1/admin/finance/summary' => {'today': '2026-12-14', 'salesMonth': 0, 'commissionMonth': 0, 'refundsMonth': 0, 'owedToPayees': 0, 'openPayouts': 0},
+        '/api/v1/admin/gyms' => {
+            'items': [
+              if (pending)
+                {'id': 'g1', 'name': 'Iron House', 'city': 'Alexandria', 'ownerName': 'Hany', 'ownerContact': '+201000000000', 'branches': 2, 'createdAt': '2026-12-16T10:00:00Z', 'verificationStatus': 'pending'},
+            ],
+          },
+        _ => {'items': []},
+      };
+      return http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json'});
+    });
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(_SignedIn.new),
+        apiProvider.overrideWith((ref) => ApiClient(baseUrl: 'http://test', token: 't', client: client)),
+      ],
+      child: const MaterialApp(home: AdminConsole()),
+    ));
+    await t.pumpAndSettle();
+    await t.tap(find.text('الجيمات').last);
+    await t.pumpAndSettle();
+    expect(find.text('Iron House · Alexandria'), findsOneWidget);
+    await t.tap(find.byTooltip('وثّق'));
+    await t.pumpAndSettle();
+    expect(posts.single, 'POST /api/v1/admin/gyms/g1/verification {"status":"verified"}');
+    expect(find.text('مفيش جيمات مستنية توثيق'), findsOneWidget);
+  });
+
   testWidgets('admin console on a wide screen: overview, reports, flags', (t) async {
     t.view.physicalSize = const Size(1400, 900);
     t.view.devicePixelRatio = 1;

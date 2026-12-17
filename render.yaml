@@ -1,6 +1,8 @@
 # Test server on Render (free plan). In Render: New → Blueprint → pick this
 # repository. It asks for the values marked `sync: false`; never commit them.
 # Free servers sleep after 15 minutes idle; the first request then takes ~1 minute.
+# Before real gyms use it: switch the plan to starter (always on), set SEED_DEMO
+# to false and NODE_ENV to production (docs/RELEASE.md, "Launch checklist").
 services:
   - type: web
     name: gymmate-api
@@ -39,3 +41,6 @@ services:
         value: "true"
       - key: LOG_LEVEL
         value: info
+      # Push notifications: the Firebase service-account JSON (see backend/.env.example).
+      - key: FCM_SERVICE_ACCOUNT
+        sync: false
