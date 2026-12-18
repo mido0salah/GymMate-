@@ -32,6 +32,27 @@ export interface NewMembership {
   branchId?: string | null | undefined;
   actorUserId: string;
   today: string;
+  /** A discount given by hand (needs `discount.give`). */
+  discount?: number | undefined;
+  discountReason?: string | undefined;
+  /** An offer, by id or by the code the desk typed. */
+  offerId?: string | undefined;
+  offerCode?: string | undefined;
+  /** Sold on installment: the membership runs now, the rest is due on this date. */
+  dueOn?: string | undefined;
+}
+
+export interface Offer { id: string; kind: "percent" | "amount"; value: string; plan_ids: string[]; starts_on: string | null; ends_on: string | null; max_uses: number | null; uses: number; status: string }
+
+/** What an offer takes off a price, or why it can't be used. */
+export function offerDiscount(o: Offer, planId: string, price: number, today: string): number | string {
+  if (o.status !== "active") return "This offer has ended";
+  if (o.starts_on && today < o.starts_on) return "This offer hasn't started yet";
+  if (o.ends_on && today > o.ends_on) return "This offer has ended";
+  if (o.max_uses !== null && o.uses >= o.max_uses) return "This offer has been used up";
+  if (o.plan_ids.length && !o.plan_ids.includes(planId)) return "This offer doesn't apply to this plan";
+  const off = o.kind === "percent" ? (price * Number(o.value)) / 100 : Number(o.value);
+  return Math.round(Math.min(price, off) * 100) / 100;
 }
 
 /**
@@ -42,8 +63,26 @@ export interface NewMembership {
 export async function createMembership(tx: Transaction<DB>, m: NewMembership) {
   const plan = await tx.selectFrom("membership_plans").selectAll().where("id", "=", m.planId).where("gym_id", "=", m.gymId).where("status", "=", "active").executeTakeFirst();
   if (!plan) throw notFound("Plan");
-  const price = Number(plan.price);
+  const listPrice = Number(plan.price);
+  let discount = m.discount ?? 0;
+  let offerId: string | null = null;
+  if (m.offerId || m.offerCode) {
+    if (discount > 0) throw conflict("Use an offer or a discount, not both");
+    let q = tx.selectFrom("gym_offers").selectAll().where("gym_id", "=", m.gymId);
+    q = m.offerId ? q.where("id", "=", m.offerId) : q.where("code", "=", m.offerCode!.toUpperCase()).where("status", "=", "active");
+    const offer = await q.forUpdate().executeTakeFirst();
+    if (!offer) throw notFound("Offer");
+    const off = offerDiscount(offer, plan.id, listPrice, m.today);
+    if (typeof off === "string") throw conflict(off);
+    discount = off;
+    offerId = offer.id;
+    await tx.updateTable("gym_offers").set((eb) => ({ uses: eb("uses", "+", 1) })).where("id", "=", offer.id).execute();
+  }
+  if (discount > listPrice) throw conflict("The discount is more than the plan price");
+  const price = Math.round((listPrice - discount) * 100) / 100;
   if (m.amountPaid > price) throw conflict("Payment is more than the plan price");
+  if (m.dueOn && m.amountPaid >= price) throw conflict("Nothing is left to pay, so there's no due date");
+  if (m.dueOn && m.dueOn < m.today) throw conflict("The due date has passed");
   const running = await tx.selectFrom("memberships").select(["id", "ends_on", "status"]).where("member_id", "=", m.memberId)
     .where("status", "in", ["active", "frozen", "pending"]).orderBy("starts_on", "desc").forUpdate().execute();
   if (running.some((r) => r.status === "pending")) throw conflict("This member already has a renewal waiting to start");
@@ -51,22 +90,25 @@ export async function createMembership(tx: Transaction<DB>, m: NewMembership) {
   let startsOn = m.startsOn ?? m.today;
   if (current && startsOn <= current.ends_on) startsOn = addDays(current.ends_on, 1);
   const endsOn = addDays(startsOn, plan.duration_days - 1);
-  const status = !current && startsOn <= m.today && m.amountPaid >= price ? "active" : "pending";
+  const status = !current && startsOn <= m.today && (m.amountPaid >= price || m.dueOn) ? "active" : "pending";
   await setActor(tx, m.actorUserId);
   const row = await tx
     .insertInto("memberships")
     .values({
       gym_id: m.gymId, member_id: m.memberId, plan_id: plan.id, status, starts_on: startsOn, ends_on: endsOn, price, amount_paid: m.amountPaid,
+      list_price: listPrice, discount, discount_reason: m.discountReason || null, offer_id: offerId, balance_due_on: m.dueOn ?? null,
       visit_limit: plan.visit_limit, max_freeze_days: plan.max_freeze_days, created_by: m.actorUserId, status_reason: status === "active" ? "started" : "created",
     })
     .returningAll()
     .executeTakeFirstOrThrow();
+  let paymentId: string | null = null;
   if (m.amountPaid > 0) {
-    await tx.insertInto("gym_payments").values({
+    const p = await tx.insertInto("gym_payments").values({
       gym_id: m.gymId, branch_id: m.branchId ?? null, membership_id: row.id, member_id: m.memberId, amount: m.amountPaid, method: m.method, received_by: m.actorUserId,
-    }).execute();
+    }).returning("id").executeTakeFirstOrThrow();
+    paymentId = p.id;
   }
-  return row;
+  return { ...row, paymentId };
 }
 
 export interface CheckInInput {
