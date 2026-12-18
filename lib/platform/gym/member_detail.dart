@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
+import 'finance.dart';
 import 'gym_dashboard.dart';
 import 'my_gym_screen.dart';
 
@@ -16,6 +18,11 @@ class MemberDetail extends ConsumerWidget {
   final String memberId;
 
   ({String gymId, String memberId}) get _key => (gymId: gym.id, memberId: memberId);
+
+  static int _age(String birth) {
+    final b = DateTime.parse(birth), now = DateTime.now();
+    return now.year - b.year - ((now.month < b.month || (now.month == b.month && now.day < b.day)) ? 1 : 0);
+  }
 
   Future<void> _run(BuildContext context, WidgetRef ref, Future<void> Function() f) async {
     try {
@@ -45,29 +52,13 @@ class MemberDetail extends ConsumerWidget {
     return v;
   }
 
-  Future<void> _sell(BuildContext context, WidgetRef ref) async {
-    final lang = ref.read(langProvider);
-    final plans = await ref.read(plansProvider(gym.id).future);
-    if (!context.mounted) return;
-    final plan = await showModalBottomSheet<Plan>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          ListTile(title: Text(tr(lang, 'اختار الباقة', 'Choose a plan'), style: Theme.of(ctx).textTheme.titleMedium)),
-          for (final p in plans)
-            ListTile(title: Text(p.name(lang)), subtitle: Text(tr(lang, '${p.durationDays} يوم', '${p.durationDays} days')), trailing: Text(money(p.price, gym.currency)), onTap: () => Navigator.pop(ctx, p)),
-        ]),
-      ),
-    );
-    if (plan == null || !context.mounted) return;
-    final paid = await _ask(context, lang, tr(lang, 'المدفوع (كاش)', 'Paid now (cash)'), type: TextInputType.number, initial: plan.price.toStringAsFixed(0));
-    if (paid == null) return;
-    if (!context.mounted) return;
-    await _run(context, ref, () => ref.read(apiProvider).post('/gyms/${gym.id}/members/$memberId/memberships', {
-          'planId': plan.id,
-          'amountPaid': double.tryParse(paid) ?? 0,
-          'method': 'cash',
-        }));
+  Future<void> _sell(BuildContext context, WidgetRef ref, GymMember m) async {
+    final done = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => SaleScreen(gym: gym, memberId: memberId, memberName: m.fullName)));
+    if (done == true) {
+      ref.invalidate(gymMemberProvider(_key));
+      ref.invalidate(gymMembersProvider);
+      ref.invalidate(gymReportProvider(gym.id));
+    }
   }
 
   @override
@@ -85,8 +76,33 @@ class MemberDetail extends ConsumerWidget {
           final cur = m.current;
           final theme = Theme.of(context);
           return ListView(padding: const EdgeInsets.all(16), children: [
-            Text(m.fullName, style: theme.textTheme.headlineSmall),
+            Row(children: [
+              Expanded(child: Text(m.fullName, style: theme.textTheme.headlineSmall)),
+              IconButton(
+                tooltip: tr(lang, 'تعديل البيانات', 'Edit details'),
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () async {
+                  final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditMemberScreen(gym: gym, member: m)));
+                  if (ok == true) {
+                    ref.invalidate(gymMemberProvider(_key));
+                    ref.invalidate(gymMembersProvider);
+                  }
+                },
+              ),
+            ]),
             if (m.phone != null) Text(m.phone!, textDirection: TextDirection.ltr),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              if (m.gender != null) Chip(label: Text(m.gender == 'male' ? tr(lang, 'ذكر', 'Male') : tr(lang, 'أنثى', 'Female'))),
+              if (m.birthDate != null) Chip(avatar: const Icon(Icons.cake_outlined, size: 16), label: Text(tr(lang, '${_age(m.birthDate!)} سنة', '${_age(m.birthDate!)} yrs'))),
+              if (m.nationalId != null) Chip(avatar: const Icon(Icons.badge_outlined, size: 16), label: Text(m.nationalId!)),
+              if (m.emergencyPhone != null)
+                ActionChip(
+                  avatar: const Icon(Icons.emergency_outlined, size: 16),
+                  label: Text(m.emergencyPhone!, textDirection: TextDirection.ltr),
+                  onPressed: () => launchUrl(Uri.parse('tel:${m.emergencyPhone}')),
+                ),
+            ]),
+            if ((m.notes ?? '').isNotEmpty) Text(m.notes!, style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
             Card(
               child: ListTile(
@@ -119,14 +135,24 @@ class MemberDetail extends ConsumerWidget {
                     Text('${cur.startsOn} → ${cur.endsOn}'),
                     if (cur.status == 'active') Text(tr(lang, 'فاضل ${cur.daysLeft} يوم', '${cur.daysLeft} days left')),
                     if (cur.visitLimit != null) Text(tr(lang, 'زيارات ${cur.visitsUsed}/${cur.visitLimit}', 'Visits ${cur.visitsUsed}/${cur.visitLimit}')),
-                    if (cur.due > 0) Text(tr(lang, 'باقي عليه ${money(cur.due, gym.currency)}', 'Still owes ${money(cur.due, gym.currency)}'), style: TextStyle(color: theme.colorScheme.error)),
+                    if (cur.discount > 0) Text(tr(lang, 'خصم ${money(cur.discount, gym.currency)} من ${money(cur.listPrice, gym.currency)}', 'Discount ${money(cur.discount, gym.currency)} off ${money(cur.listPrice, gym.currency)}')),
+                    if (cur.due > 0)
+                      Text(
+                        cur.balanceDueOn == null
+                            ? tr(lang, 'باقي عليه ${money(cur.due, gym.currency)}', 'Still owes ${money(cur.due, gym.currency)}')
+                            : tr(lang, 'باقي عليه ${money(cur.due, gym.currency)} مستحق ${cur.balanceDueOn}', 'Owes ${money(cur.due, gym.currency)}, due ${cur.balanceDueOn}'),
+                        style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.w700),
+                      ),
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       if (cur.due > 0 && !['cancelled', 'expired'].contains(cur.status))
                         FilledButton.tonal(
                           onPressed: () async {
-                            final v = await _ask(context, lang, tr(lang, 'دفع', 'Payment'), type: TextInputType.number, initial: cur.due.toStringAsFixed(0));
-                            if (v != null && context.mounted) await _run(context, ref, () => api.post('$base/${cur.id}/payments', {'amount': double.tryParse(v) ?? 0, 'method': 'cash'}));
+                            if (await recordPayment(context, ref, gym, cur)) {
+                              ref.invalidate(gymMemberProvider(_key));
+                              ref.invalidate(gymMembersProvider);
+                              ref.invalidate(gymReportProvider(gym.id));
+                            }
                           },
                           child: Text(tr(lang, 'تسجيل دفع', 'Record payment')),
                         ),
@@ -163,7 +189,7 @@ class MemberDetail extends ConsumerWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            FilledButton.icon(onPressed: () => _sell(context, ref), icon: const Icon(Icons.autorenew), label: Text(cur == null ? tr(lang, 'بيع باقة', 'Sell a plan') : tr(lang, 'تجديد', 'Renew'))),
+            FilledButton.icon(onPressed: () => _sell(context, ref, m), icon: const Icon(Icons.autorenew), label: Text(cur == null ? tr(lang, 'بيع باقة', 'Sell a plan') : tr(lang, 'تجديد', 'Renew'))),
             if (m.memberships.length > 1) ...[
               SectionTitle(tr(lang, 'الاشتراكات السابقة', 'History')),
               for (final x in m.memberships.where((x) => x.id != cur?.id))
@@ -186,8 +212,12 @@ class MemberDetail extends ConsumerWidget {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(money(p['amount'] as num, gym.currency)),
-                  subtitle: Text(dt.format(DateTime.parse(p['at'] as String).toLocal())),
-                  trailing: Text(p['method'] as String),
+                  subtitle: Text('${p['receiptNo'] != null ? '#${p['receiptNo']} · ' : ''}${methodName(p['method'] as String, lang)} · ${dt.format(DateTime.parse(p['at'] as String).toLocal())}'),
+                  trailing: IconButton(
+                    tooltip: tr(lang, 'الإيصال', 'Receipt'),
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    onPressed: () => shareReceipt(context, ref, gym, p['id'] as String),
+                  ),
                 ),
             ],
           ]);

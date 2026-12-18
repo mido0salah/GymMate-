@@ -54,6 +54,7 @@ dependencies:
   http: ^1.7.0
   geolocator: ^14.2.0
   sentry_flutter: ^10.8.0
+  file_picker: ^13.6.3
 
 dev_dependencies:
   flutter_test:
