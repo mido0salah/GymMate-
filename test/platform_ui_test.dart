@@ -69,6 +69,7 @@ Object? route(String method, String path) {
     '/api/v1/me/notifications' => {'items': [{'id': 'n1', 'type': 'membership.expiring', 'title': 'اشتراكك قرب يخلص', 'body': 'x', 'data': {}, 'read': false, 'createdAt': '2026-12-10T18:00:00Z'}], 'unread': 1},
     '/api/v1/gyms' => {'items': [{'id': 'g1', 'name': 'Power Zone', 'slug': 'power-zone', 'ownerUserId': uid, 'city': 'Cairo', 'currency': 'EGP', 'status': 'active', 'createdAt': '2026-12-01T10:00:00Z'}]},
     '/api/v1/gyms/g1/branches' => {'items': [{'id': 'b1', 'gymId': 'g1', 'name': 'Nasr City'}]},
+    '/api/v1/gyms/g1/offers' => {'items': [{'id': 'o1', 'name': 'Ramadan', 'code': 'RAMADAN', 'kind': 'percent', 'value': 20, 'planIds': [], 'startsOn': null, 'endsOn': null, 'maxUses': null, 'uses': 0, 'status': 'active', 'createdAt': '2026-12-01T10:00:00Z'}]},
     '/api/v1/gyms/g1/plans' => {'items': [{'id': 'pl1', 'nameEn': 'Monthly', 'nameAr': 'شهري', 'durationDays': 30, 'price': 650, 'maxFreezeDays': 7, 'visitLimit': null, 'status': 'active'}]},
     '/api/v1/gyms/g1/members' => {'items': [{'id': 'gm1', 'fullName': 'Hany Ramzy', 'phone': '+201011112222', 'homeBranchId': 'b1', 'joinCode': 'ABCD2345', 'linked': true, 'status': 'active', 'notes': '', 'createdAt': '2026-12-01T10:00:00Z', 'current': membership, 'lastCheckInAt': null}], 'nextCursor': null},
     '/api/v1/gyms/g1/members/gm1' => {'id': 'gm1', 'fullName': 'Hany Ramzy', 'phone': '+201011112222', 'homeBranchId': 'b1', 'joinCode': 'ABCD2345', 'linked': true, 'status': 'active', 'notes': '', 'createdAt': '2026-12-01T10:00:00Z', 'current': membership, 'lastCheckInAt': null, 'memberships': [membership], 'checkIns': [{'at': '2026-12-10T18:00:00Z', 'branchId': 'b1', 'result': 'ok'}], 'payments': [{'id': 'p', 'amount': 650, 'method': 'cash', 'at': '2026-12-01T10:00:00Z'}]},
@@ -273,6 +274,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('ABCD2345'), findsOneWidget);
     expect(find.text('تجميد'), findsOneWidget);
+    // Renew with an offer, part paid with a due date for the rest.
+    await t.scrollUntilVisible(find.text('تجديد'), 200, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text('تجديد'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('شهري'));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Ramadan'));
+    await t.pumpAndSettle();
+    expect(find.text('- 130 ج.م'), findsOneWidget);
+    expect(find.text('520 ج.م'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'المدفوع دلوقتي'), '300');
+    await t.pumpAndSettle();
+    expect(find.text('الباقي 220 ج.م (قسط)'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     await t.tap(find.text('الباقات').last);

@@ -386,6 +386,11 @@ export interface GymMembersTable {
   join_code: string;
   notes: Generated<string>;
   status: Generated<"active" | "banned" | "removed">;
+  gender: "male" | "female" | null;
+  birth_date: string | null;
+  emergency_phone: string | null;
+  national_id: string | null;
+  photo_path: string | null;
   created_by: string | null;
   created_at: Timestamp;
   updated_at: Timestamp;
@@ -408,6 +413,11 @@ export interface MembershipsTable {
   freeze_until: ColumnType<string | null, string | null | undefined, string | null>;
   status_reason: string | null;
   created_by: string | null;
+  list_price: NumNull;
+  discount: ColumnType<string, number | string | undefined, number | string>;
+  discount_reason: string | null;
+  offer_id: string | null;
+  balance_due_on: string | null;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -430,6 +440,58 @@ export interface GymPaymentsTable {
   method: "cash" | "card" | "wallet" | "bank_transfer" | "online";
   note: Generated<string>;
   received_by: string | null;
+  /** Set by a trigger: the gym's next receipt number. */
+  receipt_no: Generated<number>;
+  created_at: Timestamp;
+}
+export interface GymOffersTable {
+  id: Generated<string>;
+  gym_id: string;
+  name: string;
+  code: string | null;
+  kind: "percent" | "amount";
+  value: Num;
+  plan_ids: Generated<string[]>;
+  starts_on: string | null;
+  ends_on: string | null;
+  max_uses: number | null;
+  uses: Generated<number>;
+  status: Generated<"active" | "archived">;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymReceiptCountersTable {
+  gym_id: string;
+  last_no: number;
+}
+export type ExpenseCategory = "rent" | "salaries" | "utilities" | "maintenance" | "equipment" | "marketing" | "supplies" | "other";
+export interface GymExpensesTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  category: ExpenseCategory;
+  amount: Num;
+  method: "cash" | "card" | "wallet" | "bank_transfer";
+  spent_on: string;
+  note: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+  voided_at: Date | null;
+  voided_by: string | null;
+  void_reason: string | null;
+}
+export interface GymCashClosesTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  closed_by: string;
+  period_start: Date | string;
+  period_end: Date | string;
+  totals: Json;
+  expected_cash: Num;
+  counted_cash: Num;
+  difference: ColumnType<string, never, never>;
+  note: Generated<string>;
   created_at: Timestamp;
 }
 export type CheckInResult =
@@ -717,6 +779,10 @@ export interface DB {
   memberships: MembershipsTable;
   membership_events: MembershipEventsTable;
   gym_payments: GymPaymentsTable;
+  gym_offers: GymOffersTable;
+  gym_receipt_counters: GymReceiptCountersTable;
+  gym_expenses: GymExpensesTable;
+  gym_cash_closes: GymCashClosesTable;
   check_ins: CheckInsTable;
   notifications: NotificationsTable;
   coach_profiles: CoachProfilesTable;

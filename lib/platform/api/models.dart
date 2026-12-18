@@ -209,6 +209,11 @@ class MembershipInfo {
   double get price => _d(json['price'])!;
   double get amountPaid => _d(json['amountPaid'])!;
   double get due => price - amountPaid;
+  double get listPrice => _d(json['listPrice']) ?? price;
+  double get discount => _d(json['discount']) ?? 0;
+
+  /// When the rest is due (installments), if anything is left.
+  String? get balanceDueOn => json['balanceDueOn'] as String?;
   int get visitsUsed => json['visitsUsed'] as int;
   int? get visitLimit => json['visitLimit'] as int?;
   int get freezeDaysLeft => (json['maxFreezeDays'] as int) - (json['freezeDaysUsed'] as int);
@@ -272,6 +277,11 @@ class GymMember {
   List<MembershipInfo> get memberships => [for (final m in (json['memberships'] as List? ?? const [])) MembershipInfo(m as Map<String, dynamic>)];
   List<Map<String, dynamic>> get checkIns => [for (final c in (json['checkIns'] as List? ?? const [])) c as Map<String, dynamic>];
   List<Map<String, dynamic>>? get payments => json['payments'] == null ? null : [for (final p in json['payments'] as List) p as Map<String, dynamic>];
+  String? get gender => json['gender'] as String?;
+  String? get birthDate => json['birthDate'] as String?;
+  String? get emergencyPhone => json['emergencyPhone'] as String?;
+  String? get nationalId => json['nationalId'] as String?;
+  String? get notes => json['notes'] as String?;
 }
 
 class CheckInResult {

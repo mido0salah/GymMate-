@@ -8,6 +8,7 @@ import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
 import '../theme.dart';
+import 'finance.dart';
 import 'gym_admin.dart';
 import 'member_detail.dart';
 import 'my_gym_screen.dart';
@@ -72,7 +73,7 @@ class _GymDashboardState extends ConsumerState<GymDashboard> {
               ]
             : [
                 _Overview(gym: gym),
-                _Members(gym: gym),
+                _Members(gym: gym, manage: true),
                 _Scan(gym: gym, active: _tab == scanIndex),
                 _Plans(gym: gym),
                 if (owner) StaffTab(gym: gym),
@@ -234,6 +235,26 @@ class _Desk extends ConsumerWidget {
             ),
           ),
         ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BalancesScreen(gym: gym))),
+              icon: const Icon(Icons.request_quote_outlined),
+              label: Text(tr(lang, 'المستحقات', 'Balances')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CashCloseScreen(gym: gym))),
+              icon: const Icon(Icons.point_of_sale),
+              label: Text(tr(lang, 'تقفيل الخزنة', 'Close drawer')),
+            ),
+          ),
+        ]),
         Heading(tr(lang, 'آخر دخول', 'Latest entries')),
         AsyncView(
           recent,
@@ -332,6 +353,12 @@ class _Overview extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FinanceScreen(gym: gym))),
+                    icon: const Icon(Icons.insights_outlined),
+                    label: Text(tr(lang, 'الحسابات: الربح والمصروفات والمستحقات', 'Finance: profit, expenses, balances')),
+                  ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton.icon(
@@ -410,8 +437,11 @@ class _Overview extends ConsumerWidget {
 
 // -------------------------------------------------------------- members
 class _Members extends ConsumerStatefulWidget {
-  const _Members({required this.gym});
+  const _Members({required this.gym, this.manage = false});
   final GymInfo gym;
+
+  /// Owner and managers: Excel import and export.
+  final bool manage;
   @override
   ConsumerState<_Members> createState() => _MembersState();
 }
@@ -455,11 +485,25 @@ class _MembersState extends ConsumerState<_Members> {
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: TextField(
-            controller: _search,
-            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr(lang, 'اسم، موبايل أو كود', 'Name, phone or code'), border: const OutlineInputBorder()),
-            onSubmitted: (v) => setState(() => _q = v.trim()),
-          ),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _search,
+                decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr(lang, 'اسم، موبايل أو كود', 'Name, phone or code'), border: const OutlineInputBorder()),
+                onSubmitted: (v) => setState(() => _q = v.trim()),
+              ),
+            ),
+            if (widget.manage)
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.table_view_outlined),
+                tooltip: 'Excel',
+                onSelected: (v) => v == 'import' ? importMembers(context, ref, widget.gym) : exportMembers(context, ref, widget.gym),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'import', child: Text(tr(lang, 'استيراد أعضاء من Excel', 'Import members from Excel'))),
+                  PopupMenuItem(value: 'export', child: Text(tr(lang, 'تصدير الأعضاء Excel', 'Export members to Excel'))),
+                ],
+              ),
+          ]),
         ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -497,7 +541,7 @@ class _MembersState extends ConsumerState<_Members> {
                           ]),
                           subtitle: Text(cur == null
                               ? tr(lang, 'مفيش اشتراك', 'No membership')
-                              : '${cur.planName(lang)} · ${membershipStatusName(cur.status, lang)}${cur.status == 'active' ? ' · ${tr(lang, 'فاضل ${cur.daysLeft} يوم', '${cur.daysLeft}d left')}' : ''}'),
+                              : '${cur.planName(lang)} · ${membershipStatusName(cur.status, lang)}${cur.status == 'active' ? ' · ${tr(lang, 'فاضل ${cur.daysLeft} يوم', '${cur.daysLeft}d left')}' : ''}${cur.due > 0 ? ' · ${tr(lang, 'عليه ${money(cur.due, widget.gym.currency)}', 'owes ${money(cur.due, widget.gym.currency)}')}' : ''}'),
                           trailing: cur == null ? null : Icon(Icons.circle, size: 12, color: membershipStatusColor(cur.status, Theme.of(context).colorScheme)),
                           onTap: () async {
                             await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MemberDetail(gym: widget.gym, memberId: m.id)));
@@ -524,44 +568,43 @@ class AddMemberScreen extends ConsumerStatefulWidget {
 class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  final _paid = TextEditingController();
-  String? _planId;
-  String _method = 'cash';
+  final _emergency = TextEditingController();
+  final _nid = TextEditingController();
+  String? _gender, _birth;
   bool _busy = false;
 
   @override
   void dispose() {
-    _name.dispose();
-    _phone.dispose();
-    _paid.dispose();
+    for (final c in [_name, _phone, _emergency, _nid]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  String? _normalPhone(String v) {
-    final d = v.replaceAll(RegExp(r'[\s-]'), '');
-    if (d.isEmpty) return null;
-    if (RegExp(r'^01\d{9}$').hasMatch(d)) return '+2$d';
-    if (RegExp(r'^\+\d{8,15}$').hasMatch(d)) return d;
-    return 'bad';
-  }
-
-  Future<void> _save(List<Plan> plans) async {
+  /// Saves the member, then (optionally) goes straight to selling a plan.
+  Future<void> _save({required bool sell}) async {
     final lang = ref.read(langProvider);
-    final phone = _normalPhone(_phone.text);
-    if (_name.text.trim().length < 2 || phone == 'bad') {
-      toast(context, tr(lang, 'اكتب الاسم ورقم موبايل صحيح (01xxxxxxxxx)', 'Enter a name and a valid mobile (01xxxxxxxxx)'));
+    final phone = normalPhone(_phone.text), emergency = normalPhone(_emergency.text);
+    final nid = _nid.text.trim();
+    if (_name.text.trim().length < 2 || phone == 'bad' || emergency == 'bad' || (nid.isNotEmpty && !RegExp(r'^\d{14}$').hasMatch(nid))) {
+      toast(context, tr(lang, 'اكتب الاسم ورقم موبايل صحيح (01xxxxxxxxx)، والرقم القومي ١٤ رقم', 'Enter a name and a valid mobile (01xxxxxxxxx); national ID is 14 digits'));
       return;
     }
-    final plan = plans.where((p) => p.id == _planId).firstOrNull;
-    final paid = double.tryParse(_paid.text.replaceAll(',', '.')) ?? plan?.price ?? 0;
     setState(() => _busy = true);
     try {
       final r = await ref.read(apiProvider).post('/gyms/${widget.gym.id}/members', {
         'fullName': _name.text.trim(),
         'phone': phone,
-        if (plan != null) 'membership': {'planId': plan.id, 'amountPaid': paid, 'method': _method},
+        'emergencyPhone': ?emergency,
+        if (nid.isNotEmpty) 'nationalId': nid,
+        'gender': ?_gender,
+        'birthDate': ?_birth,
       }) as Map;
-      if (mounted) Navigator.of(context).pop(r['id'] as String);
+      final id = r['id'] as String;
+      if (sell && mounted) {
+        await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => SaleScreen(gym: widget.gym, memberId: id, memberName: _name.text.trim())));
+      }
+      if (mounted) Navigator.of(context).pop(id);
     } catch (e) {
       if (mounted) showError(context, ref, e);
     } finally {
@@ -574,54 +617,28 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
     final lang = ref.watch(langProvider);
     return Scaffold(
       appBar: AppBar(title: Text(tr(lang, 'عضو جديد', 'New member'))),
-      body: AsyncView(
-        ref.watch(plansProvider(widget.gym.id)),
-        builder: (plans) {
-          final plan = plans.where((p) => p.id == _planId).firstOrNull;
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            TextField(controller: _name, decoration: InputDecoration(labelText: tr(lang, 'الاسم', 'Name'), border: const OutlineInputBorder())),
-            const SizedBox(height: 12),
-            TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr(lang, 'الموبايل', 'Mobile'), hintText: '01xxxxxxxxx', border: const OutlineInputBorder())),
-            SectionTitle(tr(lang, 'الباقة', 'Plan')),
-            RadioGroup<String?>(
-              groupValue: _planId,
-              onChanged: (v) => setState(() {
-                _planId = v;
-                _paid.text = plans.where((p) => p.id == v).firstOrNull?.price.toStringAsFixed(0) ?? '';
-              }),
-              child: Column(children: [
-                RadioListTile<String?>(value: null, title: Text(tr(lang, 'من غير باقة دلوقتي', 'No plan for now'))),
-                for (final p in plans)
-                  RadioListTile<String?>(
-                    value: p.id,
-                    title: Text(p.name(lang)),
-                    subtitle: Text('${money(p.price, widget.gym.currency)} · ${tr(lang, '${p.durationDays} يوم', '${p.durationDays} days')}${p.visitLimit != null ? ' · ${tr(lang, '${p.visitLimit} زيارة', '${p.visitLimit} visits')}' : ''}'),
-                  ),
-              ]),
-            ),
-            if (plan != null) ...[
-              const SizedBox(height: 8),
-              TextField(
-                controller: _paid,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: tr(lang, 'المدفوع', 'Paid now'), helperText: tr(lang, 'لو أقل من السعر، الاشتراك يبدأ لما يكمّل', 'If less than the price, it starts once paid in full'), border: const OutlineInputBorder()),
-              ),
-              const SizedBox(height: 8),
-              SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(value: 'cash', label: Text(tr(lang, 'كاش', 'Cash'))),
-                  ButtonSegment(value: 'card', label: Text(tr(lang, 'فيزا', 'Card'))),
-                  ButtonSegment(value: 'wallet', label: Text(tr(lang, 'محفظة', 'Wallet'))),
-                ],
-                selected: {_method},
-                onSelectionChanged: (s) => setState(() => _method = s.first),
-              ),
-            ],
-            const SizedBox(height: 20),
-            FilledButton(onPressed: _busy ? null : () => _save(plans), child: Text(tr(lang, 'حفظ', 'Save'))),
-          ]);
-        },
-      ),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        MemberFields(
+          lang: lang,
+          name: _name,
+          phone: _phone,
+          emergency: _emergency,
+          nationalId: _nid,
+          gender: _gender,
+          birthDate: _birth,
+          onGender: (v) => setState(() => _gender = v),
+          onBirthDate: (v) => setState(() => _birth = v),
+        ),
+        const SizedBox(height: 20),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          onPressed: _busy ? null : () => _save(sell: true),
+          icon: const Icon(Icons.sell_outlined),
+          label: Text(tr(lang, 'حفظ وبيع باقة', 'Save and sell a plan')),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: _busy ? null : () => _save(sell: false), child: Text(tr(lang, 'حفظ من غير باقة', 'Save without a plan'))),
+      ]),
     );
   }
 }

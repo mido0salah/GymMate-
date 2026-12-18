@@ -29,7 +29,7 @@ export const myGymRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> = 
     for (const m of members) {
       const ms = await db.selectFrom("memberships as m").innerJoin("membership_plans as p", "p.id", "m.plan_id")
         .select(["m.id", "m.plan_id", "p.name_en", "p.name_ar", "m.status", "m.starts_on", "m.ends_on", "m.price", "m.amount_paid", "m.visits_used", "m.visit_limit",
-          "m.max_freeze_days", "m.freeze_days_used", "m.frozen_on", "m.freeze_until"])
+          "m.max_freeze_days", "m.freeze_days_used", "m.frozen_on", "m.freeze_until", "m.list_price", "m.discount", "m.balance_due_on"])
         .where("m.member_id", "=", m.id).orderBy("m.starts_on", "desc").limit(3).execute();
       const current = ms.find((x) => ["active", "frozen", "suspended"].includes(x.status)) ?? ms.find((x) => x.status !== "pending") ?? null;
       const upcoming = ms.find((x) => x.status === "pending") ?? null;

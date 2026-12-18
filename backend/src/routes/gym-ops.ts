@@ -31,20 +31,50 @@ export const MembershipOut = z.object({
   id: z.string(), planId: z.string(), planNameEn: z.string(), planNameAr: z.string(), status: z.string(), startsOn: z.string(), endsOn: z.string(),
   daysLeft: z.number(), price: z.number(), amountPaid: z.number(), visitsUsed: z.number(), visitLimit: z.number().nullable(),
   maxFreezeDays: z.number(), freezeDaysUsed: z.number(), frozenOn: z.string().nullable(), freezeUntil: z.string().nullable(),
+  /** Plan price at sale; `price` is that minus `discount`. */
+  listPrice: z.number(), discount: z.number(),
+  /** Left to pay, and when it's due (installments). */
+  balance: z.number(), balanceDueOn: z.string().nullable(),
 });
 type MembershipRow = {
   id: string; plan_id: string; name_en: string; name_ar: string; status: string; starts_on: string; ends_on: string; price: string; amount_paid: string;
   visits_used: number; visit_limit: number | null; max_freeze_days: number; freeze_days_used: number; frozen_on: string | null; freeze_until: string | null;
+  list_price: string | null; discount: string; balance_due_on: string | null;
 };
 export const toMembership = (m: MembershipRow, today: string) => ({
   id: m.id, planId: m.plan_id, planNameEn: m.name_en, planNameAr: m.name_ar, status: m.status, startsOn: m.starts_on, endsOn: m.ends_on,
   daysLeft: Math.max(0, daysBetween(today, m.ends_on) + 1), price: Number(m.price), amountPaid: Number(m.amount_paid), visitsUsed: m.visits_used,
   visitLimit: m.visit_limit, maxFreezeDays: m.max_freeze_days, freezeDaysUsed: m.freeze_days_used, frozenOn: m.frozen_on, freezeUntil: m.freeze_until,
+  listPrice: Number(m.list_price ?? m.price), discount: Number(m.discount), balance: Math.max(0, Math.round((Number(m.price) - Number(m.amount_paid)) * 100) / 100),
+  balanceDueOn: Number(m.amount_paid) < Number(m.price) ? m.balance_due_on : null,
 });
 
 const MemberOut = z.object({
   id: z.string(), fullName: z.string(), phone: z.string().nullable(), homeBranchId: z.string().nullable(), joinCode: z.string(), linked: z.boolean(),
   status: z.string(), notes: z.string(), createdAt: z.date(), current: MembershipOut.nullable(), lastCheckInAt: z.date().nullable(),
+  gender: z.enum(["male", "female"]).nullable(), birthDate: z.string().nullable(), emergencyPhone: z.string().nullable(), nationalId: z.string().nullable(),
+});
+
+const Phone = z.string().regex(/^\+\d{8,15}$/);
+/** Extra member details, all optional. */
+const MemberDetails = z.object({
+  gender: z.enum(["male", "female"]).nullable(),
+  birthDate: DateStr.nullable(),
+  emergencyPhone: Phone.nullable(),
+  nationalId: z.string().regex(/^\d{14}$/).nullable(),
+}).partial();
+const detailsToRow = (b: z.infer<typeof MemberDetails>) => ({
+  ...(b.gender !== undefined && { gender: b.gender }), ...(b.birthDate !== undefined && { birth_date: b.birthDate }),
+  ...(b.emergencyPhone !== undefined && { emergency_phone: b.emergencyPhone }), ...(b.nationalId !== undefined && { national_id: b.nationalId }),
+});
+
+/** How a plan is sold: price changes (offer or discount) and installments. */
+const SaleTerms = z.object({
+  discount: Money.optional(),
+  discountReason: z.string().trim().max(200).optional(),
+  offerId: Uuid.optional(),
+  offerCode: z.string().trim().min(3).max(20).optional(),
+  dueOn: DateStr.optional(),
 });
 
 const CheckInOut = z.object({
@@ -70,7 +100,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
       .selectFrom("memberships as m")
       .innerJoin("membership_plans as p", "p.id", "m.plan_id")
       .select(["m.id", "m.plan_id", "p.name_en", "p.name_ar", "m.status", "m.starts_on", "m.ends_on", "m.price", "m.amount_paid", "m.visits_used",
-        "m.visit_limit", "m.max_freeze_days", "m.freeze_days_used", "m.frozen_on", "m.freeze_until", "m.member_id"]);
+        "m.visit_limit", "m.max_freeze_days", "m.freeze_days_used", "m.frozen_on", "m.freeze_until", "m.member_id", "m.list_price", "m.discount", "m.balance_due_on"]);
 
   const currentFor = async (memberIds: string[]) => {
     if (!memberIds.length) return new Map<string, MembershipRow>();
@@ -85,17 +115,21 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
   };
 
   const toMember = (
-    m: { id: string; full_name: string; phone: string | null; home_branch_id: string | null; join_code: string; user_id: string | null; status: string; notes: string; created_at: Date; last_check_in: Date | null },
+    m: {
+      id: string; full_name: string; phone: string | null; home_branch_id: string | null; join_code: string; user_id: string | null; status: string; notes: string; created_at: Date; last_check_in: Date | null;
+      gender: "male" | "female" | null; birth_date: string | null; emergency_phone: string | null; national_id: string | null;
+    },
     cur: MembershipRow | undefined,
   ) => ({
     id: m.id, fullName: m.full_name, phone: m.phone, homeBranchId: m.home_branch_id, joinCode: m.join_code, linked: m.user_id !== null, status: m.status,
     notes: m.notes, createdAt: m.created_at, current: cur ? toMembership(cur, today()) : null, lastCheckInAt: m.last_check_in,
+    gender: m.gender, birthDate: m.birth_date, emergencyPhone: m.emergency_phone, nationalId: m.national_id,
   });
 
   const memberBase = (gymId: string) =>
     db
       .selectFrom("gym_members as gm")
-      .select(["gm.id", "gm.full_name", "gm.phone", "gm.home_branch_id", "gm.join_code", "gm.user_id", "gm.status", "gm.notes", "gm.created_at"])
+      .select(["gm.id", "gm.full_name", "gm.phone", "gm.home_branch_id", "gm.join_code", "gm.user_id", "gm.status", "gm.notes", "gm.created_at", "gm.gender", "gm.birth_date", "gm.emergency_phone", "gm.national_id"])
       .select((eb) =>
         eb.selectFrom("check_ins as c").select((e) => e.fn.max("c.created_at").as("x")).whereRef("c.member_id", "=", "gm.id").where("c.result", "=", "ok").as("last_check_in"),
       )
@@ -216,14 +250,14 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
       schema: {
         tags: ["gym members"], summary: "Add a member, optionally selling a plan in the same step",
         params: GymParams,
-        body: z.object({
+        body: MemberDetails.extend({
           fullName: z.string().trim().min(2).max(80),
-          phone: z.string().regex(/^\+\d{8,15}$/).nullable().default(null),
+          phone: Phone.nullable().default(null),
           homeBranchId: Uuid.nullable().default(null),
           notes: z.string().max(1000).default(""),
-          membership: z.object({ planId: Uuid, startsOn: DateStr.optional(), amountPaid: Money, method: PayMethod.default("cash") }).optional(),
+          membership: SaleTerms.extend({ planId: Uuid, startsOn: DateStr.optional(), amountPaid: Money, method: PayMethod.default("cash") }).optional(),
         }),
-        response: { 201: MemberOut, ...errorResponses },
+        response: { 201: MemberOut.extend({ paymentId: z.string().nullable() }), ...errorResponses },
       },
     },
     async (req, reply) => {
@@ -232,20 +266,24 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
       if (req.body.membership) {
         req.authz.requireScope("membership.write", gymId);
         if (req.body.membership.amountPaid > 0) req.authz.requireScope("payment.record", gymId);
+        if (req.body.membership.discount) req.authz.requireScope("discount.give", gymId);
       }
       await gymOf(gymId);
       const b = req.body;
-      const id = await db.transaction().execute(async (tx) => {
+      const { id, paymentId } = await db.transaction().execute(async (tx) => {
         const m = await tx.insertInto("gym_members").values({
           gym_id: gymId, full_name: b.fullName, phone: b.phone, home_branch_id: b.homeBranchId, notes: b.notes, join_code: joinCode(randomBytes), created_by: req.user.id,
+          ...detailsToRow(b),
         }).returning("id").executeTakeFirstOrThrow();
+        let paymentId: string | null = null;
         if (b.membership) {
-          await createMembership(tx, { gymId, memberId: m.id, ...b.membership, branchId: b.homeBranchId, actorUserId: req.user.id, today: today() });
+          const r = await createMembership(tx, { gymId, memberId: m.id, ...b.membership, branchId: b.homeBranchId, actorUserId: req.user.id, today: today() });
+          paymentId = r.paymentId;
         }
         await audit(tx, req.auditCtx, { action: "member.created", entityType: "gym_member", entityId: m.id, gymId, after: { fullName: b.fullName, phone: b.phone } });
-        return m.id;
+        return { id: m.id, paymentId };
       });
-      return reply.code(201).send(await loadMember(gymId, id));
+      return reply.code(201).send({ ...(await loadMember(gymId, id)), paymentId });
     },
   );
 
@@ -258,7 +296,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
           200: MemberOut.extend({
             memberships: z.array(MembershipOut),
             checkIns: z.array(z.object({ at: z.date(), branchId: z.string(), result: z.string() })),
-            payments: z.array(z.object({ id: z.string(), amount: z.number(), method: z.string(), at: z.date() })).nullable(),
+            payments: z.array(z.object({ id: z.string(), receiptNo: z.number().nullable(), amount: z.number(), method: z.string(), at: z.date() })).nullable(),
           }),
           ...errorResponses,
         },
@@ -273,8 +311,8 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
       const checkIns = (await db.selectFrom("check_ins").select(["created_at", "branch_id", "result"]).where("member_id", "=", memberId).orderBy("created_at", "desc").limit(30).execute())
         .map((c) => ({ at: c.created_at, branchId: c.branch_id, result: c.result }));
       const payments = req.authz.scopeIn("revenue.read", gymId)
-        ? (await db.selectFrom("gym_payments").select(["id", "amount", "method", "created_at"]).where("member_id", "=", memberId).orderBy("created_at", "desc").limit(24).execute())
-            .map((p) => ({ id: p.id, amount: Number(p.amount), method: p.method, at: p.created_at }))
+        ? (await db.selectFrom("gym_payments").select(["id", "receipt_no", "amount", "method", "created_at"]).where("member_id", "=", memberId).orderBy("created_at", "desc").limit(24).execute())
+            .map((p) => ({ id: p.id, receiptNo: p.receipt_no, amount: Number(p.amount), method: p.method, at: p.created_at }))
         : null;
       return { ...m, memberships, checkIns, payments };
     },
@@ -285,8 +323,8 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
     {
       schema: {
         tags: ["gym members"], params: z.object({ gymId: Uuid, memberId: Uuid }),
-        body: z.object({
-          fullName: z.string().trim().min(2).max(80), phone: z.string().regex(/^\+\d{8,15}$/).nullable(), homeBranchId: Uuid.nullable(),
+        body: MemberDetails.extend({
+          fullName: z.string().trim().min(2).max(80), phone: Phone.nullable(), homeBranchId: Uuid.nullable(),
           notes: z.string().max(1000), status: z.enum(["active", "banned", "removed"]),
         }).partial().strict(),
         response: { 200: MemberOut, ...errorResponses },
@@ -303,7 +341,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
         await tx.updateTable("gym_members").set({
           ...(b.fullName !== undefined && { full_name: b.fullName }), ...(b.phone !== undefined && { phone: b.phone }),
           ...(b.homeBranchId !== undefined && { home_branch_id: b.homeBranchId }), ...(b.notes !== undefined && { notes: b.notes }),
-          ...(b.status !== undefined && { status: b.status }),
+          ...(b.status !== undefined && { status: b.status }), ...detailsToRow(b),
         }).where("id", "=", memberId).execute();
         await audit(tx, req.auditCtx, { action: b.status && b.status !== before.status ? `member.${b.status}` : "member.updated", entityType: "gym_member", entityId: memberId, gymId, before: { status: before.status, fullName: before.full_name }, after: b });
       });
@@ -319,25 +357,29 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
       schema: {
         tags: ["memberships"], summary: "Sell or renew a plan. With one running, the new one starts the day after it ends.",
         params: z.object({ gymId: Uuid, memberId: Uuid }),
-        body: z.object({ planId: Uuid, startsOn: DateStr.optional(), amountPaid: Money, method: PayMethod.default("cash"), branchId: Uuid.nullable().default(null) }),
-        response: { 201: MembershipOut, ...errorResponses },
+        body: SaleTerms.extend({ planId: Uuid, startsOn: DateStr.optional(), amountPaid: Money, method: PayMethod.default("cash"), branchId: Uuid.nullable().default(null) }),
+        response: { 201: MembershipOut.extend({ paymentId: z.string().nullable() }), ...errorResponses },
       },
     },
     async (req, reply) => {
       const { gymId, memberId } = req.params;
       req.authz.requireScope("membership.write", gymId);
       if (req.body.amountPaid > 0) req.authz.requireScope("payment.record", gymId);
+      if (req.body.discount) req.authz.requireScope("discount.give", gymId);
       const m = await loadMember(gymId, memberId);
       if (m.status !== "active") throw conflict(`This member is ${m.status}`);
       const t = today();
       if (req.body.startsOn && (req.body.startsOn < addDays(t, -7) || req.body.startsOn > addDays(t, 90))) throw badRequest("Start date must be within a week back and 90 days ahead");
       const row = await db.transaction().execute(async (tx) => {
         const r = await createMembership(tx, { gymId, memberId, ...req.body, actorUserId: req.user.id, today: t });
-        await audit(tx, req.auditCtx, { action: "membership.sold", entityType: "membership", entityId: r.id, gymId, after: { planId: r.plan_id, status: r.status, amountPaid: req.body.amountPaid } });
+        await audit(tx, req.auditCtx, {
+          action: "membership.sold", entityType: "membership", entityId: r.id, gymId,
+          after: { planId: r.plan_id, status: r.status, amountPaid: req.body.amountPaid, discount: Number(r.discount), offerId: r.offer_id, dueOn: r.balance_due_on },
+        });
         return r;
       });
       const out = await membershipQuery().where("m.id", "=", row.id).executeTakeFirstOrThrow();
-      return reply.code(201).send(toMembership(out, t));
+      return reply.code(201).send({ ...toMembership(out, t), paymentId: row.paymentId });
     },
   );
 
@@ -424,24 +466,33 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
     {
       schema: {
         tags: ["memberships"], summary: "Record a payment; a fully paid pending membership starts when it's due",
-        params: MParams, body: z.object({ amount: Money.min(0.01), method: PayMethod, note: z.string().max(300).default(""), branchId: Uuid.nullable().default(null) }),
-        response: { 200: MembershipOut, ...errorResponses },
+        params: MParams,
+        body: z.object({
+          amount: Money.min(0.01), method: PayMethod, note: z.string().max(300).default(""), branchId: Uuid.nullable().default(null),
+          /** When something is still left after this payment: the next due date. */
+          nextDueOn: DateStr.optional(),
+        }),
+        response: { 200: MembershipOut.extend({ paymentId: z.string() }), ...errorResponses },
       },
     },
     async (req) => {
       req.authz.requireScope("payment.record", req.params.gymId);
-      return change(req, "payment.recorded", async (m, tx) => {
+      let paymentId = "";
+      const out = await change(req, "payment.recorded", async (m, tx) => {
         const paid = Number(m.amount_paid) + req.body.amount;
         if (paid > Number(m.price) + 0.001) throw conflict(`Only ${(Number(m.price) - Number(m.amount_paid)).toFixed(2)} is left to pay`);
         if (["cancelled", "expired"].includes(m.status)) throw conflict(`This membership is ${m.status}`);
-        await tx.insertInto("gym_payments").values({
+        if (req.body.nextDueOn && (paid >= Number(m.price) || req.body.nextDueOn < today())) throw badRequest("The next due date must be in the future, with something left to pay");
+        const p = await tx.insertInto("gym_payments").values({
           gym_id: req.params.gymId, branch_id: req.body.branchId, membership_id: m.id, member_id: m.member_id, amount: req.body.amount, method: req.body.method,
           note: req.body.note, received_by: req.user.id,
-        }).execute();
+        }).returning("id").executeTakeFirstOrThrow();
+        paymentId = p.id;
         const running = await tx.selectFrom("memberships").select("id").where("member_id", "=", m.member_id).where("status", "in", ["active", "frozen"]).executeTakeFirst();
         const start = m.status === "pending" && paid >= Number(m.price) && m.starts_on <= today() && !running;
-        return { amount_paid: paid, ...(start && { status: "active", status_reason: "paid" }) };
+        return { amount_paid: paid, ...(req.body.nextDueOn && { balance_due_on: req.body.nextDueOn }), ...(start && { status: "active", status_reason: "paid" }) };
       });
+      return { ...out, paymentId };
     },
   );
 
