@@ -362,6 +362,48 @@ export interface CoachLibraryProgramsTable {
   updated_at: Timestamp;
 }
 
+export interface CoachMealPlansTable {
+  id: Generated<string>;
+  coach_client_id: string;
+  coach_user_id: string;
+  client_user_id: string;
+  title: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  water_l: NumNull;
+  notes: Generated<string>;
+  meals: Json;
+  is_active: Generated<boolean>;
+  version: Generated<number>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface MealPlanChecksTable {
+  plan_id: string;
+  on_date: DateStr;
+  meal_index: number;
+  created_at: Timestamp;
+}
+
+export interface CoachLibraryMealPlansTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  title: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  water_l: NumNull;
+  notes: Generated<string>;
+  meals: Json;
+  times_assigned: Generated<number>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface CoachCheckinsTable {
   id: Generated<string>;
   coach_client_id: string;
@@ -832,6 +874,9 @@ export interface DB {
   coach_client_notes: CoachClientNotesTable;
   coach_client_payments: CoachClientPaymentsTable;
   coach_library_programs: CoachLibraryProgramsTable;
+  coach_meal_plans: CoachMealPlansTable;
+  meal_plan_checks: MealPlanChecksTable;
+  coach_library_meal_plans: CoachLibraryMealPlansTable;
   conversations: ConversationsTable;
   conversation_members: ConversationMembersTable;
   messages: MessagesTable;

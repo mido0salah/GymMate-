@@ -123,6 +123,8 @@ export async function exportData(db: Kysely<DB>, userId: string) {
     progressPhotos: strip(await q("progress_photos", "user_id"), "storage_path"),
     formSessions: await q("form_sessions", "user_id"),
     aiMealPlans: await q("ai_meal_plans", "user_id"),
+    coachMealPlans: await q("coach_meal_plans", "client_user_id"),
+    mealChecks: await sql<Record<string, unknown>>`SELECT c.* FROM meal_plan_checks c JOIN coach_meal_plans p ON p.id = c.plan_id WHERE p.client_user_id = ${userId} ORDER BY 1, 2`.execute(db).then((r) => r.rows),
     aiUsage: await db.selectFrom("ai_requests").select(["feature", "status", "created_at"]).where("user_id", "=", userId).orderBy("created_at").execute(),
     coaching: await db.selectFrom("coach_clients").selectAll().where((eb) => eb.or([eb("client_user_id", "=", userId), eb("coach_user_id", "=", userId)])).execute(),
     messagesSent: strip(await q("messages", "sender_id"), "client_id"),

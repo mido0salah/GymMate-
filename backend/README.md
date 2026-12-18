@@ -63,6 +63,13 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - **Program library:** `/coach/library` keeps programs to reuse. `POST /coach/library/{id}/assign` gives one to many active clients at once (it becomes each one's current plan); `POST /coach/clients/{id}/programs/{programId}/save-to-library` copies a client's program in.
 - **Group message:** `POST /coach/broadcast` sends one message into each active client's own chat (all, a tag, or a list), with push notifications.
 
+## Coach nutrition (coach part 2)
+
+- **Meal plans for a client:** `POST /coach/clients/{id}/meal-plans` (daily kcal and macro targets, water, notes, up to 12 meals of foods with grams and macros) becomes the client's current plan; `PUT .../{planId}` updates it (version goes up). Item macros are stored as sent, so a plan never changes when the app's food list does. `GET /coach/clients/{id}/basics` gives sex, age, height, latest weight, goal and activity so the app can calculate targets.
+- **Ticks and adherence:** the member reads `GET /me/meal-plan` and ticks meals with `PUT /me/meal-plan/checks/{date}` (today and the 6 days before). The coach sees 14 days of ticks with the plan, and the roster shows each client's 7-day nutrition adherence. Today counts only once something is ticked.
+- **Library:** `/coach/meal-library` keeps reusable plans; `POST /coach/meal-library/{id}/assign` gives one to many active clients; a client's plan can be copied in with `.../save-to-library`.
+- Ending the coaching hides the plan from the member; it stays in their data export.
+
 ## Gym system (phase 4)
 - Plans, members, memberships (sell, renew, freeze, unfreeze, cancel, suspend), payments (append-only) and check-ins (append-only, every result recorded).
 - Members link the app with an 8-character join code, then show a signed entry QR that rotates every 30 seconds (`QR_SECRET`). The desk scans it, or the member scans the branch code (`GMB1...`) from inside the gym radius.

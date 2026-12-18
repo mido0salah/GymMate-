@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/nutrition/nutrition_screen.dart';
+import '../coach/coach_nutrition.dart';
 import '../ai/ai_screens.dart';
 import '../member/gyms_screen.dart';
 import '../member/member_home.dart';
@@ -39,7 +40,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final pages = [
       MemberHome(onSeeGyms: () => setState(() => _index = 3), onTrain: () => setState(() => _index = 1)),
       const TrainTab(),
-      const Column(children: [AiNutritionCard(), Expanded(child: NutritionScreen())]),
+      const Column(children: [CoachMealPlanCard(), AiNutritionCard(), Expanded(child: NutritionScreen())]),
       const GymsScreen(),
       const ProfileTab(),
     ];

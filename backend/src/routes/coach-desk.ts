@@ -10,6 +10,7 @@ import { addDays, daysBetween, localDate } from "../services/memberships.js";
 import { weekStartSaturday } from "../services/coaching.js";
 import { ProgramIn, ProgramOut, loadProgram, writeProgramDays } from "./programs.js";
 import { visibleExercises } from "./exercises.js";
+import { nutritionAdherence } from "./coach-nutrition.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
 // The coach's daily command center: today's numbers and who needs attention,
@@ -38,6 +39,7 @@ const RosterItem = z.object({
   lastCheckinWeek: z.string().nullable(), checkinWaitingId: z.string().nullable(),
   weightKg: z.number().nullable(), weightChange30d: z.number().nullable(),
   paidUntil: z.string().nullable(), daysLeft: z.number().nullable(), unread: z.number(),
+  mealPlanTitle: z.string().nullable(), nutritionPct: z.number().nullable(),
   reasons: z.array(z.enum(REASONS)),
 });
 type Roster = z.infer<typeof RosterItem>;
@@ -107,7 +109,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
     const linkIds = links.map((l) => l.id);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000);
 
-    const [workouts, programs, checkins, weights, paidApp, paidOff, unread] = await Promise.all([
+    const [workouts, programs, checkins, weights, paidApp, paidOff, unread, nutrition] = await Promise.all([
       db
         .selectFrom("workout_sessions")
         .select(["user_id"])
@@ -164,6 +166,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
         .whereRef("m.created_at", ">", "me.last_read_at")
         .groupBy("c.coach_client_id")
         .execute(),
+      nutritionAdherence(db, coachId, clientIds),
     ]);
 
     const lastWeek = addDays(weekStartSaturday(new Date(`${today}T12:00:00Z`)), -7);
@@ -200,7 +203,8 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
         programTitleEn: prog?.title_en ?? null, programTitleAr: prog?.title_ar ?? null,
         lastCheckinWeek: mine[0]?.week_start ?? null, checkinWaitingId: waiting?.id ?? null,
         weightKg: latest ? Number(latest.kg) : null, weightChange30d: latest && base ? round2(Number(latest.kg) - Number(base.kg)) : null,
-        paidUntil, daysLeft, unread: Number(unread.find((x) => x.coach_client_id === l.id)?.n ?? 0), reasons,
+        paidUntil, daysLeft, unread: Number(unread.find((x) => x.coach_client_id === l.id)?.n ?? 0),
+        mealPlanTitle: nutrition.get(l.client_user_id)?.title ?? null, nutritionPct: nutrition.get(l.client_user_id)?.pct ?? null, reasons,
       };
     });
   };
