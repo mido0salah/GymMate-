@@ -1,10 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../api/models.dart';
 import '../coach/coach_dashboard.dart';
+import '../coach/coach_desk.dart';
 import '../gym/gym_dashboard.dart';
-import '../payments/payments.dart' show egp;
 import '../screens/home_shell.dart';
 import '../screens/profile_tab.dart';
 import '../state.dart';
@@ -74,7 +73,7 @@ class CoachHome extends ConsumerWidget {
     final profile = ref.watch(myCoachProfileProvider);
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(coachClientsProvider);
+        refreshCoachDesk(ref);
         ref.invalidate(walletProvider('coach'));
         ref.invalidate(conversationsProvider);
       },
@@ -96,76 +95,9 @@ class CoachHome extends ConsumerWidget {
               FilledButton(onPressed: onClients, child: Text(tr(lang, 'ابدأ', 'Start'))),
             ]),
           )
-        else ...[
-          _Earnings(lang: lang),
-          const SizedBox(height: 10),
-          AsyncView(
-            ref.watch(coachClientsProvider),
-            onRetry: () => ref.invalidate(coachClientsProvider),
-            builder: (links) {
-              final pending = links.where((l) => l.status == 'pending').toList();
-              final active = links.where((l) => l.status == 'active').toList();
-              final unread = ref.watch(unreadCountProvider);
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Row(children: [
-                  Expanded(child: Metric(tr(lang, 'عملاء نشطين', 'Active clients'), '${active.length}', note: tr(lang, '${active.where((l) => l.mode == 'in_gym').length} في جيمات', '${active.where((l) => l.mode == 'in_gym').length} in gyms'))),
-                  const SizedBox(width: 10),
-                  Expanded(child: Metric(tr(lang, 'طلبات', 'Requests'), '${pending.length}', note: pending.isEmpty ? null : tr(lang, 'رد عليهم', 'reply'), noteColor: GM.warn)),
-                  const SizedBox(width: 10),
-                  Expanded(child: Metric(tr(lang, 'رسايل', 'Messages'), '$unread', note: unread == 0 ? null : tr(lang, 'مش مقروءة', 'unread'), noteColor: GM.warn)),
-                ]),
-                Heading(tr(lang, 'طلبات جديدة', 'New requests'), action: tr(lang, 'الكل', 'All'), onAction: onClients),
-                if (pending.isEmpty) Text(tr(lang, 'مفيش طلبات جديدة', 'No new requests'), style: const TextStyle(color: GM.muted)),
-                for (final l in pending.take(3)) _ClientRow(link: l, onTap: onClients),
-                Heading(tr(lang, 'عملائك', 'Your clients'), action: tr(lang, 'الكل', 'All'), onAction: onClients),
-                if (active.isEmpty) Text(tr(lang, 'ادعي أول عميل من "عملائي"', 'Invite your first client from "Clients"'), style: const TextStyle(color: GM.muted)),
-                for (final l in active.take(4)) _ClientRow(link: l, onTap: onClients),
-              ]);
-            },
-          ),
-        ],
+        else
+          CoachToday(onClients: onClients),
       ]),
     );
   }
-}
-
-class _Earnings extends ConsumerWidget {
-  const _Earnings({required this.lang});
-  final String lang;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final w = ref.watch(walletProvider('coach')).value;
-    return Panel(
-      border: GM.border,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(tr(lang, 'أرباحك (بعد عمولة GymMate 15%)', 'Your earnings (after the 15% GymMate fee)'), style: const TextStyle(color: GM.muted, fontSize: 13)),
-        Text(egp(w?.lifetimeSales ?? 0, lang), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: GM.accent)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 8, runSpacing: 6, children: [
-          Pill(tr(lang, 'متاح للسحب ${egp(w?.available ?? 0, lang)}', 'Available ${egp(w?.available ?? 0, lang)}')),
-          if ((w?.pending ?? 0) > 0) Pill(tr(lang, 'معلّق ${egp(w!.pending, lang)}', 'Pending ${egp(w.pending, lang)}'), fg: GM.warn, bg: GM.warnBg),
-        ]),
-      ]),
-    );
-  }
-}
-
-class _ClientRow extends StatelessWidget {
-  const _ClientRow({required this.link, required this.onTap});
-  final CoachLink link;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          onTap: onTap,
-          child: Row(children: [
-            CircleAvatar(backgroundColor: GM.surfaceHigh, child: Text(link.otherName.characters.firstOrNull ?? '?')),
-            const SizedBox(width: 12),
-            Expanded(child: Text(link.otherName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-            const Icon(Icons.chevron_left, color: GM.faint),
-          ]),
-        ),
-      );
 }

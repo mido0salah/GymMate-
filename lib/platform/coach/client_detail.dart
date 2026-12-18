@@ -7,6 +7,7 @@ import '../screens/checkin_screen.dart';
 import '../screens/progress_screen.dart';
 import '../state.dart';
 import '../ui.dart';
+import 'coach_desk.dart';
 import 'program_editor.dart';
 
 final clientProgramsProvider = FutureProvider.family<List<Program>, String>((ref, clientId) async {
@@ -22,7 +23,7 @@ class ClientDetail extends ConsumerWidget {
   Future<void> _status(BuildContext context, WidgetRef ref, String status) async {
     try {
       await ref.read(apiProvider).post('/coach/clients/${link.clientUserId}/status', {'status': status});
-      ref.invalidate(coachClientsProvider);
+      refreshCoachDesk(ref);
       if (context.mounted) Navigator.of(context).pop();
     } catch (e) {
       if (context.mounted) showError(context, ref, e);
@@ -34,8 +35,14 @@ class ClientDetail extends ConsumerWidget {
     final lang = ref.watch(langProvider);
     final id = link.clientUserId;
     final active = link.status == 'active';
+    final paused = Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(tr(lang, 'التدريب متوقف. استكمله عشان تشوف بيانات العميل.', "Coaching is paused. Resume it to see the client's data."), textAlign: TextAlign.center),
+      ),
+    );
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: Text(link.otherName),
@@ -50,19 +57,19 @@ class ClientDetail extends ConsumerWidget {
               ],
             ),
           ],
-          bottom: TabBar(tabs: [
+          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(text: tr(lang, 'نظرة عامة', 'Overview')),
             Tab(text: tr(lang, 'التقدّم', 'Progress')),
             Tab(text: tr(lang, 'المتابعات', 'Check-ins')),
             Tab(text: tr(lang, 'البرنامج', 'Program')),
           ]),
         ),
-        body: !active
-            ? Center(child: Text(tr(lang, 'التدريب متوقف. استكمله عشان تشوف بيانات العميل.', "Coaching is paused. Resume it to see the client's data.")))
-            : TabBarView(children: [
-                ProgressScreen(clientId: id),
-                _Checkins(clientId: id),
-                _Programs(clientId: id),
-              ]),
+        body: TabBarView(children: [
+          ClientOverview(clientId: id),
+          if (active) ProgressScreen(clientId: id) else paused,
+          if (active) _Checkins(clientId: id) else paused,
+          if (active) _Programs(clientId: id) else paused,
+        ]),
       ),
     );
   }
@@ -91,6 +98,7 @@ class _Checkins extends ConsumerWidget {
     try {
       await ref.read(apiProvider).post('/coach/checkins/${c.id}/reply', {'reply': text});
       ref.invalidate(clientCheckinsProvider(clientId));
+      refreshCoachDesk(ref);
     } catch (e) {
       if (context.mounted) showError(context, ref, e);
     }
@@ -122,21 +130,61 @@ class _Programs extends ConsumerWidget {
   Future<void> _assign(BuildContext context, WidgetRef ref) async {
     final lang = ref.read(langProvider);
     final templates = await ref.read(templatesProvider.future);
+    final library = await ref.read(coachLibraryProvider.future).catchError((_) => <Program>[]);
     if (!context.mounted) return;
-    final picked = await showModalBottomSheet<Program>(
+    final choice = await showModalBottomSheet<(Program, bool)>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        builder: (ctx, scroll) => ListView(controller: scroll, children: [
+          if (library.isNotEmpty) ...[
+            ListTile(title: Text(tr(lang, 'من مكتبتي', 'From my library'), style: Theme.of(ctx).textTheme.titleMedium)),
+            for (final p in library)
+              ListTile(
+                leading: const Icon(Icons.library_books_outlined),
+                title: Text(p.title(lang)),
+                subtitle: Text(tr(lang, '${p.dayCount} أيام', '${p.dayCount} days')),
+                onTap: () => Navigator.pop(ctx, (p, true)),
+              ),
+          ],
           ListTile(title: Text(tr(lang, 'ابدأ من برنامج جاهز وعدّله', 'Start from a template and adjust it'), style: Theme.of(ctx).textTheme.titleMedium)),
-          for (final t in templates) ListTile(title: Text(t.title(lang)), subtitle: Text(tr(lang, '${t.days.length} أيام', '${t.days.length} days')), onTap: () => Navigator.pop(ctx, t)),
+          ListTile(leading: const Icon(Icons.edit_note), title: Text(tr(lang, 'برنامج فاضي', 'A blank program')), onTap: () => Navigator.pop(ctx, (blankProgram(lang), false))),
+          for (final t in templates)
+            ListTile(title: Text(t.title(lang)), subtitle: Text(tr(lang, '${t.days.length} أيام', '${t.days.length} days')), onTap: () => Navigator.pop(ctx, (t, false))),
         ]),
       ),
     );
-    if (picked == null || !context.mounted) return;
+    if (choice == null || !context.mounted) return;
+    var picked = choice.$1;
+    if (choice.$2) {
+      try {
+        picked = await loadLibraryProgram(ref, picked.id);
+      } catch (e) {
+        if (context.mounted) showError(context, ref, e);
+        return;
+      }
+      if (!context.mounted) return;
+    }
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => ProgramEditor(initial: picked, onSave: (body) => ref.read(apiProvider).post('/coach/clients/$clientId/programs', body)),
     ));
-    if (saved == true) ref.invalidate(clientProgramsProvider(clientId));
+    if (saved == true) {
+      ref.invalidate(clientProgramsProvider(clientId));
+      refreshCoachDesk(ref);
+    }
+  }
+
+  Future<void> _saveToLibrary(BuildContext context, WidgetRef ref, Program p) async {
+    final lang = ref.read(langProvider);
+    try {
+      await ref.read(apiProvider).post('/coach/clients/$clientId/programs/${p.id}/save-to-library');
+      ref.invalidate(coachLibraryProvider);
+      if (context.mounted) toast(context, tr(lang, 'اتحفظ في مكتبتك', 'Saved to your library'));
+    } catch (e) {
+      if (context.mounted) showError(context, ref, e);
+    }
   }
 
   @override
@@ -154,7 +202,11 @@ class _Programs extends ConsumerWidget {
             child: ListTile(
               title: Text(p.title(lang)),
               subtitle: Text('${p.isActive ? tr(lang, 'البرنامج الحالي', 'Current program') : tr(lang, 'قديم', 'Older')} · v${p.version} · ${tr(lang, '${p.days.length} أيام', '${p.days.length} days')}'),
-              trailing: const Icon(Icons.edit_outlined),
+              trailing: IconButton(
+                tooltip: tr(lang, 'احفظ في مكتبتي', 'Save to my library'),
+                icon: const Icon(Icons.bookmark_add_outlined),
+                onPressed: () => _saveToLibrary(context, ref, p),
+              ),
               onTap: () async {
                 final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
                   builder: (_) => ProgramEditor(initial: p, onSave: (body) => ref.read(apiProvider).put('/coach/clients/$clientId/programs/${p.id}', body)),
