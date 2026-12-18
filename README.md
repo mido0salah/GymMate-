@@ -7,7 +7,7 @@ AI fitness app for Egypt that connects four sides in one place: **members**, **c
 | Side | Features |
 |---|---|
 | Member | Code sign-in (phone or email), profile, ready programs and coach programs, offline-safe workout logging, camera rep counting with form cues and an Arabic/English voice coach (on the phone, no video leaves it), macro targets and an Egyptian weekly meal plan, AI meal plans and programs, progress and photos, nearby gyms with prices and how busy they are, gym QR check-in, coaches marketplace and chat, supplements shop, community |
-| Coach | Profile and certifications, packages, clients and requests, program editor, weekly check-ins, chat, earnings after the 15% GymMate fee, payouts |
+| Coach | Today screen (who needs attention, compliance, renewals, monthly income), client roster with filters and tags, private notes, payments taken outside the app (cash, InstaPay, wallets), program library sent to many clients at once, group message, profile and certifications, packages, program editor, weekly check-ins, chat, earnings after the 15% GymMate fee, payouts |
 | Gym owner | Branches, plans (sold at the desk or online), members, memberships with freezes and renewals, QR check-in, revenue and renewal-rate reports, crowd level, staff with roles |
 | Gym desk | Fast check-in scan, add a walk-in and sell a plan, renewals |
 | Admin | Gym verification, coach certifications, reports and moderation, sellers, payouts, orders and refunds, users, feature flags |

@@ -26,6 +26,16 @@ final program = {
   'createdBy': coachId, 'updatedAt': '2026-12-01T10:00:00Z', 'dayCount': 1,
   'days': [{'id': 'd1', 'index': 0, 'titleEn': 'Legs', 'titleAr': 'رجل', 'exercises': [exercise]}],
 };
+final rosterOmar = {
+  'linkId': 'l3', 'clientUserId': coachId, 'name': 'Omar', 'mode': 'in_gym', 'status': 'active', 'startedAt': '2026-12-01T10:00:00Z', 'tags': ['cutting'],
+  'lastWorkoutAt': '2026-12-12T10:00:00Z', 'workouts7d': 2, 'plannedPerWeek': 3, 'compliancePct': 67, 'programTitleEn': 'Strength block', 'programTitleAr': 'بلوك قوة',
+  'lastCheckinWeek': '2026-12-12', 'checkinWaitingId': 'ck1', 'weightKg': 82.5, 'weightChange30d': -1.5, 'paidUntil': '2026-12-18', 'daysLeft': 4, 'unread': 2,
+  'reasons': ['checkin_waiting', 'ending_soon'],
+};
+final coachPayment = {
+  'id': 'cp1', 'clientUserId': coachId, 'clientName': 'Omar', 'amount': 2500, 'method': 'instapay', 'paidOn': '2026-12-01', 'coversFrom': '2026-11-19', 'coversTo': '2026-12-18',
+  'note': '', 'createdAt': '2026-12-01T10:00:00Z', 'voided': false, 'voidReason': null,
+};
 final coach = {
   'userId': coachId, 'displayName': 'Karim Samir', 'headline': 'Strength coach', 'bio': 'x' * 60, 'specialties': ['strength'], 'languages': ['ar'],
   'modes': ['online'], 'yearsExperience': 10, 'city': 'Cairo', 'status': 'published', 'verified': true, 'ratingAvg': 0, 'ratingCount': 0, 'maxClients': 50,
@@ -83,6 +93,17 @@ Object? route(String method, String path) {
         {'grantId': 's2', 'userId': coachId, 'displayName': 'Rana Desk', 'email': 'rana@test.app', 'phone': null, 'role': 'receptionist', 'branchId': 'b1', 'createdAt': '2026-12-01T10:00:00Z'},
       ]},
     '/api/v1/gyms/g1/check-ins' => {'items': [{'id': 'ci1', 'at': '2026-12-14T08:00:00Z', 'branchId': 'b1', 'memberId': 'gm1', 'memberName': 'Hany Ramzy', 'result': 'ok', 'method': 'member_qr'}], 'nextCursor': null},
+    '/api/v1/coach/dashboard' => {
+        'today': '2026-12-14', 'activeClients': 1, 'pausedClients': 0, 'maxClients': 50, 'pendingRequests': 1, 'invitesWaiting': 0, 'checkinsToReply': 1,
+        'unreadMessages': 2, 'endingSoon': 1, 'expired': 0, 'inactive': 0, 'avgCompliancePct': 67, 'workoutsThisWeek': 2,
+        'month': '2026-12', 'incomeApp': 1700, 'incomeOffApp': 2500, 'incomeTotal': 4200, 'attention': [rosterOmar],
+      },
+    '/api/v1/coach/roster' => {'items': [rosterOmar], 'tags': ['cutting']},
+    '/api/v1/coach/clients/$coachId/notes' => {'items': [{'id': 'n1', 'body': 'Knee pain on squats', 'pinned': true, 'createdAt': '2026-12-10T18:00:00Z', 'updatedAt': '2026-12-10T18:00:00Z'}]},
+    '/api/v1/coach/clients/$coachId/payments' => {'items': [coachPayment]},
+    '/api/v1/coach/library' => {'items': [{...program, 'id': 'lib1', 'source': 'library', 'timesAssigned': 3}]},
+    '/api/v1/coach/income' => {'month': '2026-12', 'app': 1700, 'offApp': 2500, 'total': 4200,
+        'byMethod': {'cash': 0, 'instapay': 2500, 'wallet': 0, 'bank_transfer': 0, 'other': 0}, 'payments': [coachPayment]},
     '/api/v1/coach/wallet' => {'available': 9200, 'pending': 500, 'lifetimeSales': 18700, 'holdDays': 7, 'openPayout': null, 'entries': []},
     '/api/v1/gyms/g1/reports/overview' => {
         'renewalRate': 0.71,
@@ -216,9 +237,12 @@ void main() {
     final container = ProviderScope.containerOf(t.element(find.byType(Scaffold).first));
     await container.read(personaProvider.notifier).choose(Persona.coach);
     await t.pumpAndSettle();
-    expect(find.text('18700 ج.م'), findsOneWidget);
-    expect(find.text('Mona'), findsOneWidget); // pending request
-    expect(find.text('Omar'), findsOneWidget);
+    expect(find.text('4200 ج.م'), findsOneWidget); // income this month
+    expect(find.text('عندك 1 طلب تدريب جديد'), findsOneWidget);
+    expect(find.text('Omar'), findsOneWidget); // needs attention
+    expect(find.text('متابعة مستنية ردك'), findsOneWidget);
+    expect(find.text('الاشتراك فاضل 4 يوم'), findsOneWidget);
+    expect(find.text('67%'), findsOneWidget);
   });
 
   testWidgets('coach dashboard shows requests and clients', (t) async {
@@ -235,6 +259,33 @@ void main() {
     expect(find.text('طلبات جديدة'), findsOneWidget);
     expect(find.text('Mona'), findsOneWidget);
     expect(find.text('Omar'), findsOneWidget);
+    expect(find.text('#cutting'), findsWidgets);
+    expect(find.text('2/3 الأسبوع ده'), findsOneWidget);
+
+    // A client's overview: numbers, private notes and payments.
+    await t.tap(find.text('Omar'));
+    await t.pumpAndSettle();
+    expect(find.text('نظرة عامة'), findsOneWidget);
+    expect(find.text('Knee pain on squats'), findsOneWidget);
+    expect(find.text('2500 ج.م · InstaPay'), findsOneWidget);
+    expect(find.text('2026-12-18'), findsOneWidget); // paid until
+    await t.tap(find.byType(BackButton).last);
+    await t.pumpAndSettle();
+
+    // Program library and income.
+    await t.tap(find.byTooltip('مكتبة البرامج'));
+    await t.pumpAndSettle();
+    expect(find.text('بلوك قوة'), findsOneWidget);
+    expect(find.text('1 أيام · اتبعت 3 مرة'), findsOneWidget);
+    await t.tap(find.byType(BackButton).last);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('الدخل'));
+    await t.pumpAndSettle();
+    expect(find.text('4200 ج.م'), findsOneWidget);
+    expect(find.text('2500 ج.م'), findsWidgets);
+    await t.tap(find.byType(BackButton).last);
+    await t.pumpAndSettle();
+
     await t.tap(find.text('الرسايل'));
     await t.pumpAndSettle();
     expect(find.text('Karim Samir'), findsOneWidget);

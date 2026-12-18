@@ -318,6 +318,46 @@ export interface CoachClientsTable {
   started_at: Date | null;
   ended_at: Date | null;
   ended_by: string | null;
+  tags: Generated<string[]>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface CoachClientNotesTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  client_user_id: string;
+  body: string;
+  pinned: Generated<boolean>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export type CoachPaymentMethod = "cash" | "instapay" | "wallet" | "bank_transfer" | "other";
+export interface CoachClientPaymentsTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  client_user_id: string;
+  amount: Num;
+  method: CoachPaymentMethod;
+  paid_on: DateStr;
+  covers_from: DateStr;
+  covers_to: DateStr;
+  note: Generated<string>;
+  created_at: Timestamp;
+  voided_at: Date | null;
+  void_reason: string | null;
+}
+
+export interface CoachLibraryProgramsTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  title_en: string;
+  title_ar: string;
+  level: "beginner" | "intermediate" | "advanced" | null;
+  goal: "lose_fat" | "build_muscle" | "tone" | "maintain" | null;
+  days: Json;
+  times_assigned: Generated<number>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -789,6 +829,9 @@ export interface DB {
   coach_certifications: CoachCertificationsTable;
   coach_clients: CoachClientsTable;
   coach_checkins: CoachCheckinsTable;
+  coach_client_notes: CoachClientNotesTable;
+  coach_client_payments: CoachClientPaymentsTable;
+  coach_library_programs: CoachLibraryProgramsTable;
   conversations: ConversationsTable;
   conversation_members: ConversationMembersTable;
   messages: MessagesTable;

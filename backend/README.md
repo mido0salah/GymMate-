@@ -54,6 +54,15 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - **Chat:** one conversation per coach–client link, opened when the link becomes active and closed for writing when it ends. Sending is idempotent on `clientId`, so a retry from a weak connection never doubles a message. `GET /conversations` gives unread counts.
 - **Real time:** `GET /events` is a server-sent events stream (`message.created`, `program.assigned`, `program.updated`, `checkin.submitted`, `checkin.replied`, `coach.invited`, `coach.requested`, `coach.link_changed`). Database triggers and API code publish with `pg_notify`; each API instance keeps one `LISTEN` connection, so it works across instances with no extra service. Set `REALTIME=false` where long-lived connections aren't allowed.
 
+## Coach desk (coach part 1)
+
+- **Today:** `GET /coach/dashboard` gives active and paused clients against the limit, new requests, check-ins waiting for a reply, unread messages, renewals (paid period ending within 7 days or already ended), inactive clients (no workout for 5+ days), average compliance, this month's income (app sales after the fee plus payments outside the app) and the clients who need attention, most urgent first.
+- **Roster:** `GET /coach/roster` (filters: `attention`, `ending`, `inactive`, `paused`, a tag, a name) lists each open client with workouts in the last 7 days against the current program's days (compliance), the latest weight and its 30-day change (measurements and check-ins), the last check-in and any waiting for a reply, paid-until, unread messages and the reasons they need attention.
+- **Tags and private notes:** `PUT /coach/clients/{id}/tags` (up to 10). Notes at `/coach/clients/{id}/notes` and `/coach/notes/{id}` belong to the coach and client, not one link, so they survive a pause or a restart. The client never sees them.
+- **Payments outside the app:** `POST /coach/clients/{id}/payments` records cash, InstaPay, wallet or bank transfer money and the period it covers (by default it starts the day after the current paid period). A mistake is cancelled with a reason (`/coach/payments/{id}/void`), never deleted. `GET /coach/income?month=` totals a month by method.
+- **Program library:** `/coach/library` keeps programs to reuse. `POST /coach/library/{id}/assign` gives one to many active clients at once (it becomes each one's current plan); `POST /coach/clients/{id}/programs/{programId}/save-to-library` copies a client's program in.
+- **Group message:** `POST /coach/broadcast` sends one message into each active client's own chat (all, a tag, or a list), with push notifications.
+
 ## Gym system (phase 4)
 - Plans, members, memberships (sell, renew, freeze, unfreeze, cancel, suspend), payments (append-only) and check-ins (append-only, every result recorded).
 - Members link the app with an 8-character join code, then show a signed entry QR that rotates every 30 seconds (`QR_SECRET`). The desk scans it, or the member scans the branch code (`GMB1...`) from inside the gym radius.
