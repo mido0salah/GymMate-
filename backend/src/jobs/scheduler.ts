@@ -17,6 +17,8 @@ export async function runMembershipJobs(db: Db, today?: string) {
       const r = today
         ? await sql<{ activated: number; expired: number; unfrozen: number; reminded: number }>`select * from run_membership_jobs(${today}::date)`.execute(conn)
         : await sql<{ activated: number; expired: number; unfrozen: number; reminded: number }>`select * from run_membership_jobs()`.execute(conn);
+      if (today) await sql`select * from run_pt_jobs(${today}::date)`.execute(conn);
+      else await sql`select * from run_pt_jobs()`.execute(conn);
       return r.rows[0] ?? null;
     } finally {
       await sql`select pg_advisory_unlock(${LOCK_ID})`.execute(conn);

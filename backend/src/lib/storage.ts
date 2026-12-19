@@ -20,6 +20,7 @@ export interface ObjectStorage {
 export const BUCKETS = {
   progressPhotos: { id: "progress-photos", maxBytes: 10 * 1024 * 1024, mime: ["image/jpeg", "image/png", "image/webp", "image/heic"] },
   certifications: { id: "coach-certifications", maxBytes: 10 * 1024 * 1024, mime: ["application/pdf", "image/jpeg", "image/png"] },
+  memberPhotos: { id: "member-photos", maxBytes: 5 * 1024 * 1024, mime: ["image/jpeg", "image/png", "image/webp"] },
   coachBrand: { id: "coach-brand", maxBytes: 10 * 1024 * 1024, mime: ["image/jpeg", "image/png", "image/webp"] },
   chatMedia: {
     id: "chat-media",

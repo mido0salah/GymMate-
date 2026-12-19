@@ -6,7 +6,8 @@ import type { Db } from "../db/database.js";
 import type { Transaction, Updateable } from "kysely";
 import type { DB, MembershipStatus, MembershipsTable } from "../db/types.js";
 import { audit } from "../lib/audit.js";
-import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
+import { ApiError, badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
+import { BUCKETS, type ObjectStorage } from "../lib/storage.js";
 import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import { branchCode, joinCode, verifyMemberToken } from "../lib/qr.js";
 import { addDays, createMembership, daysBetween, localDate, recordCheckIn, setActor } from "../services/memberships.js";
@@ -79,12 +80,21 @@ const SaleTerms = z.object({
 
 const CheckInOut = z.object({
   id: z.string(), at: z.date(), result: z.string(), memberId: z.string().nullable(), memberName: z.string().nullable(),
+  /** Short-lived link to the member's photo, so the desk can check the face. */
+  photoUrl: z.string().nullable().optional(),
   membership: z.object({ id: z.string(), status: z.string(), endsOn: z.string(), daysLeft: z.number(), visitsLeft: z.number().nullable() }).nullable(),
 });
 
 const GymParams = z.object({ gymId: Uuid });
 
-export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> = async (app, { db, qrSecret }) => {
+export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string; storage?: ObjectStorage | null }> = async (app, { db, qrSecret, storage = null }) => {
+  const photoBucket = BUCKETS.memberPhotos.id;
+  const photoUrl = async (path: string | null | undefined) => (path && storage ? storage.createDownloadUrl(photoBucket, path, 600, { width: 480, height: 480 }) : null);
+  const photoOf = async (memberId: string | null) => {
+    if (!memberId || !storage) return null;
+    const r = await db.selectFrom("gym_members").select("photo_path").where("id", "=", memberId).executeTakeFirst();
+    return photoUrl(r?.photo_path);
+  };
   app.addHook("onRequest", app.authenticate);
 
   const gymOf = async (gymId: string) => {
@@ -294,6 +304,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
         tags: ["gym members"], params: z.object({ gymId: Uuid, memberId: Uuid }),
         response: {
           200: MemberOut.extend({
+            photoUrl: z.string().nullable(),
             memberships: z.array(MembershipOut),
             checkIns: z.array(z.object({ at: z.date(), branchId: z.string(), result: z.string() })),
             payments: z.array(z.object({ id: z.string(), receiptNo: z.number().nullable(), amount: z.number(), method: z.string(), at: z.date() })).nullable(),
@@ -314,7 +325,80 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
         ? (await db.selectFrom("gym_payments").select(["id", "receipt_no", "amount", "method", "created_at"]).where("member_id", "=", memberId).orderBy("created_at", "desc").limit(24).execute())
             .map((p) => ({ id: p.id, receiptNo: p.receipt_no, amount: Number(p.amount), method: p.method, at: p.created_at }))
         : null;
-      return { ...m, memberships, checkIns, payments };
+      return { ...m, photoUrl: await photoOf(memberId), memberships, checkIns, payments };
+    },
+  );
+
+  // ---------------------------------------------------------------- member photo
+  const photoStore = () => {
+    if (!storage) throw new ApiError(503, "storage_unavailable", "Photo storage isn't configured on this server");
+    return storage;
+  };
+  const PhotoParams = z.object({ gymId: Uuid, memberId: Uuid });
+  const PHOTO_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+  const liveMember = async (gymId: string, memberId: string) => {
+    const m = await db.selectFrom("gym_members").select(["id", "photo_path"]).where("id", "=", memberId).where("gym_id", "=", gymId).where("status", "<>", "removed").executeTakeFirst();
+    if (!m) throw notFound("Member");
+    return m;
+  };
+
+  app.post(
+    "/gyms/:gymId/members/:memberId/photo",
+    {
+      schema: {
+        tags: ["gym members"], summary: "Start uploading the member's photo",
+        description: "PUT the image bytes to `uploadUrl`, then call `/photo/complete` with the same `path`.",
+        params: PhotoParams,
+        body: z.object({ contentType: z.enum(BUCKETS.memberPhotos.mime), bytes: z.number().int().min(1).max(BUCKETS.memberPhotos.maxBytes) }).strict(),
+        response: { 201: z.object({ uploadUrl: z.string(), path: z.string() }), ...errorResponses },
+      },
+    },
+    async (req, reply) => {
+      const { gymId, memberId } = req.params;
+      req.authz.requireScope("member.write", gymId);
+      const s = photoStore();
+      await liveMember(gymId, memberId);
+      const path = `${gymId}/${memberId}/${crypto.randomUUID()}.${PHOTO_EXT[req.body.contentType]}`;
+      return reply.code(201).send({ uploadUrl: await s.createUploadUrl(photoBucket, path), path });
+    },
+  );
+
+  app.post(
+    "/gyms/:gymId/members/:memberId/photo/complete",
+    {
+      schema: {
+        tags: ["gym members"], summary: "Use the uploaded photo", params: PhotoParams,
+        body: z.object({ path: z.string().max(200) }).strict(),
+        response: { 200: z.object({ photoUrl: z.string() }), ...errorResponses },
+      },
+    },
+    async (req) => {
+      const { gymId, memberId } = req.params;
+      req.authz.requireScope("member.write", gymId);
+      const s = photoStore();
+      const m = await liveMember(gymId, memberId);
+      if (!new RegExp(`^${gymId}/${memberId}/[0-9a-f-]{36}\\.(jpg|png|webp)$`).test(req.body.path)) throw badRequest("Unknown upload");
+      const url = await photoUrl(req.body.path);
+      if (!url) throw new ApiError(409, "upload_missing", "The file hasn't been uploaded yet");
+      await db.updateTable("gym_members").set({ photo_path: req.body.path }).where("id", "=", memberId).execute();
+      if (m.photo_path && m.photo_path !== req.body.path) await s.remove(photoBucket, [m.photo_path]).catch(() => undefined);
+      await audit(db, req.auditCtx, { action: "member.photo_set", entityType: "gym_member", entityId: memberId, gymId });
+      return { photoUrl: url };
+    },
+  );
+
+  app.delete(
+    "/gyms/:gymId/members/:memberId/photo",
+    { schema: { tags: ["gym members"], summary: "Remove the member's photo", params: PhotoParams, response: { 204: z.null(), ...errorResponses } } },
+    async (req, reply) => {
+      const { gymId, memberId } = req.params;
+      req.authz.requireScope("member.write", gymId);
+      const m = await liveMember(gymId, memberId);
+      if (m.photo_path) {
+        await db.updateTable("gym_members").set({ photo_path: null }).where("id", "=", memberId).execute();
+        if (storage) await storage.remove(photoBucket, [m.photo_path]).catch(() => undefined);
+      }
+      return reply.code(204).send(null);
     },
   );
 
@@ -504,7 +588,11 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
         tags: ["attendance"], summary: "Desk scan of a member's QR (or their join code typed in)",
         description: "Every attempt is stored. A second scan within 2 hours returns `duplicate` and doesn't count a visit.",
         params: GymParams,
-        body: z.object({ branchId: Uuid, code: z.string().trim().min(4).max(200), device: Device }),
+        body: z.object({
+          branchId: Uuid, code: z.string().trim().min(4).max(200), device: Device,
+          /** Scanned while the desk was offline (up to 24 hours ago): checked and recorded as of then. */
+          offlineAt: z.coerce.date().optional(),
+        }),
         response: { 200: CheckInOut, ...errorResponses },
       },
       config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
@@ -517,8 +605,10 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
       let memberId: string | null = null;
       let method: "member_qr" | "manual" = "member_qr";
       let forced: "invalid_code" | undefined;
+      const at = req.body.offlineAt;
+      if (at && (at.getTime() > Date.now() + 120_000 || at.getTime() < Date.now() - 24 * 3_600_000)) throw badRequest("Offline scans can be sent up to 24 hours later");
       if (req.body.code.startsWith("GM1.")) {
-        const v = verifyMemberToken(qrSecret, req.body.code);
+        const v = verifyMemberToken(qrSecret, req.body.code, at?.getTime());
         if (v.ok) memberId = v.memberId;
         else forced = "invalid_code";
       } else {
@@ -527,9 +617,13 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
         if (m) memberId = m.id;
         else forced = "invalid_code";
       }
-      return db.transaction().execute((tx) =>
-        recordCheckIn(tx, { gymId, branchId: branch.id, memberId, method, device: req.body.device, staffUserId: req.user.id, ...(forced && { forced }), today: today() }),
+      const r = await db.transaction().execute((tx) =>
+        recordCheckIn(tx, {
+          gymId, branchId: branch.id, memberId, method, device: { ...req.body.device, ...(at && { offline: true }) }, staffUserId: req.user.id, ...(forced && { forced }),
+          today: at ? localDate("Africa/Cairo", at) : today(), ...(at && { at }),
+        }),
       );
+      return { ...r, photoUrl: await photoOf(r.memberId) };
     },
   );
 

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../coach/coach_dashboard.dart';
 import '../coach/coach_desk.dart';
+import '../gym/classes.dart';
 import '../gym/gym_dashboard.dart';
 import '../screens/home_shell.dart';
 import '../screens/profile_tab.dart';
@@ -81,6 +82,7 @@ class CoachHome extends ConsumerWidget {
         Text(tr(lang, 'لوحة الكوتش', 'Coach home'), style: const TextStyle(color: GM.muted, fontSize: 13)),
         Text(me?.displayName ?? '', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 14),
+        const GymCoachPanel(),
         if (profile.hasValue && profile.value == null)
           Panel(
             border: GM.accent,

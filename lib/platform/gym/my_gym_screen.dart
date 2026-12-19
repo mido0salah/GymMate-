@@ -11,6 +11,8 @@ import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
 import '../payments/payments.dart';
+import 'classes.dart';
+import 'pos.dart';
 
 String membershipStatusName(String s, String lang) => switch (s) {
       'active' => tr(lang, 'ساري', 'Active'),
@@ -99,11 +101,24 @@ class _GymCard extends ConsumerWidget {
     final lang = ref.watch(langProvider);
     final theme = Theme.of(context);
     final m = gym.current;
+    final brand = hexColor(gym.brandColor);
     return Card(
+      shape: brand == null ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: brand, width: 1.5)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(gym.gymName, style: theme.textTheme.titleLarge),
+          Row(children: [
+            if (gym.logoUrl != null) ...[
+              CircleAvatar(radius: 22, backgroundColor: (brand ?? theme.colorScheme.primary).withValues(alpha: 0.2), foregroundImage: NetworkImage(gym.logoUrl!)),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(gym.gymName, style: theme.textTheme.titleLarge),
+                if (gym.tagline.isNotEmpty) Text(gym.tagline, style: TextStyle(color: brand ?? theme.colorScheme.primary)),
+              ]),
+            ),
+          ]),
           const SizedBox(height: 8),
           if (m == null)
             Text(tr(lang, 'مفيش اشتراك.', 'No membership.'))
@@ -126,6 +141,7 @@ class _GymCard extends ConsumerWidget {
               child: Text(tr(lang, 'التجديد: ${gym.upcoming!.planName(lang)} يبدأ ${gym.upcoming!.startsOn}', 'Renewal: ${gym.upcoming!.planName(lang)} starts ${gym.upcoming!.startsOn}')),
             ),
           Text(tr(lang, 'زيارات الشهر ده: ${gym.visitsThisMonth}', 'Visits this month: ${gym.visitsThisMonth}')),
+          MyGymExtras(gym: gym),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
@@ -323,7 +339,19 @@ class CheckInResultView extends ConsumerWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(result.ok ? Icons.check_circle : Icons.cancel, color: color, size: 96),
+        if (result.photoUrl != null) ...[
+          // The desk checks the face matches the QR.
+          Container(
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color, width: 4)),
+            child: ClipOval(
+              child: Image.network(result.photoUrl!, width: 160, height: 160, fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => SizedBox(width: 160, height: 160, child: Icon(Icons.person, size: 96, color: color))),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Icon(result.ok ? Icons.check_circle : Icons.cancel, color: color, size: 40),
+        ] else
+          Icon(result.ok ? Icons.check_circle : Icons.cancel, color: color, size: 96),
         const SizedBox(height: 16),
         Text(checkInResultText(result.result, lang), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
         if (result.memberName != null) Text(result.memberName!, style: Theme.of(context).textTheme.titleLarge),

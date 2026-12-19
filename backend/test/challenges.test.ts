@@ -42,7 +42,8 @@ afterAll(async () => {
 
 describe("coach challenges", () => {
   let id: string;
-  const body = { title: "December workouts", metric: "workouts", goal: 2, prize: "Free month", startsOn: today, endsOn: addDays(today, 13) };
+  // Starts yesterday so workouts logged a couple of hours ago count even just after midnight.
+  const body = { title: "December workouts", metric: "workouts", goal: 2, prize: "Free month", startsOn: addDays(today, -1), endsOn: addDays(today, 13) };
 
   it("a coach starts one and every active client is told", async () => {
     expect((await call("POST", "/api/v1/coach/challenges", stranger, body)).statusCode).toBe(404);

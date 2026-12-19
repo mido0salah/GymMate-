@@ -44,6 +44,9 @@ export interface GymsTable {
   verification_note: string | null;
   verified_at: Date | null;
   verified_by: string | null;
+  logo_url: string | null;
+  brand_color: string | null;
+  tagline: Generated<string>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -628,6 +631,8 @@ export interface GymPaymentsTable {
   received_by: string | null;
   /** Set by a trigger: the gym's next receipt number. */
   receipt_no: Generated<number>;
+  pt_subscription_id: string | null;
+  sale_id: string | null;
   created_at: Timestamp;
 }
 export interface GymOffersTable {
@@ -711,6 +716,92 @@ export interface GymBroadcastsTable {
   body: string;
   audience: number;
   delivered: number;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymClassesTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string;
+  name: string;
+  description: Generated<string>;
+  coach_user_id: string | null;
+  coach_name: string | null;
+  weekday: number;
+  starts_at: string;
+  duration_min: Generated<number>;
+  capacity: number;
+  book_ahead_days: Generated<number>;
+  cancel_cutoff_min: Generated<number>;
+  gender: "male" | "female" | null;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+}
+export type ClassBookingStatus = "booked" | "waitlist" | "cancelled" | "attended" | "no_show";
+export interface GymClassBookingsTable {
+  id: Generated<string>;
+  gym_id: string;
+  class_id: string;
+  class_date: string;
+  member_id: string;
+  status: ClassBookingStatus;
+  late_cancel: Generated<boolean>;
+  booked_by: string | null;
+  created_at: Timestamp;
+  waitlisted_at: Date | null;
+  promoted_at: Date | null;
+  cancelled_at: Date | null;
+  marked_by: string | null;
+}
+export interface GymClassCancellationsTable {
+  class_id: string;
+  class_date: string;
+  reason: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymPtPackagesTable {
+  id: Generated<string>;
+  gym_id: string;
+  name_en: string;
+  name_ar: string;
+  sessions: number;
+  price: Num;
+  valid_days: number;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+}
+export interface GymPtSubscriptionsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  member_id: string;
+  package_id: string | null;
+  name_en: string;
+  name_ar: string;
+  coach_user_id: string | null;
+  sessions_total: number;
+  sessions_used: Generated<number>;
+  price: Num;
+  amount_paid: ColumnType<string, number | string | undefined, number | string>;
+  starts_on: string;
+  ends_on: string;
+  status: Generated<"active" | "finished" | "expired" | "cancelled">;
+  cancel_reason: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymPtSessionsTable {
+  id: Generated<string>;
+  gym_id: string;
+  subscription_id: string;
+  coach_user_id: string | null;
+  scheduled_at: Date | string;
+  duration_min: Generated<number>;
+  status: Generated<"scheduled" | "done" | "no_show" | "cancelled">;
+  note: Generated<string>;
+  marked_by: string | null;
+  marked_at: Date | null;
   created_by: string | null;
   created_at: Timestamp;
 }
@@ -990,6 +1081,124 @@ export interface ContentReportsTable {
   reviewed_at: Date | null;
   created_at: Timestamp;
 }
+export interface GymStaffPayTable {
+  gym_id: string;
+  user_id: string;
+  monthly_salary: ColumnType<string, number | string | undefined, number | string>;
+  hourly_rate: ColumnType<string, number | string | undefined, number | string>;
+  pt_commission_pct: ColumnType<string, number | string | undefined, number | string>;
+  class_rate: ColumnType<string, number | string | undefined, number | string>;
+  updated_by: string | null;
+  updated_at: Timestamp;
+}
+export interface GymShiftsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  user_id: string;
+  starts_at: Date | string;
+  ends_at: Date | string;
+  note: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymStaffAttendanceTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  user_id: string;
+  shift_id: string | null;
+  clock_in: Date | string;
+  clock_out: Date | string | null;
+  late_min: Generated<number>;
+  method: Generated<"app" | "manual">;
+  note: Generated<string>;
+  edited_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymPayrollAdjustmentsTable {
+  id: Generated<string>;
+  gym_id: string;
+  user_id: string;
+  month: string;
+  kind: "bonus" | "deduction" | "advance";
+  amount: Num;
+  note: Generated<string>;
+  expense_id: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymPayrollPaymentsTable {
+  id: Generated<string>;
+  gym_id: string;
+  user_id: string;
+  month: string;
+  amount: Num;
+  breakdown: Json;
+  method: "cash" | "card" | "wallet" | "bank_transfer";
+  expense_id: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymProductsTable {
+  id: Generated<string>;
+  gym_id: string;
+  name: string;
+  category: Generated<"drinks" | "snacks" | "supplements" | "gear" | "services" | "other">;
+  price: Num;
+  cost: ColumnType<string, number | string | undefined, number | string>;
+  stock: number | null;
+  low_stock_at: Generated<number>;
+  barcode: string | null;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface GymSalesTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  member_id: string | null;
+  total: Num;
+  cost_total: ColumnType<string, number | string | undefined, number | string>;
+  method: "cash" | "card" | "wallet" | "bank_transfer";
+  sold_by: string | null;
+  voided_at: Date | null;
+  voided_by: string | null;
+  void_reason: string | null;
+  created_at: Timestamp;
+}
+export interface GymSaleItemsTable {
+  sale_id: string;
+  product_id: string | null;
+  name: string;
+  qty: number;
+  unit_price: Num;
+  unit_cost: ColumnType<string, number | string | undefined, number | string>;
+}
+export interface GymStockMovesTable {
+  id: Generated<string>;
+  gym_id: string;
+  product_id: string;
+  qty: number;
+  reason: "sale" | "restock" | "count" | "void";
+  sale_id: string | null;
+  note: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymDevicesTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string;
+  name: string;
+  key_hash: string;
+  key_hint: string;
+  status: Generated<"active" | "revoked">;
+  last_seen_at: Date | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
 export interface FoodLogsTable {
   id: Generated<string>;
   user_id: string;
@@ -1038,6 +1247,10 @@ export interface ChallengeParticipantsTable {
 }
 
 export interface DB {
+  food_logs: FoodLogsTable;
+  challenges: ChallengesTable;
+  challenge_participants: ChallengeParticipantsTable;
+  water_logs: WaterLogsTable;
   posts: PostsTable;
   post_likes: PostLikesTable;
   post_comments: PostCommentsTable;
@@ -1069,6 +1282,22 @@ export interface DB {
   gym_leads: GymLeadsTable;
   gym_contacts: GymContactsTable;
   gym_broadcasts: GymBroadcastsTable;
+  gym_classes: GymClassesTable;
+  gym_class_bookings: GymClassBookingsTable;
+  gym_class_cancellations: GymClassCancellationsTable;
+  gym_pt_packages: GymPtPackagesTable;
+  gym_pt_subscriptions: GymPtSubscriptionsTable;
+  gym_pt_sessions: GymPtSessionsTable;
+  gym_staff_pay: GymStaffPayTable;
+  gym_shifts: GymShiftsTable;
+  gym_staff_attendance: GymStaffAttendanceTable;
+  gym_payroll_adjustments: GymPayrollAdjustmentsTable;
+  gym_payroll_payments: GymPayrollPaymentsTable;
+  gym_products: GymProductsTable;
+  gym_sales: GymSalesTable;
+  gym_sale_items: GymSaleItemsTable;
+  gym_stock_moves: GymStockMovesTable;
+  gym_devices: GymDevicesTable;
   check_ins: CheckInsTable;
   notifications: NotificationsTable;
   coach_profiles: CoachProfilesTable;
@@ -1101,10 +1330,6 @@ export interface DB {
   personal_records: PersonalRecordsTable;
   current_personal_records: PersonalRecordsTable;
   measurements: MeasurementsTable;
-  food_logs: FoodLogsTable;
-  challenges: ChallengesTable;
-  challenge_participants: ChallengeParticipantsTable;
-  water_logs: WaterLogsTable;
   progress_photos: ProgressPhotosTable;
   users: UsersTable;
   profiles: ProfilesTable;

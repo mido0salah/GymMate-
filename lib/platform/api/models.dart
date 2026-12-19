@@ -230,6 +230,9 @@ class MyGym {
   String get memberId => json['memberId'] as String;
   String get gymId => json['gymId'] as String;
   String get gymName => json['gymName'] as String;
+  String? get logoUrl => json['logoUrl'] as String?;
+  String? get brandColor => json['brandColor'] as String?;
+  String get tagline => json['tagline'] as String? ?? '';
   MembershipInfo? get current => json['current'] == null ? null : MembershipInfo(json['current'] as Map<String, dynamic>);
   MembershipInfo? get upcoming => json['upcoming'] == null ? null : MembershipInfo(json['upcoming'] as Map<String, dynamic>);
   int get visitsThisMonth => json['visitsThisMonth'] as int? ?? 0;
@@ -284,6 +287,7 @@ class GymMember {
   String? get gender => json['gender'] as String?;
   String? get birthDate => json['birthDate'] as String?;
   String? get emergencyPhone => json['emergencyPhone'] as String?;
+  String? get photoUrl => json['photoUrl'] as String?;
   String? get nationalId => json['nationalId'] as String?;
   String? get notes => json['notes'] as String?;
 }
@@ -295,6 +299,7 @@ class CheckInResult {
   bool get ok => result == 'ok';
   String? get memberName => json['memberName'] as String?;
   String? get gymName => json['gymName'] as String?;
+  String? get photoUrl => json['photoUrl'] as String?;
   Map<String, dynamic>? get membership => json['membership'] as Map<String, dynamic>?;
 }
 
