@@ -44,6 +44,9 @@ export interface GymsTable {
   verification_note: string | null;
   verified_at: Date | null;
   verified_by: string | null;
+  logo_url: string | null;
+  brand_color: string | null;
+  tagline: Generated<string>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -629,6 +632,7 @@ export interface GymPaymentsTable {
   /** Set by a trigger: the gym's next receipt number. */
   receipt_no: Generated<number>;
   pt_subscription_id: string | null;
+  sale_id: string | null;
   created_at: Timestamp;
 }
 export interface GymOffersTable {
@@ -1136,6 +1140,65 @@ export interface GymPayrollPaymentsTable {
   created_by: string | null;
   created_at: Timestamp;
 }
+export interface GymProductsTable {
+  id: Generated<string>;
+  gym_id: string;
+  name: string;
+  category: Generated<"drinks" | "snacks" | "supplements" | "gear" | "services" | "other">;
+  price: Num;
+  cost: ColumnType<string, number | string | undefined, number | string>;
+  stock: number | null;
+  low_stock_at: Generated<number>;
+  barcode: string | null;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface GymSalesTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  member_id: string | null;
+  total: Num;
+  cost_total: ColumnType<string, number | string | undefined, number | string>;
+  method: "cash" | "card" | "wallet" | "bank_transfer";
+  sold_by: string | null;
+  voided_at: Date | null;
+  voided_by: string | null;
+  void_reason: string | null;
+  created_at: Timestamp;
+}
+export interface GymSaleItemsTable {
+  sale_id: string;
+  product_id: string | null;
+  name: string;
+  qty: number;
+  unit_price: Num;
+  unit_cost: ColumnType<string, number | string | undefined, number | string>;
+}
+export interface GymStockMovesTable {
+  id: Generated<string>;
+  gym_id: string;
+  product_id: string;
+  qty: number;
+  reason: "sale" | "restock" | "count" | "void";
+  sale_id: string | null;
+  note: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymDevicesTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string;
+  name: string;
+  key_hash: string;
+  key_hint: string;
+  status: Generated<"active" | "revoked">;
+  last_seen_at: Date | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
 export interface DB {
   posts: PostsTable;
   post_likes: PostLikesTable;
@@ -1179,6 +1242,11 @@ export interface DB {
   gym_staff_attendance: GymStaffAttendanceTable;
   gym_payroll_adjustments: GymPayrollAdjustmentsTable;
   gym_payroll_payments: GymPayrollPaymentsTable;
+  gym_products: GymProductsTable;
+  gym_sales: GymSalesTable;
+  gym_sale_items: GymSaleItemsTable;
+  gym_stock_moves: GymStockMovesTable;
+  gym_devices: GymDevicesTable;
   check_ins: CheckInsTable;
   notifications: NotificationsTable;
   coach_profiles: CoachProfilesTable;

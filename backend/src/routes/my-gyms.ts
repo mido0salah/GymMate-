@@ -11,7 +11,7 @@ import { MembershipOut, toMembership } from "./gym-ops.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
 const MyGymOut = z.object({
-  memberId: z.string(), gymId: z.string(), gymName: z.string(), fullName: z.string(), current: MembershipOut.nullable(), upcoming: MembershipOut.nullable(),
+  memberId: z.string(), gymId: z.string(), gymName: z.string(), logoUrl: z.string().nullable(), brandColor: z.string().nullable(), tagline: z.string(), fullName: z.string(), current: MembershipOut.nullable(), upcoming: MembershipOut.nullable(),
   visitsThisMonth: z.number(),
 });
 
@@ -22,7 +22,7 @@ export const myGymRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> = 
   const mine = async (userId: string) => {
     const t = localDate();
     const members = await db.selectFrom("gym_members as gm").innerJoin("gyms as g", "g.id", "gm.gym_id")
-      .select(["gm.id", "gm.gym_id", "g.name", "gm.full_name"])
+      .select(["gm.id", "gm.gym_id", "g.name", "g.logo_url", "g.brand_color", "g.tagline", "gm.full_name"])
       .select((eb) => eb.selectFrom("check_ins as c").select((e) => e.fn.countAll<string>().as("n")).whereRef("c.member_id", "=", "gm.id").where("c.result", "=", "ok")
         .where(sql<boolean>`c.created_at >= date_trunc('month', now() at time zone 'Africa/Cairo') at time zone 'Africa/Cairo'`).as("visits"))
       .where("gm.user_id", "=", userId).where("gm.status", "=", "active").execute();
@@ -35,7 +35,7 @@ export const myGymRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> = 
       const current = ms.find((x) => ["active", "frozen", "suspended"].includes(x.status)) ?? ms.find((x) => x.status !== "pending") ?? null;
       const upcoming = ms.find((x) => x.status === "pending") ?? null;
       out.push({
-        memberId: m.id, gymId: m.gym_id, gymName: m.name, fullName: m.full_name,
+        memberId: m.id, gymId: m.gym_id, gymName: m.name, logoUrl: m.logo_url, brandColor: m.brand_color, tagline: m.tagline, fullName: m.full_name,
         current: current ? toMembership(current, t) : null, upcoming: upcoming ? toMembership(upcoming, t) : null, visitsThisMonth: Number(m.visits ?? 0),
       });
     }

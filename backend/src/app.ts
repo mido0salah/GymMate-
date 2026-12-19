@@ -23,6 +23,7 @@ import { healthRoutes } from "./routes/health.js";
 import { gymClassRoutes } from "./routes/gym-classes.js";
 import { gymStaffRoutes } from "./routes/gym-staff.js";
 import { gymReportRoutes, publicReportRoutes } from "./routes/gym-reports.js";
+import { doorRoutes, gymPosRoutes } from "./routes/gym-pos.js";
 import { gymSalesRoutes } from "./routes/gym-sales.js";
 import { gymFinanceRoutes, publicFinanceRoutes } from "./routes/gym-finance.js";
 import { legalRoutes } from "./routes/legal.js";
@@ -224,6 +225,8 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(gymSalesRoutes, { db });
       await v1.register(gymClassRoutes, { db });
       await v1.register(gymStaffRoutes, { db });
+      await v1.register(gymPosRoutes, { db });
+      await v1.register(doorRoutes, { db, qrSecret });
       await v1.register(gymReportRoutes, { db, qrSecret, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(gymFinanceRoutes, { db, qrSecret, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(myGymRoutes, { db, qrSecret });
