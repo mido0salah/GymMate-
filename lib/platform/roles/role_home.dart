@@ -46,7 +46,7 @@ class _CoachShellState extends ConsumerState<CoachShell> {
         const CoachDashboard(),
         const SafeArea(child: ProfileTab()),
       ]),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: PillNavBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: [

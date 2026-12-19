@@ -8,6 +8,7 @@ import '../member/gyms_screen.dart';
 import '../member/member_home.dart';
 import '../nutrition/food_diary.dart';
 import '../state.dart';
+import '../theme.dart';
 import '../ui.dart';
 import 'profile_tab.dart';
 import 'train_tab.dart';
@@ -47,7 +48,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: PillNavBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: [
