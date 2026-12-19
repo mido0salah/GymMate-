@@ -221,7 +221,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(coachEngagementRoutes, { db });
       await v1.register(coachBrandRoutes, { db, storage, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(chatRoutes, { db, events, storage });
-      await v1.register(gymOpsRoutes, { db, qrSecret });
+      await v1.register(gymOpsRoutes, { db, qrSecret, storage });
       await v1.register(gymSalesRoutes, { db });
       await v1.register(gymClassRoutes, { db });
       await v1.register(gymStaffRoutes, { db });

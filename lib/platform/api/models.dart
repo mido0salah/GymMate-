@@ -287,6 +287,7 @@ class GymMember {
   String? get gender => json['gender'] as String?;
   String? get birthDate => json['birthDate'] as String?;
   String? get emergencyPhone => json['emergencyPhone'] as String?;
+  String? get photoUrl => json['photoUrl'] as String?;
   String? get nationalId => json['nationalId'] as String?;
   String? get notes => json['notes'] as String?;
 }
@@ -298,6 +299,7 @@ class CheckInResult {
   bool get ok => result == 'ok';
   String? get memberName => json['memberName'] as String?;
   String? get gymName => json['gymName'] as String?;
+  String? get photoUrl => json['photoUrl'] as String?;
   Map<String, dynamic>? get membership => json['membership'] as Map<String, dynamic>?;
 }
 

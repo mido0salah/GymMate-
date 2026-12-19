@@ -339,7 +339,19 @@ class CheckInResultView extends ConsumerWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(result.ok ? Icons.check_circle : Icons.cancel, color: color, size: 96),
+        if (result.photoUrl != null) ...[
+          // The desk checks the face matches the QR.
+          Container(
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color, width: 4)),
+            child: ClipOval(
+              child: Image.network(result.photoUrl!, width: 160, height: 160, fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => SizedBox(width: 160, height: 160, child: Icon(Icons.person, size: 96, color: color))),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Icon(result.ok ? Icons.check_circle : Icons.cancel, color: color, size: 40),
+        ] else
+          Icon(result.ok ? Icons.check_circle : Icons.cancel, color: color, size: 96),
         const SizedBox(height: 16),
         Text(checkInResultText(result.result, lang), textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
         if (result.memberName != null) Text(result.memberName!, style: Theme.of(context).textTheme.titleLarge),
