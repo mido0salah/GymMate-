@@ -5,6 +5,7 @@ import { runPaymentJobs } from "../services/payments.js";
 import { runCoachJobs } from "../routes/coach-business.js";
 import { runCoachAutomations } from "../routes/coach-engagement.js";
 import { runReviewPrompts } from "../routes/coach-brand.js";
+import { runBillingJobs } from "../routes/gym-billing.js";
 
 const LOCK_ID = 727_001; // advisory lock: one runner at a time across instances
 
@@ -55,6 +56,8 @@ export function startScheduler(db: Db, log: FastifyBaseLogger, everyMs = 10 * 60
         if (a.sent) log.info({ jobs: a }, "coach automations");
         const rp = await runReviewPrompts(db);
         if (rp.prompted) log.info({ jobs: rp }, "review prompts");
+        const bl = await runBillingJobs(db);
+        if (bl.issued) log.info({ jobs: bl }, "billing jobs");
         if (Date.now() - lastRetention > 24 * 3600_000) {
           lastRetention = Date.now();
           log.info({ jobs: await runRetentionJobs(db, retentionDays) }, "retention jobs");

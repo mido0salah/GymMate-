@@ -9,6 +9,7 @@ import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
 import '../theme.dart';
+import 'billing.dart';
 import 'classes.dart';
 import 'finance.dart';
 import 'gym_admin.dart';
@@ -384,6 +385,7 @@ class _Overview extends ConsumerWidget {
           final byMonth = [for (final x in (rev?['byMonth'] as List? ?? const [])) x as Map];
           final maxMonth = byMonth.fold<num>(0, (a, x) => (x['amount'] as num) > a ? x['amount'] as num : a);
           return ListView(padding: const EdgeInsets.all(16), children: [
+            BillingBanner(gym: gym),
             SetupCard(gym: gym),
             const OfflineQueueBanner(),
             MyShiftCard(gym: gym),
@@ -487,6 +489,11 @@ class _Overview extends ConsumerWidget {
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrandScreen(gym: gym))),
                       icon: const Icon(Icons.palette_outlined, size: 18),
                       label: Text(tr(lang, 'البراند والبوابات', 'Brand and doors')),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BillingScreen(gym: gym))),
+                      icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+                      label: Text(tr(lang, 'اشتراك GymMate', 'GymMate subscription')),
                     ),
                   ]),
                   Align(

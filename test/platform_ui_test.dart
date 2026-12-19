@@ -215,6 +215,9 @@ Object? route(String method, String path) {
         'atRisk': [{'memberId': 'gm1', 'fullName': 'Hany Ramzy', 'phone': null, 'endsOn': '2026-12-20', 'daysSinceVisit': 15, 'score': 70, 'reasons': ['no_visit_14_days', 'ends_soon_not_renewed']}],
       },
     '/api/v1/gyms/g1/staff/me' => {'open': null, 'shifts': [{'id': 'sh1', 'userId': uid, 'name': 'Abo Salah', 'branchId': 'b1', 'startsAt': '2030-01-01T07:00:00Z', 'endsAt': '2030-01-01T15:00:00Z', 'note': ''}], 'minutesThisMonth': 600, 'lateMinThisMonth': 0, 'recent': []},
+    '/api/v1/gyms/g1/billing' => {'status': 'due', 'trialEndsOn': '2026-11-01', 'activeMembers': 12, 'unpaid': 499,
+        'tier': {'id': 't1', 'nameEn': 'Starter', 'nameAr': 'البداية', 'maxActiveMembers': 100, 'monthlyPrice': 499, 'status': 'active'}, 'nextTier': null, 'tiers': [],
+        'invoices': [{'id': 'i1', 'gymId': 'g1', 'month': '2026-12', 'activeMembers': 12, 'tierNameEn': 'Starter', 'tierNameAr': 'البداية', 'amount': 499, 'dueOn': '2026-12-11', 'status': 'due', 'overdue': false, 'paidAt': null, 'method': null, 'reference': null}]},
     '/api/v1/gyms/g1/setup' => {'done': 3, 'total': 4, 'steps': [
         {'key': 'location', 'done': false, 'count': 0, 'optional': false}, {'key': 'plans', 'done': true, 'count': 1, 'optional': false},
         {'key': 'members', 'done': true, 'count': 1, 'optional': false}, {'key': 'team', 'done': true, 'count': 1, 'optional': false},
@@ -597,6 +600,7 @@ void main() {
     await t.tap(find.text('لوحة الجيم'));
     await t.pumpAndSettle();
     expect(find.text('جهّز الجيم (3 من 4)'), findsOneWidget);
+    expect(find.text('فاتورة GymMate الشهر ده: 499 ج.م'), findsOneWidget);
     expect(find.text('حضور'), findsOneWidget); // clock-in card
     await t.scrollUntilVisible(find.text('أعضاء سارين'), 200, scrollable: find.byType(Scrollable).last);
     expect(find.text('أعضاء سارين'), findsOneWidget);

@@ -1246,7 +1246,45 @@ export interface ChallengeParticipantsTable {
   joined_at: Timestamp;
 }
 
+export interface BillingTiersTable {
+  id: Generated<string>;
+  name_en: string;
+  name_ar: string;
+  max_active_members: number | null;
+  monthly_price: ColumnType<string, number | undefined, number>;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+}
+
+export interface GymBillingTable {
+  gym_id: string;
+  trial_ends_on: DateStr;
+  note: Generated<string>;
+  updated_at: Timestamp;
+}
+
+export interface GymInvoicesTable {
+  id: Generated<string>;
+  gym_id: string;
+  month: DateStr;
+  active_members: number;
+  tier_id: string | null;
+  tier_name_en: string;
+  tier_name_ar: string;
+  amount: ColumnType<string, number, number>;
+  due_on: DateStr;
+  status: Generated<"due" | "paid" | "void">;
+  paid_at: Date | null;
+  method: "cash" | "bank_transfer" | "wallet" | "card" | "instapay" | null;
+  reference: string | null;
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface DB {
+  billing_tiers: BillingTiersTable;
+  gym_billing: GymBillingTable;
+  gym_invoices: GymInvoicesTable;
   food_logs: FoodLogsTable;
   challenges: ChallengesTable;
   challenge_participants: ChallengeParticipantsTable;
