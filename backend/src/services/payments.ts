@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { AccountType, DB, OrdersTable } from "../db/types.js";
 import type { Selectable } from "kysely";
-import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { ApiError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { joinCode } from "../lib/qr.js";
 import type { PaymentProvider, PaymentResult } from "../payments/provider.js";
 import { activateLink, closeLink } from "./coaching.js";
@@ -63,6 +63,21 @@ export async function notify(
 export interface CheckoutItem {
   kind: "coach_package" | "gym_plan";
   itemId: string;
+  /** A coach's discount code (coach packages only). */
+  code?: string | undefined;
+}
+
+/** What a code takes off a coach package's price. Throws if the code can't be used. */
+export async function coachCodeDiscount(tx: Tx, coachUserId: string, packageId: string, price: number, rawCode: string, today = localDate()) {
+  const code = rawCode.trim().toUpperCase();
+  const c = await tx.selectFrom("coach_discount_codes").selectAll().where("coach_user_id", "=", coachUserId).where("code", "=", code).where("status", "=", "active").executeTakeFirst();
+  if (!c || (c.ends_on !== null && c.ends_on < today) || (c.max_uses !== null && c.uses >= c.max_uses) || (c.package_ids.length > 0 && !c.package_ids.includes(packageId))) {
+    throw new ApiError(400, "invalid_code", "This code isn't valid for this package");
+  }
+  const raw = c.kind === "percent" ? (price * Number(c.value)) / 100 : Number(c.value);
+  // Something is always paid: at least 10% of the price.
+  const discount = Math.min(Math.round(raw * 100) / 100, Math.round(price * 90) / 100);
+  return { codeId: c.id, code, discount, price: Math.round((price - discount) * 100) / 100 };
 }
 
 /** Looks up what's being bought and checks the buyer may buy it. */
@@ -76,8 +91,12 @@ export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: P
       .executeTakeFirst();
     if (!p || p.status !== "active" || p.coach_status !== "published") throw notFound("Package");
     if (p.coach_user_id === userId) throw badRequest("You can't buy your own package");
-    const amount = Number(p.price);
-    return { payeeType: "coach" as const, payeeId: p.coach_user_id, title: `${p.title_en} · ${p.display_name}`, amount, rate: s.commissionCoach, packageId: p.id, planId: null };
+    const list = Number(p.price);
+    const d = item.code ? await coachCodeDiscount(tx, p.coach_user_id, p.id, list, item.code) : null;
+    return {
+      payeeType: "coach" as const, payeeId: p.coach_user_id, title: `${p.title_en} · ${p.display_name}${d ? ` · ${d.code}` : ""}`, amount: d ? d.price : list, rate: s.commissionCoach,
+      packageId: p.id, planId: null, listAmount: d ? list : null, discountCodeId: d?.codeId ?? null,
+    };
   }
   const plan = await tx
     .selectFrom("membership_plans as p")
@@ -95,7 +114,7 @@ export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: P
   }
   const amount = Number(plan.price);
   if (amount <= 0) throw badRequest("This plan is free; ask the front desk");
-  return { payeeType: "gym" as const, payeeId: plan.gym_id, title: `${plan.name_en} · ${plan.gym_name}`, amount, rate: s.commissionGym, packageId: null, planId: plan.id };
+  return { payeeType: "gym" as const, payeeId: plan.gym_id, title: `${plan.name_en} · ${plan.gym_name}`, amount, rate: s.commissionGym, packageId: null, planId: plan.id, listAmount: null, discountCodeId: null };
 }
 
 /**
@@ -120,7 +139,7 @@ export async function startCheckout(
     .values({
       user_id: user.id, kind: item.kind, coach_package_id: priced.packageId, plan_id: priced.planId, payee_type: priced.payeeType, payee_id: priced.payeeId,
       title: priced.title.slice(0, 120), amount: priced.amount, commission_rate: priced.rate, commission_amount: split.commission, payee_amount: split.payee,
-      provider: provider.name, idempotency_key: idempotencyKey,
+      provider: provider.name, idempotency_key: idempotencyKey, list_amount: priced.listAmount, discount_code_id: priced.discountCodeId,
     })
     .onConflict((oc) => oc.columns(["user_id", "idempotency_key"]).doNothing())
     .returningAll()
@@ -183,6 +202,7 @@ async function fulfil(tx: Transaction<DB>, order: Order, today: string): Promise
     const last = await tx.selectFrom("coach_subscriptions").select("ends_on").where("coach_client_id", "=", link.id).where("status", "=", "active")
       .orderBy("ends_on", "desc").executeTakeFirst();
     const startsOn = last && last.ends_on >= today ? addDays(last.ends_on, 1) : today;
+    if (order.discount_code_id) await tx.updateTable("coach_discount_codes").set((eb) => ({ uses: eb("uses", "+", 1) })).where("id", "=", order.discount_code_id).execute();
     const sub = await tx.insertInto("coach_subscriptions").values({
       coach_client_id: link.id, package_id: pkg.id, order_id: order.id, starts_on: startsOn, ends_on: addDays(startsOn, pkg.duration_days - 1),
     }).returning("id").executeTakeFirstOrThrow();

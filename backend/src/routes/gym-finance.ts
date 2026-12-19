@@ -26,16 +26,18 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ----------------------------------------------------------- signed links
 const sig = (secret: string, payload: string) => createHmac("sha256", secret).update(payload).digest("base64url").slice(0, 22);
-const sigOk = (secret: string, payload: string, given: string) => {
+export const sigOk = (secret: string, payload: string, given: string) => {
   const a = Buffer.from(sig(secret, payload));
   const b = Buffer.from(given);
   return a.length === b.length && timingSafeEqual(a, b);
 };
 /** Anyone with the link can see the receipt: it holds no more than a paper one. */
 export const receiptPath = (secret: string, paymentId: string) => `/r/${paymentId}/${sig(secret, `rcpt:${paymentId}`)}`;
+/** A coach's receipt for a payment taken outside the app. */
+export const coachReceiptPath = (secret: string, paymentId: string) => `/cr/${paymentId}/${sig(secret, `crcpt:${paymentId}`)}`;
 const EXPORT_TTL_S = 600;
 
-const baseUrl = (req: FastifyRequest, publicUrl: string | undefined) => publicUrl ?? `${req.protocol}://${req.host}`;
+export const baseUrl = (req: FastifyRequest, publicUrl: string | undefined) => publicUrl ?? `${req.protocol}://${req.host}`;
 
 // ------------------------------------------------------------------ out
 const OfferOut = z.object({
@@ -528,7 +530,7 @@ export const gymFinanceRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string;
 };
 
 // ------------------------------------------------------- public pages
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const METHOD_AR: Record<string, string> = { cash: "كاش", card: "كارت", wallet: "محفظة", bank_transfer: "تحويل بنكي", online: "أونلاين" };
 
 /** The receipt page and the Excel download, opened from signed links. */

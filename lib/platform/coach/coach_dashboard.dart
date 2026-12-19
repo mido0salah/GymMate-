@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../screens/chat_screen.dart';
 import '../state.dart';
 import '../ui.dart';
+import 'coach_business.dart' show openBusinessTools;
 import 'coach_desk.dart';
 import 'coach_nutrition.dart';
 import 'coach_profile_form.dart';
@@ -48,6 +49,11 @@ class CoachDashboard extends ConsumerWidget {
                       tooltip: tr(lang, 'باقاتي', 'My packages'),
                       icon: const Icon(Icons.sell_outlined),
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyPackagesScreen())),
+                    ),
+                    IconButton(
+                      tooltip: tr(lang, 'أدوات البيزنس', 'Business tools'),
+                      icon: const Icon(Icons.local_offer_outlined),
+                      onPressed: () => openBusinessTools(context),
                     ),
                     IconButton(
                       tooltip: tr(lang, 'الدخل', 'Income'),

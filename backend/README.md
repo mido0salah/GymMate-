@@ -70,6 +70,14 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - **Library:** `/coach/meal-library` keeps reusable plans; `POST /coach/meal-library/{id}/assign` gives one to many active clients; a client's plan can be copied in with `.../save-to-library`.
 - Ending the coaching hides the plan from the member; it stays in their data export.
 
+## Coach business (coach part 3)
+
+- **Intake form:** the client fills `PUT /me/coaches/{linkId}/intake` (goal, target weight, injuries, medical notes, experience, days and minutes, place and equipment, best time, meals, foods to avoid, budget, sleep, job, notes) plus up to 10 questions of the coach's own. The coach gets a notification and reads it at `GET /coach/clients/{id}/intake`; the roster shows `intakeDone`.
+- **Settings:** `GET/PUT /coach/settings` keeps the coach's own intake questions and payment instructions (how clients pay outside the app, e.g. an InstaPay address).
+- **Discount codes:** `/coach/discount-codes` (percent or amount, optional packages, end date and use limit; `.../{id}/end` stops one). `GET /coaches/{id}/packages/{packageId}/quote?code=` prices a package with a code, and `POST /checkout` takes `code` for coach packages. A discount never goes over 90% of the price; the order keeps the list price and the code, and the code's uses go up only once the payment succeeds.
+- **Renewal reminders:** the daily jobs remind the client 3 days before a paid period recorded outside the app ends (with the payment instructions) and tell the coach; the day after it ends, the coach is told again. Each is sent once. `POST /coach/clients/{id}/remind-renewal` puts a ready message with the instructions in the client's chat.
+- **Receipts:** each payment recorded outside the app gets the coach's next receipt number and a signed public page (`/cr/{id}/{sig}`, printable) the coach can send on WhatsApp.
+
 ## Gym system (phase 4)
 - Plans, members, memberships (sell, renew, freeze, unfreeze, cancel, suspend), payments (append-only) and check-ins (append-only, every result recorded).
 - Members link the app with an 8-character join code, then show a signed entry QR that rotates every 30 seconds (`QR_SECRET`). The desk scans it, or the member scans the branch code (`GMB1...`) from inside the gym radius.

@@ -227,13 +227,13 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
         config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
         schema: {
           tags: ["payments"], summary: "Start paying for a coach package or a gym plan. Open checkoutUrl, then poll GET /me/orders/:id.",
-          body: z.object({ kind: z.enum(["coach_package", "gym_plan"]), itemId: Uuid, idempotencyKey: z.string().min(8).max(80) }),
+          body: z.object({ kind: z.enum(["coach_package", "gym_plan"]), itemId: Uuid, idempotencyKey: z.string().min(8).max(80), code: z.string().trim().min(3).max(20).optional() }),
           response: { 200: OrderOut, 201: OrderOut, ...errorResponses, 503: errorResponses[400] },
         },
       },
       async (req, reply) => {
         if (!provider) throw unavailable();
-        const o = await startCheckout(db, provider, settings, req.user, { kind: req.body.kind, itemId: req.body.itemId }, req.body.idempotencyKey, baseUrl(req));
+        const o = await startCheckout(db, provider, settings, req.user, { kind: req.body.kind, itemId: req.body.itemId, code: req.body.kind === "coach_package" ? req.body.code : undefined }, req.body.idempotencyKey, baseUrl(req));
         return reply.code(201).send(toOrder(o));
       },
     );
