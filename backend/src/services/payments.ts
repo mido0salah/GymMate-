@@ -8,6 +8,7 @@ import type { PaymentProvider, PaymentResult } from "../payments/provider.js";
 import { activateLink, closeLink } from "./coaching.js";
 import { PLATFORM_PAYEE, PREMIUM_DAYS } from "./premium.js";
 import { addDays, bestOffer, createMembership, localDate, publicOffers, setActor } from "./memberships.js";
+import { fulfilPass } from "./pass.js";
 
 type Tx = Kysely<DB> | Transaction<DB>;
 export type Order = Selectable<OrdersTable>;
@@ -68,7 +69,7 @@ export async function notify(
 }
 
 export interface CheckoutItem {
-  kind: "coach_package" | "gym_plan" | "premium";
+  kind: "coach_package" | "gym_plan" | "premium" | "pass";
   /** The package or plan (not used for premium). */
   itemId?: string | undefined;
   /** A coach's discount code (coach packages only). */
@@ -109,6 +110,15 @@ export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: P
     };
   }
   if (!item.itemId) throw badRequest("itemId is required");
+  if (item.kind === "pass") {
+    const p = await tx.selectFrom("pass_plans").selectAll().where("id", "=", item.itemId).where("status", "=", "active").executeTakeFirst();
+    if (!p) throw notFound("Pass");
+    // GymMate is the seller: the whole price is GymMate's, gyms are paid per visit.
+    return {
+      payeeType: "platform" as const, payeeId: PLATFORM_PAYEE, title: `GymMate Pass · ${p.name_en}`, amount: Number(p.price), rate: 1,
+      packageId: null, planId: null, passPlanId: p.id, listAmount: null, discountCodeId: null, gymOfferId: null, partnerGymId: null, partnerRate: 0,
+    };
+  }
   if (item.kind === "coach_package") {
     const p = await tx
       .selectFrom("coach_packages as p")
@@ -177,7 +187,7 @@ export async function startCheckout(
   const order = await db
     .insertInto("orders")
     .values({
-      user_id: user.id, kind: item.kind, coach_package_id: priced.packageId, plan_id: priced.planId, payee_type: priced.payeeType, payee_id: priced.payeeId,
+      user_id: user.id, kind: item.kind, coach_package_id: priced.packageId, plan_id: priced.planId, pass_plan_id: "passPlanId" in priced ? priced.passPlanId : null, payee_type: priced.payeeType, payee_id: priced.payeeId,
       title: priced.title.slice(0, 120), amount: priced.amount, commission_rate: priced.rate, commission_amount: round2(split.commission - partner), payee_amount: split.payee,
       partner_gym_id: partner > 0 ? priced.partnerGymId : null, partner_amount: partner > 0 ? partner : 0,
       provider: provider.name, idempotency_key: idempotencyKey, list_amount: priced.listAmount, discount_code_id: priced.discountCodeId,
@@ -221,6 +231,7 @@ async function post(tx: Tx, e: { account: AccountType; id: string | null; orderI
 
 /** Gives the buyer what they paid for. Returns the membership or subscription id. */
 async function fulfil(tx: Transaction<DB>, order: Order, today: string): Promise<string> {
+  if (order.kind === "pass") return fulfilPass(tx, order, today);
   if (order.kind === "premium") {
     const last = await tx.selectFrom("premium_periods").select("ends_on").where("user_id", "=", order.user_id).where("status", "=", "active")
       .orderBy("ends_on", "desc").executeTakeFirst();
@@ -387,6 +398,9 @@ async function markRefunded(tx: Transaction<DB>, order: Order, now: Date) {
     await releaseStock(tx, order.id);
     await tx.updateTable("shop_orders").set({ status: "refunded" }).where("order_id", "=", order.id).execute();
   }
+  if (order.fulfilled_ref && order.kind === "pass") {
+    await tx.updateTable("pass_subscriptions").set({ status: "refunded" }).where("id", "=", order.fulfilled_ref).execute();
+  }
   if (order.fulfilled_ref && order.kind === "premium") {
     await tx.updateTable("premium_periods").set({ status: "refunded" }).where("id", "=", order.fulfilled_ref).execute();
   }
@@ -508,6 +522,6 @@ export async function walletView(db: Kysely<DB>, account: "coach" | "gym" | "sel
   return {
     ...b, holdDays,
     openPayout: open ? { id: open.id, amount: Number(open.amount), method: open.method, destination: open.destination, createdAt: open.created_at } : null,
-    entries: entries.map((e) => ({ id: e.id, kind: e.kind, amount: Number(e.amount), title: e.title, availableAt: e.available_at, createdAt: e.created_at })),
+    entries: entries.map((e) => ({ id: e.id, kind: e.kind, amount: Number(e.amount), title: e.title ?? (e.kind === "pass_visit" ? "GymMate Pass visit" : null), availableAt: e.available_at, createdAt: e.created_at })),
   };
 }
