@@ -6,6 +6,7 @@ import '../screens/chat_screen.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'coach_desk.dart';
+import 'coach_nutrition.dart';
 import 'coach_profile_form.dart';
 import '../payments/payments.dart';
 
@@ -37,6 +38,11 @@ class CoachDashboard extends ConsumerWidget {
                       tooltip: tr(lang, 'مكتبة البرامج', 'Program library'),
                       icon: const Icon(Icons.library_books_outlined),
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachLibraryScreen())),
+                    ),
+                    IconButton(
+                      tooltip: tr(lang, 'أنظمة الأكل', 'Meal plans'),
+                      icon: const Icon(Icons.restaurant_menu),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealLibraryScreen())),
                     ),
                     IconButton(
                       tooltip: tr(lang, 'باقاتي', 'My packages'),

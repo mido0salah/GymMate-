@@ -36,6 +36,15 @@ final coachPayment = {
   'id': 'cp1', 'clientUserId': coachId, 'clientName': 'Omar', 'amount': 2500, 'method': 'instapay', 'paidOn': '2026-12-01', 'coversFrom': '2026-11-19', 'coversTo': '2026-12-18',
   'note': '', 'createdAt': '2026-12-01T10:00:00Z', 'voided': false, 'voidReason': null,
 };
+final mealPlan = {
+  'id': 'mp1', 'title': 'Cut 1800', 'kcal': 1800, 'proteinG': 160, 'carbsG': 150, 'fatG': 60, 'waterL': 3, 'notes': 'No sugar',
+  'meals': [
+    {'name': 'Breakfast', 'time': '09:00', 'note': '', 'items': [{'foodId': 'eggs', 'nameEn': 'Eggs', 'nameAr': 'بيض', 'grams': 100, 'kcal': 155, 'protein': 13, 'carbs': 1.1, 'fat': 11}]},
+    {'name': 'Lunch', 'time': null, 'note': 'Swap rice for potato', 'items': [{'foodId': 'chicken_breast', 'nameEn': 'Chicken', 'nameAr': 'صدور فراخ مشوية', 'grams': 200, 'kcal': 330, 'protein': 62, 'carbs': 0, 'fat': 7.2}]},
+  ],
+  'planned': {'kcal': 485, 'protein': 75, 'carbs': 1.1, 'fat': 18.2}, 'isActive': true, 'version': 1, 'coachUserId': coachId, 'coachName': 'Karim Samir', 'updatedAt': '2026-12-10T18:00:00Z',
+};
+final mealAdherence = {'pct': 75, 'days': [{'date': '2026-12-14', 'eaten': 1, 'meals': 2}, {'date': '2026-12-13', 'eaten': 2, 'meals': 2}]};
 final coach = {
   'userId': coachId, 'displayName': 'Karim Samir', 'headline': 'Strength coach', 'bio': 'x' * 60, 'specialties': ['strength'], 'languages': ['ar'],
   'modes': ['online'], 'yearsExperience': 10, 'city': 'Cairo', 'status': 'published', 'verified': true, 'ratingAvg': 0, 'ratingCount': 0, 'maxClients': 50,
@@ -104,6 +113,9 @@ Object? route(String method, String path) {
     '/api/v1/coach/library' => {'items': [{...program, 'id': 'lib1', 'source': 'library', 'timesAssigned': 3}]},
     '/api/v1/coach/income' => {'month': '2026-12', 'app': 1700, 'offApp': 2500, 'total': 4200,
         'byMethod': {'cash': 0, 'instapay': 2500, 'wallet': 0, 'bank_transfer': 0, 'other': 0}, 'payments': [coachPayment]},
+    '/api/v1/me/meal-plan' => {'plan': mealPlan, 'today': '2026-12-14', 'eatenToday': [0], 'adherence': mealAdherence},
+    '/api/v1/coach/clients/$coachId/meal-plans' => {'items': [mealPlan], 'adherence': mealAdherence},
+    '/api/v1/coach/meal-library' => {'items': [{...mealPlan, 'id': 'ml1', 'title': 'Bulk 2800', 'isActive': false, 'timesAssigned': 4}]},
     '/api/v1/coach/wallet' => {'available': 9200, 'pending': 500, 'lifetimeSales': 18700, 'holdDays': 7, 'openPayout': null, 'entries': []},
     '/api/v1/gyms/g1/reports/overview' => {
         'renewalRate': 0.71,
@@ -159,7 +171,18 @@ void main() {
     await t.scrollUntilVisible(find.textContaining('Iron Club'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('زحمة'), findsOneWidget);
 
-    for (final tab in ['أكل', 'جيمات', 'حسابي', 'تمرين']) {
+    await t.tap(find.text('أكل').last);
+    await t.pumpAndSettle();
+    expect(find.text('Cut 1800'), findsOneWidget); // the coach's meal plan
+    expect(find.text('النهارده: 1 من 2 وجبات'), findsOneWidget);
+    await t.tap(find.text('Cut 1800'));
+    await t.pumpAndSettle();
+    expect(find.text('75%'), findsOneWidget);
+    expect(find.text('• بيض — 100 جم'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    for (final tab in ['جيمات', 'حسابي', 'تمرين']) {
       await t.tap(find.text(tab).last);
       await t.pumpAndSettle();
     }
@@ -269,6 +292,22 @@ void main() {
     expect(find.text('Knee pain on squats'), findsOneWidget);
     expect(find.text('2500 ج.م · InstaPay'), findsOneWidget);
     expect(find.text('2026-12-18'), findsOneWidget); // paid until
+    await t.ensureVisible(find.text('التغذية'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('التغذية'));
+    await t.pumpAndSettle();
+    expect(find.text('Cut 1800'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+    await t.tap(find.text('اعمل نظام أكل للعميل'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('نظام جديد من الأول'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('اقترح نظام'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('فطار'), findsOneWidget); // the planner filled a day
+    expect(find.text('سعرات'), findsWidgets); // target field and the macro bar
+    await t.tap(find.byType(BackButton).last);
+    await t.pumpAndSettle();
     await t.tap(find.byType(BackButton).last);
     await t.pumpAndSettle();
 

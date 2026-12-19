@@ -8,6 +8,7 @@ import '../screens/progress_screen.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'coach_desk.dart';
+import 'coach_nutrition.dart';
 import 'program_editor.dart';
 
 final clientProgramsProvider = FutureProvider.family<List<Program>, String>((ref, clientId) async {
@@ -42,7 +43,7 @@ class ClientDetail extends ConsumerWidget {
       ),
     );
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: Text(link.otherName),
@@ -62,6 +63,7 @@ class ClientDetail extends ConsumerWidget {
             Tab(text: tr(lang, 'التقدّم', 'Progress')),
             Tab(text: tr(lang, 'المتابعات', 'Check-ins')),
             Tab(text: tr(lang, 'البرنامج', 'Program')),
+            Tab(text: tr(lang, 'التغذية', 'Nutrition')),
           ]),
         ),
         body: TabBarView(children: [
@@ -69,6 +71,7 @@ class ClientDetail extends ConsumerWidget {
           if (active) ProgressScreen(clientId: id) else paused,
           if (active) _Checkins(clientId: id) else paused,
           if (active) _Programs(clientId: id) else paused,
+          if (active) ClientNutrition(clientId: id) else paused,
         ]),
       ),
     );

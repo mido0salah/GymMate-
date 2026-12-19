@@ -36,6 +36,7 @@ import { progressRoutes } from "./routes/progress.js";
 import { photoRoutes } from "./routes/photos.js";
 import { coachRoutes } from "./routes/coach.js";
 import { coachDeskRoutes } from "./routes/coach-desk.js";
+import { coachNutritionRoutes } from "./routes/coach-nutrition.js";
 import { chatRoutes } from "./routes/chat.js";
 import { devRoutes } from "./routes/dev.js";
 import { EventHub } from "./lib/events.js";
@@ -204,6 +205,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(programRoutes, { db });
       await v1.register(coachRoutes, { db, storage });
       await v1.register(coachDeskRoutes, { db });
+      await v1.register(coachNutritionRoutes, { db });
       await v1.register(chatRoutes, { db, events });
       await v1.register(gymOpsRoutes, { db, qrSecret });
       await v1.register(gymFinanceRoutes, { db, qrSecret, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });

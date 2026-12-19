@@ -7,6 +7,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'client_detail.dart';
+import 'coach_nutrition.dart';
 import 'program_editor.dart';
 
 // The coach's daily command center: today's numbers, who needs attention,
@@ -34,6 +35,7 @@ class RosterEntry {
   String? get paidUntil => json['paidUntil'] as String?;
   int? get daysLeft => json['daysLeft'] as int?;
   int get unread => json['unread'] as int? ?? 0;
+  int? get nutritionPct => json['nutritionPct'] as int?;
   List<String> get reasons => [for (final r in json['reasons'] as List? ?? const []) r as String];
 
   CoachLink toLink() => CoachLink({
@@ -218,6 +220,8 @@ class CoachToday extends ConsumerWidget {
               _Action(icon: Icons.campaign_outlined, label: tr(lang, 'رسالة للكل', 'Message all'), onTap: () => openBroadcast(context, ref)),
               _Action(icon: Icons.library_books_outlined, label: tr(lang, 'مكتبة البرامج', 'Program library'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachLibraryScreen()))),
+              _Action(icon: Icons.restaurant_menu, label: tr(lang, 'أنظمة الأكل', 'Meal plans'),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealLibraryScreen()))),
               _Action(icon: Icons.receipt_long_outlined, label: tr(lang, 'الدخل', 'Income'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachIncomeScreen()))),
             ]),
@@ -287,6 +291,7 @@ class RosterCard extends ConsumerWidget {
             : tr(lang, 'آخر تمرين من ${DateTime.now().difference(e.lastWorkoutAt!).inDays} يوم', 'Last workout ${DateTime.now().difference(e.lastWorkoutAt!).inDays}d ago'),
       if (e.weightKg != null)
         '${fmtKg(e.weightKg!)} ${tr(lang, 'كجم', 'kg')}${change == null || change == 0 ? '' : ' (${change > 0 ? '+' : ''}${fmtKg(change)})'}',
+      if (e.nutritionPct != null) tr(lang, 'أكل ${e.nutritionPct}%', 'Diet ${e.nutritionPct}%'),
       if (e.paidUntil != null && (e.daysLeft ?? 0) > 7) tr(lang, 'مدفوع لحد ${e.paidUntil}', 'Paid until ${e.paidUntil}'),
     ];
     return Panel(
