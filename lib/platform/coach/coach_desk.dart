@@ -7,6 +7,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'client_detail.dart';
+import 'coach_brand.dart' show openBrand;
 import 'coach_business.dart';
 import 'coach_engagement.dart';
 import 'coach_nutrition.dart';
@@ -228,6 +229,7 @@ class CoachToday extends ConsumerWidget {
               _Action(icon: Icons.receipt_long_outlined, label: tr(lang, 'الدخل', 'Income'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachIncomeScreen()))),
               _Action(icon: Icons.local_offer_outlined, label: tr(lang, 'أكواد وفورم', 'Codes & form'), onTap: () => openBusinessTools(context)),
+              _Action(icon: Icons.storefront_outlined, label: tr(lang, 'صفحتي وتقييماتي', 'My page & reviews'), onTap: () => openBrand(context)),
               _Action(icon: Icons.auto_awesome_outlined, label: tr(lang, 'رسايل أوتوماتيك', 'Auto messages'), onTap: () => openAutomations(context)),
             ]),
           ),

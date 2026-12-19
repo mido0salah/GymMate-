@@ -26,6 +26,8 @@ const Env = z
     JOBS: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
     /** Public https URL of this API (payment callbacks and return page). */
     PUBLIC_API_URL: z.string().url().optional(),
+    // Where people get the app (store or APK link), shown on coaches' public pages.
+    APP_DOWNLOAD_URL: z.string().url().optional(),
     /** `paymob` for real payments; `test` (development/test only) for a fake checkout page. Unset: payments off. */
     PAYMENTS_PROVIDER: z.enum(["paymob", "test"]).optional(),
     PAYMOB_SECRET_KEY: z.string().min(10).optional(),

@@ -39,6 +39,7 @@ import { coachDeskRoutes } from "./routes/coach-desk.js";
 import { coachNutritionRoutes } from "./routes/coach-nutrition.js";
 import { coachBusinessRoutes, publicCoachRoutes } from "./routes/coach-business.js";
 import { coachEngagementRoutes } from "./routes/coach-engagement.js";
+import { coachBrandRoutes, publicBrandRoutes } from "./routes/coach-brand.js";
 import { chatRoutes } from "./routes/chat.js";
 import { devRoutes } from "./routes/dev.js";
 import { EventHub } from "./lib/events.js";
@@ -188,6 +189,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
   await app.register(legalRoutes);
   await app.register(publicFinanceRoutes, { db, qrSecret });
   await app.register(publicCoachRoutes, { db, qrSecret });
+  await app.register(publicBrandRoutes, { db, storage, appDownloadUrl: config.APP_DOWNLOAD_URL });
   await app.register(
     async (v1) => {
       if (config.MIN_APP_VERSION) {
@@ -211,6 +213,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(coachNutritionRoutes, { db });
       await v1.register(coachBusinessRoutes, { db });
       await v1.register(coachEngagementRoutes, { db });
+      await v1.register(coachBrandRoutes, { db, storage, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(chatRoutes, { db, events, storage });
       await v1.register(gymOpsRoutes, { db, qrSecret });
       await v1.register(gymFinanceRoutes, { db, qrSecret, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
