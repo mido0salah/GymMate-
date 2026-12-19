@@ -78,6 +78,12 @@ Staff can only grant or remove roles ranked below their own. Every grant and rev
 - **Renewal reminders:** the daily jobs remind the client 3 days before a paid period recorded outside the app ends (with the payment instructions) and tell the coach; the day after it ends, the coach is told again. Each is sent once. `POST /coach/clients/{id}/remind-renewal` puts a ready message with the instructions in the client's chat.
 - **Receipts:** each payment recorded outside the app gets the coach's next receipt number and a signed public page (`/cr/{id}/{sig}`, printable) the coach can send on WhatsApp.
 
+## Coach engagement (coach part 4)
+
+- **Daily habits:** the coach gives a client up to 10 habits (`/coach/clients/{id}/habits`): done-or-not (no sugar, stretch) or a number with a target and unit (8 cups of water, 8000 steps). The client logs today or the 6 days before with `PUT /me/habits/{id}/checks/{date}` (0 clears) and sees them at `GET /me/habits`. The coach sees 14 days and the roster shows each client's 7-day `habitsPct`. `PATCH /coach/habits/{id}` and `.../archive` change or stop one; history stays.
+- **Automatic messages:** `GET/PUT /coach/automations/{kind}`: a welcome when a client starts, a nudge after N days without a workout, a check-in reminder on a chosen weekday (skipped if the check-in is in), and a cheer every N workouts. `{name}` and `{count}` are filled in. The jobs send them into the client's chat as the coach, with a push, only between 9:00 and 21:00 Cairo time, once per period (`coach_automation_sends`).
+- **Voice notes, photos and form videos in the chat:** `POST /conversations/{id}/attachments` returns a one-time upload URL in the private `chat-media` bucket (audio, images, mp4/mov/webm video, up to 50 MB). The message then carries `attachment.path`; the API checks the file is the sender's, in that chat, and uploaded. Messages come back with a link that works for an hour. Run `npm run setup-storage` (or create the bucket) once per environment. Deleting an account removes the files it sent.
+
 ## Gym system (phase 4)
 - Plans, members, memberships (sell, renew, freeze, unfreeze, cancel, suspend), payments (append-only) and check-ins (append-only, every result recorded).
 - Members link the app with an 8-character join code, then show a signed entry QR that rotates every 30 seconds (`QR_SECRET`). The desk scans it, or the member scans the branch code (`GMB1...`) from inside the gym radius.

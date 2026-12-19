@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/split.dart';
 import '../../features/workout/camera_tracker_screen.dart';
+import '../coach/coach_engagement.dart' show MyHabitsCard, myHabitsProvider;
 import '../community/community.dart';
 import '../location.dart';
 import '../screens/coaching_tab.dart';
@@ -33,6 +34,7 @@ class MemberHome extends ConsumerWidget {
         ref.invalidate(activeProgramProvider);
         ref.invalidate(summaryProvider);
         ref.invalidate(discoverGymsProvider);
+        ref.invalidate(myHabitsProvider);
       },
       child: ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 24), children: [
         Row(children: [
@@ -52,6 +54,7 @@ class MemberHome extends ConsumerWidget {
         ]),
         const SizedBox(height: 14),
         _TodayCard(onTrain: onTrain),
+        const MyHabitsCard(),
         const SizedBox(height: 12),
         AsyncView(
           ref.watch(summaryProvider(null)),

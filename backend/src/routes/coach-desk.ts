@@ -11,6 +11,7 @@ import { addDays, daysBetween, localDate } from "../services/memberships.js";
 import { weekStartSaturday } from "../services/coaching.js";
 import { ProgramIn, ProgramOut, loadProgram, writeProgramDays } from "./programs.js";
 import { visibleExercises } from "./exercises.js";
+import { habitAdherence } from "./coach-engagement.js";
 import { nutritionAdherence } from "./coach-nutrition.js";
 import { Uuid, errorResponses } from "./schemas.js";
 import { baseUrl, coachReceiptPath } from "./gym-finance.js";
@@ -41,7 +42,7 @@ const RosterItem = z.object({
   lastCheckinWeek: z.string().nullable(), checkinWaitingId: z.string().nullable(),
   weightKg: z.number().nullable(), weightChange30d: z.number().nullable(),
   paidUntil: z.string().nullable(), daysLeft: z.number().nullable(), unread: z.number(),
-  mealPlanTitle: z.string().nullable(), nutritionPct: z.number().nullable(), intakeDone: z.boolean(),
+  mealPlanTitle: z.string().nullable(), nutritionPct: z.number().nullable(), habitsPct: z.number().nullable(), intakeDone: z.boolean(),
   reasons: z.array(z.enum(REASONS)),
 });
 type Roster = z.infer<typeof RosterItem>;
@@ -113,7 +114,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string; 
     const linkIds = links.map((l) => l.id);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000);
 
-    const [workouts, programs, checkins, weights, paidApp, paidOff, unread, nutrition, intakes] = await Promise.all([
+    const [workouts, programs, checkins, weights, paidApp, paidOff, unread, nutrition, intakes, habits] = await Promise.all([
       db
         .selectFrom("workout_sessions")
         .select(["user_id"])
@@ -178,6 +179,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string; 
         .where("l.coach_user_id", "=", coachId)
         .where("l.client_user_id", "in", clientIds)
         .execute(),
+      habitAdherence(db, coachId, clientIds),
     ]);
 
     const lastWeek = addDays(weekStartSaturday(new Date(`${today}T12:00:00Z`)), -7);
@@ -216,6 +218,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string; 
         weightKg: latest ? Number(latest.kg) : null, weightChange30d: latest && base ? round2(Number(latest.kg) - Number(base.kg)) : null,
         paidUntil, daysLeft, unread: Number(unread.find((x) => x.coach_client_id === l.id)?.n ?? 0),
         mealPlanTitle: nutrition.get(l.client_user_id)?.title ?? null, nutritionPct: nutrition.get(l.client_user_id)?.pct ?? null,
+        habitsPct: habits.get(l.client_user_id) ?? null,
         intakeDone: intakes.some((i) => i.client_user_id === l.client_user_id), reasons,
       };
     });
