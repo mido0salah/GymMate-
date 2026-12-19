@@ -628,6 +628,7 @@ export interface GymPaymentsTable {
   received_by: string | null;
   /** Set by a trigger: the gym's next receipt number. */
   receipt_no: Generated<number>;
+  pt_subscription_id: string | null;
   created_at: Timestamp;
 }
 export interface GymOffersTable {
@@ -711,6 +712,92 @@ export interface GymBroadcastsTable {
   body: string;
   audience: number;
   delivered: number;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymClassesTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string;
+  name: string;
+  description: Generated<string>;
+  coach_user_id: string | null;
+  coach_name: string | null;
+  weekday: number;
+  starts_at: string;
+  duration_min: Generated<number>;
+  capacity: number;
+  book_ahead_days: Generated<number>;
+  cancel_cutoff_min: Generated<number>;
+  gender: "male" | "female" | null;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+}
+export type ClassBookingStatus = "booked" | "waitlist" | "cancelled" | "attended" | "no_show";
+export interface GymClassBookingsTable {
+  id: Generated<string>;
+  gym_id: string;
+  class_id: string;
+  class_date: string;
+  member_id: string;
+  status: ClassBookingStatus;
+  late_cancel: Generated<boolean>;
+  booked_by: string | null;
+  created_at: Timestamp;
+  waitlisted_at: Date | null;
+  promoted_at: Date | null;
+  cancelled_at: Date | null;
+  marked_by: string | null;
+}
+export interface GymClassCancellationsTable {
+  class_id: string;
+  class_date: string;
+  reason: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymPtPackagesTable {
+  id: Generated<string>;
+  gym_id: string;
+  name_en: string;
+  name_ar: string;
+  sessions: number;
+  price: Num;
+  valid_days: number;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+}
+export interface GymPtSubscriptionsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  member_id: string;
+  package_id: string | null;
+  name_en: string;
+  name_ar: string;
+  coach_user_id: string | null;
+  sessions_total: number;
+  sessions_used: Generated<number>;
+  price: Num;
+  amount_paid: ColumnType<string, number | string | undefined, number | string>;
+  starts_on: string;
+  ends_on: string;
+  status: Generated<"active" | "finished" | "expired" | "cancelled">;
+  cancel_reason: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymPtSessionsTable {
+  id: Generated<string>;
+  gym_id: string;
+  subscription_id: string;
+  coach_user_id: string | null;
+  scheduled_at: Date | string;
+  duration_min: Generated<number>;
+  status: Generated<"scheduled" | "done" | "no_show" | "cancelled">;
+  note: Generated<string>;
+  marked_by: string | null;
+  marked_at: Date | null;
   created_by: string | null;
   created_at: Timestamp;
 }
@@ -1022,6 +1109,12 @@ export interface DB {
   gym_leads: GymLeadsTable;
   gym_contacts: GymContactsTable;
   gym_broadcasts: GymBroadcastsTable;
+  gym_classes: GymClassesTable;
+  gym_class_bookings: GymClassBookingsTable;
+  gym_class_cancellations: GymClassCancellationsTable;
+  gym_pt_packages: GymPtPackagesTable;
+  gym_pt_subscriptions: GymPtSubscriptionsTable;
+  gym_pt_sessions: GymPtSessionsTable;
   check_ins: CheckInsTable;
   notifications: NotificationsTable;
   coach_profiles: CoachProfilesTable;
