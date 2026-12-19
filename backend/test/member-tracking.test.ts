@@ -175,3 +175,23 @@ describe("coach AI program", () => {
     expect(lib.days[0].exercises).toHaveLength(1);
   });
 });
+
+describe("muscle map and food photos", () => {
+  it("counts working sets per muscle in the window", async () => {
+    const r = (await call("GET", "/api/v1/me/muscles?days=7", me)).json();
+    const quads = r.items.find((x: { muscle: string }) => x.muscle === "quads");
+    expect(quads.sets).toBeGreaterThanOrEqual(2);
+    expect((await call("GET", `/api/v1/coach/clients/${me.id}/muscles`, coach)).statusCode).toBe(200);
+  });
+
+  it("sends the photo to the model and returns foods", async () => {
+    next = (c) => {
+      expect(c.image).toEqual({ mediaType: "image/jpeg", data: "A".repeat(200) });
+      return { items: [{ name_ar: "كشري", name_en: "Koshari", grams: 400, calories: 700, protein_g: 20, carbs_g: 120, fat_g: 15 }], note_ar: "", note_en: "" };
+    };
+    const r = await call("POST", "/api/v1/me/ai/food-photo", me, { mediaType: "image/jpeg", imageBase64: "A".repeat(200) });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().items[0]).toMatchObject({ nameEn: "Koshari", calories: 700 });
+    expect((await call("POST", "/api/v1/me/ai/food-photo", me, { mediaType: "image/gif", imageBase64: "A".repeat(200) })).statusCode).toBe(400);
+  });
+});

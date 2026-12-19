@@ -15,6 +15,7 @@ class ProgressScreen extends ConsumerWidget {
 
   Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(summaryProvider(clientId));
+    ref.invalidate(musclesProvider(clientId));
     ref.invalidate(recordsProvider(clientId));
     ref.invalidate(workoutsProvider(clientId));
     ref.invalidate(measurementsProvider(clientId));
@@ -131,6 +132,7 @@ class ProgressScreen extends ConsumerWidget {
               ]);
             },
           ),
+          MuscleMapCard(clientId: clientId),
           SectionTitle(
             tr(lang, 'الوزن', 'Body weight'),
             trailing: clientId == null ? TextButton.icon(onPressed: () => _addWeight(context, ref), icon: const Icon(Icons.add), label: Text(tr(lang, 'سجّل', 'Add'))) : null,

@@ -80,4 +80,23 @@ export const reportRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db 
       };
     },
   );
+
+  app.get(
+    "/muscles",
+    {
+      schema: {
+        tags: ["progress"], summary: "Working sets per muscle in the last N days and when each was last trained (for the muscle map)",
+        querystring: z.object({ days: z.coerce.number().int().min(1).max(30).default(7) }),
+        response: { 200: z.object({ items: z.array(z.object({ muscle: z.string(), sets: z.number(), lastTrainedAt: z.date() })) }), ...errorResponses },
+      },
+    },
+    async (req) => {
+      const rows = await sql<{ muscle: string; sets: string; last: Date }>`
+        select e.primary_muscle as muscle, count(*) as sets, max(coalesce(w.completed_at, s.started_at)) as last
+        from workout_sets w join workout_sessions s on s.id = w.session_id join exercises e on e.id = w.exercise_id
+        where s.user_id = ${req.subject.userId} and not w.is_warmup and s.started_at > now() - make_interval(days => ${req.query.days})
+        group by e.primary_muscle order by 2 desc`.execute(db);
+      return { items: rows.rows.map((r) => ({ muscle: r.muscle, sets: Number(r.sets), lastTrainedAt: new Date(r.last) })) };
+    },
+  );
 };

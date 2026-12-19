@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/services/recovery.dart';
 import '../state.dart';
 import '../ui.dart';
 
@@ -111,6 +112,51 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           },
         ),
       ]),
+    );
+  }
+}
+
+final musclesProvider = FutureProvider.family<List<Map<String, dynamic>>, String?>((ref, clientId) async {
+  final base = clientId == null ? '/me' : '/coach/clients/$clientId';
+  final r = await ref.watch(apiProvider).get('$base/muscles', query: {'days': '7'}) as Map<String, dynamic>;
+  return [for (final x in r['items'] as List) x as Map<String, dynamic>];
+});
+
+/// Each main muscle coloured by how recovered it is, with this week's sets.
+class MuscleMapCard extends ConsumerWidget {
+  const MuscleMapCard({super.key, this.clientId});
+  final String? clientId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final data = ref.watch(musclesProvider(clientId)).value;
+    if (data == null) return const SizedBox.shrink();
+    final by = {for (final m in data) m['muscle'] as String: m};
+    final now = DateTime.now();
+    Color colorFor(int pct) => pct < 50 ? Colors.redAccent : pct < 90 ? Colors.amber : Colors.green;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr(lang, 'خريطة العضلات (آخر 7 أيام)', 'Muscle map (last 7 days)'), style: Theme.of(context).textTheme.titleMedium),
+          Text(tr(lang, '🔴 لسه متعبة · 🟡 بتريّح · 🟢 جاهزة', '🔴 tired · 🟡 recovering · 🟢 ready'), style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final m in mainMuscles)
+              Builder(builder: (context) {
+                final x = by[m];
+                final sets = x == null ? 0 : x['sets'] as int;
+                final pct = x == null ? 100 : recoveryPct(lastTrained: DateTime.parse(x['lastTrainedAt'] as String), sets: sets, now: now);
+                return Chip(
+                  backgroundColor: colorFor(pct).withValues(alpha: 0.18),
+                  side: BorderSide(color: colorFor(pct)),
+                  label: Text(x == null ? muscleName(m, lang) : '${muscleName(m, lang)} · $sets ${tr(lang, 'سِت', 'sets')}'),
+                );
+              }),
+          ]),
+        ]),
+      ),
     );
   }
 }

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -343,6 +346,32 @@ class _AddFoodSheetState extends ConsumerState<_AddFoodSheet> {
     }
   }
 
+  Future<void> _photo(ImageSource source) async {
+    final lang = ref.read(langProvider);
+    final XFile? img;
+    try {
+      img = await ImagePicker().pickImage(source: source, maxWidth: 1024, maxHeight: 1024, imageQuality: 70);
+    } catch (_) {
+      setState(() => _error = tr(lang, 'مش قادرين نفتح الكاميرا', "Couldn't open the camera"));
+      return;
+    }
+    if (img == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final bytes = await img.readAsBytes();
+      final type = const {'image/png', 'image/webp'}.contains(img.mimeType) ? img.mimeType! : 'image/jpeg';
+      final res = await ref.read(apiProvider).post('/me/ai/food-photo', {'mediaType': type, 'imageBase64': base64Encode(bytes), 'note': _describe.text.trim()}) as Map<String, dynamic>;
+      setState(() => _estimate = [for (final i in res['items'] as List) i as Map<String, dynamic>]);
+    } catch (e) {
+      setState(() => _error = aiErrorText(e, lang));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _saveEstimate() {
     final lang = ref.read(langProvider);
     final items = (_estimate ?? const []).where((i) => (i['calories'] as num) > 0).toList();
@@ -417,7 +446,7 @@ class _AddFoodSheetState extends ConsumerState<_AddFoodSheet> {
                   ),
                 ]),
               1 => ListView(children: [
-                  Text(tr(lang, 'اكتب اللي كلته بالعامية وإحنا نحسب السعرات', 'Write what you ate and we will estimate it')),
+                  Text(tr(lang, 'صوّر طبقك أو اكتب اللي كلته بالعامية، وإحنا نحسب السعرات', 'Snap your plate or write what you ate, and we will estimate it')),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _describe,
@@ -425,6 +454,22 @@ class _AddFoodSheetState extends ConsumerState<_AddFoodSheet> {
                     maxLength: 400,
                     decoration: InputDecoration(hintText: tr(lang, 'مثلاً: طبق كشري صغير وكوباية عصير قصب', 'e.g. a small plate of koshari and a sugarcane juice')),
                   ),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _photo(ImageSource.camera),
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: Text(tr(lang, 'صوّر الأكل', 'Snap a photo')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
+                      tooltip: tr(lang, 'صورة من المعرض', 'From gallery'),
+                      onPressed: _busy ? null : () => _photo(ImageSource.gallery),
+                      icon: const Icon(Icons.photo_library_outlined),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
                   FilledButton.icon(
                     onPressed: _busy ? null : _estimateFood,
                     icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),

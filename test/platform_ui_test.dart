@@ -87,6 +87,7 @@ Object? route(String method, String path) {
     '/api/v1/me/programs' => {'items': [program]},
     '/api/v1/me/programs/p1' => program,
     '/api/v1/me/report' => report,
+    '/api/v1/me/muscles' => {'items': [{'muscle': 'quads', 'sets': 12, 'lastTrainedAt': DateTime.now().toUtc().subtract(const Duration(hours: 5)).toIso8601String()}]},
     '/api/v1/coach/clients/$coachId/report' => report,
     '/api/v1/coach/clients/$coachId/food-log/summary' => {'items': [
         {'date': '2026-12-13', 'entries': 0, 'calories': 0, 'proteinG': 0, 'carbsG': 0, 'fatG': 0, 'waterMl': 0},
@@ -253,6 +254,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('اوصف أكلك'), findsOneWidget);
     expect(find.text('بيض'), findsOneWidget);
+    await t.tap(find.text('اوصف أكلك'));
+    await t.pumpAndSettle();
+    expect(find.text('صوّر الأكل'), findsOneWidget);
     await t.tapAt(const Offset(10, 10)); // close the sheet
     await t.pumpAndSettle();
     await t.tap(find.byType(BackButton));
@@ -320,6 +324,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('9'), findsWidgets);
     expect(find.text('سكوات'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('أمامية · 12 سِت'), 200, scrollable: find.byType(Scrollable).last);
+    expect(find.text('خريطة العضلات (آخر 7 أيام)'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('تقرير التقدم'), -200, scrollable: find.byType(Scrollable).last);
+    await t.pumpAndSettle();
     await t.tap(find.text('تقرير التقدم'));
     await t.pumpAndSettle();
     expect(find.text('-1.5'), findsOneWidget);

@@ -14,6 +14,8 @@ export interface JsonCall<T> {
   parse: (value: unknown) => T;
   maxTokens: number;
   effort: "low" | "medium" | "high";
+  /** A photo sent with the text (base64, no data: prefix). */
+  image?: { mediaType: "image/jpeg" | "image/png" | "image/webp"; data: string };
 }
 
 export interface JsonResult<T> {
@@ -49,7 +51,12 @@ export class ClaudeModel implements AiModel {
       model: this.name,
       max_tokens: call.maxTokens,
       system: call.system,
-      messages: [{ role: "user", content: call.user }],
+      messages: [{
+        role: "user",
+        content: call.image
+          ? [{ type: "image", source: { type: "base64", media_type: call.image.mediaType, data: call.image.data } }, { type: "text", text: call.user }]
+          : call.user,
+      }],
       output_config: { effort: call.effort, format: { type: "json_schema", schema: call.schema } },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",

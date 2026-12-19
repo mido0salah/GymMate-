@@ -285,6 +285,46 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
     return { p, days };
   };
 
+  app.post(
+    "/me/ai/food-photo",
+    {
+      bodyLimit: 4_000_000,
+      schema: {
+        tags: ["ai"], summary: "Estimate the foods, portions and macros in a meal photo",
+        body: z.object({
+          mediaType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+          imageBase64: z.string().min(100).max(3_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/, "Not base64"),
+          note: z.string().trim().max(200).default(""),
+        }),
+        response: {
+          200: z.object({
+            items: z.array(z.object({ nameAr: z.string(), nameEn: z.string(), grams: z.number(), calories: z.number(), proteinG: z.number(), carbsG: z.number(), fatG: z.number() })),
+            noteAr: z.string(), noteEn: z.string(),
+          }),
+          ...AiErrors,
+        },
+      },
+    },
+    async (req) => {
+      const r = await run(req, "food_estimate", (m) => m.json({
+        system: `${SAFETY}\nYou estimate food portions and nutrition from a photo of a meal, for people in Egypt. Recognise Egyptian dishes (koshari, ful, ta'meya, molokheya, mahshi, fatta, hawawshi, feteer, liver sandwiches, grilled chicken, rice, baladi bread, salads, desserts). List each visible food separately with the eaten weight in grams (judge size from plates, bread and hands) and calories, protein, carbs and fat for that weight. Include oil and sauces you can see. If the photo isn't food, return one item named "غير معروف"/"Unknown" with zeros and say so in the note. Notes are one short sentence.`,
+        user: `<user_input>\nWhat the person added: ${req.body.note || "nothing"}\n</user_input>\nEstimate this meal.`,
+        image: { mediaType: req.body.mediaType, data: req.body.imageBase64 },
+        schema: FOOD_ESTIMATE_SCHEMA,
+        parse: (v) => FoodEstimate.parse(v),
+        maxTokens: 2_000,
+        effort: "low",
+      }));
+      return {
+        items: r.data.items.map((i) => ({
+          nameAr: i.name_ar, nameEn: i.name_en, grams: nn(i.grams), calories: nn(i.calories),
+          proteinG: Math.round(i.protein_g * 10) / 10, carbsG: Math.round(i.carbs_g * 10) / 10, fatG: Math.round(i.fat_g * 10) / 10,
+        })),
+        noteAr: r.data.note_ar, noteEn: r.data.note_en,
+      };
+    },
+  );
+
   // Program ------------------------------------------------------------------
   app.post(
     "/me/ai/program",
