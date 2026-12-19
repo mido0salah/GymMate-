@@ -20,6 +20,10 @@ import { coachClientScope, selfScope } from "./auth/subject.js";
 import { createVerifier, type TokenVerifier } from "./auth/jwt.js";
 import { ApiError } from "./lib/errors.js";
 import { healthRoutes } from "./routes/health.js";
+import { gymClassRoutes } from "./routes/gym-classes.js";
+import { gymStaffRoutes } from "./routes/gym-staff.js";
+import { gymReportRoutes, publicReportRoutes } from "./routes/gym-reports.js";
+import { doorRoutes, gymPosRoutes } from "./routes/gym-pos.js";
 import { gymSalesRoutes } from "./routes/gym-sales.js";
 import { gymFinanceRoutes, publicFinanceRoutes } from "./routes/gym-finance.js";
 import { legalRoutes } from "./routes/legal.js";
@@ -189,6 +193,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
   await app.register(healthRoutes, { db });
   await app.register(legalRoutes);
   await app.register(publicFinanceRoutes, { db, qrSecret });
+  await app.register(publicReportRoutes, { db, qrSecret });
   await app.register(publicCoachRoutes, { db, qrSecret });
   await app.register(publicBrandRoutes, { db, storage, appDownloadUrl: config.APP_DOWNLOAD_URL });
   await app.register(
@@ -216,8 +221,13 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(coachEngagementRoutes, { db });
       await v1.register(coachBrandRoutes, { db, storage, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(chatRoutes, { db, events, storage });
-      await v1.register(gymOpsRoutes, { db, qrSecret });
+      await v1.register(gymOpsRoutes, { db, qrSecret, storage });
       await v1.register(gymSalesRoutes, { db });
+      await v1.register(gymClassRoutes, { db });
+      await v1.register(gymStaffRoutes, { db });
+      await v1.register(gymPosRoutes, { db });
+      await v1.register(doorRoutes, { db, qrSecret });
+      await v1.register(gymReportRoutes, { db, qrSecret, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(gymFinanceRoutes, { db, qrSecret, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(myGymRoutes, { db, qrSecret });
       await v1.register(aiRoutes, {

@@ -1,12 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api/models.dart';
 import '../state.dart';
+import '../theme.dart';
 import '../ui.dart';
+import 'classes.dart';
 import 'finance.dart';
 import 'gym_dashboard.dart';
 import 'my_gym_screen.dart';
@@ -78,6 +81,8 @@ class MemberDetail extends ConsumerWidget {
           final theme = Theme.of(context);
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
+              MemberPhoto(gym: gym, memberId: memberId, name: m.fullName, url: m.photoUrl, onChanged: () => ref.invalidate(gymMemberProvider(_key))),
+              const SizedBox(width: 12),
               Expanded(child: Text(m.fullName, style: theme.textTheme.headlineSmall)),
               IconButton(
                 tooltip: tr(lang, 'تعديل البيانات', 'Edit details'),
@@ -196,6 +201,7 @@ class MemberDetail extends ConsumerWidget {
               for (final x in m.memberships.where((x) => x.id != cur?.id))
                 ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(x.planName(lang)), subtitle: Text('${x.startsOn} → ${x.endsOn}'), trailing: Text(membershipStatusName(x.status, lang))),
             ],
+            MemberPtSection(gym: gym, memberId: memberId, memberName: m.fullName),
             MemberFollowUps(gym: gym, memberId: memberId),
             SectionTitle(tr(lang, 'آخر زيارات', 'Recent visits')),
             if (m.checkIns.isEmpty) Text(tr(lang, 'مفيش زيارات', 'No visits')),
@@ -224,6 +230,98 @@ class MemberDetail extends ConsumerWidget {
             ],
           ]);
         },
+      ),
+    );
+  }
+}
+
+/// The member's photo at the top of their page; tap to take, change or remove it.
+class MemberPhoto extends ConsumerStatefulWidget {
+  const MemberPhoto({super.key, required this.gym, required this.memberId, required this.name, required this.url, required this.onChanged});
+  final GymInfo gym;
+  final String memberId, name;
+  final String? url;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<MemberPhoto> createState() => _MemberPhotoState();
+}
+
+class _MemberPhotoState extends ConsumerState<MemberPhoto> {
+  bool _busy = false;
+
+  String get _base => '/gyms/${widget.gym.id}/members/${widget.memberId}/photo';
+
+  Future<void> _upload(ImageSource source) async {
+    final lang = ref.read(langProvider);
+    final f = await ImagePicker().pickImage(source: source, maxWidth: 900, imageQuality: 80, preferredCameraDevice: CameraDevice.front);
+    if (f == null) return;
+    setState(() => _busy = true);
+    try {
+      final bytes = await f.readAsBytes();
+      final ext = f.name.split('.').last.toLowerCase();
+      final type = ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
+      final api = ref.read(apiProvider);
+      final start = await api.post(_base, {'contentType': type, 'bytes': bytes.length}) as Map<String, dynamic>;
+      await api.uploadTo(start['uploadUrl'] as String, bytes, type);
+      await api.post('$_base/complete', {'path': start['path']});
+      widget.onChanged();
+      if (mounted) toast(context, tr(lang, 'الصورة اتحفظت', 'Photo saved'));
+    } catch (e) {
+      if (mounted) showError(context, ref, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(apiProvider).delete(_base);
+      widget.onChanged();
+    } catch (e) {
+      if (mounted) showError(context, ref, e);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _menu() async {
+    final lang = ref.read(langProvider);
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(tr(lang, 'صوّره دلوقتي', 'Take a photo')), onTap: () => Navigator.pop(ctx, 'camera')),
+          ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(tr(lang, 'من المعرض', 'From gallery')), onTap: () => Navigator.pop(ctx, 'gallery')),
+          if (widget.url != null)
+            ListTile(leading: const Icon(Icons.delete_outline), title: Text(tr(lang, 'شيل الصورة', 'Remove photo')), onTap: () => Navigator.pop(ctx, 'remove')),
+        ]),
+      ),
+    );
+    if (pick == 'camera') await _upload(ImageSource.camera);
+    if (pick == 'gallery') await _upload(ImageSource.gallery);
+    if (pick == 'remove') await _remove();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final initial = widget.name.characters.firstOrNull ?? '?';
+    return Tooltip(
+      message: tr(lang, 'صورة العضو', 'Member photo'),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: _busy ? null : _menu,
+        child: Stack(alignment: Alignment.bottomRight, children: [
+          CircleAvatar(
+            radius: 32,
+            backgroundColor: GM.surfaceHigh,
+            foregroundImage: widget.url != null ? NetworkImage(widget.url!) : null,
+            child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Text(initial, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+          ),
+          const CircleAvatar(radius: 11, child: Icon(Icons.photo_camera, size: 13)),
+        ]),
       ),
     );
   }

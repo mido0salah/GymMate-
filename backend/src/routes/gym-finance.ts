@@ -25,7 +25,7 @@ const METHODS = ["cash", "card", "wallet", "bank_transfer", "online"] as const;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ----------------------------------------------------------- signed links
-const sig = (secret: string, payload: string) => createHmac("sha256", secret).update(payload).digest("base64url").slice(0, 22);
+export const sig = (secret: string, payload: string) => createHmac("sha256", secret).update(payload).digest("base64url").slice(0, 22);
 export const sigOk = (secret: string, payload: string, given: string) => {
   const a = Buffer.from(sig(secret, payload));
   const b = Buffer.from(given);
@@ -407,8 +407,8 @@ export const gymFinanceRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string;
       const byMethod = await db.selectFrom("gym_payments").select(["method", (eb) => eb.fn.sum<string>("amount").as("s")])
         .where("gym_id", "=", gymId).where(inMonth("created_at", month)).groupBy("method").execute();
       const byPlan = await db.selectFrom("gym_payments as gp").leftJoin("memberships as m", "m.id", "gp.membership_id").leftJoin("membership_plans as p", "p.id", "m.plan_id")
-        .select(["p.id", "p.name_en", "p.name_ar", (eb) => eb.fn.sum<string>("gp.amount").as("s"), (eb) => eb.fn.countAll<string>().as("n")])
-        .where("gp.gym_id", "=", gymId).where(inMonth("gp.created_at", month)).groupBy(["p.id", "p.name_en", "p.name_ar"]).execute();
+        .select(["p.id", "p.name_en", "p.name_ar", sql<string>`case when gp.pt_subscription_id is not null then 'pt' when gp.sale_id is not null then 'sale' else 'other' end`.as("kind"), (eb) => eb.fn.sum<string>("gp.amount").as("s"), (eb) => eb.fn.countAll<string>().as("n")])
+        .where("gp.gym_id", "=", gymId).where(inMonth("gp.created_at", month)).groupBy(["p.id", "p.name_en", "p.name_ar", sql`case when gp.pt_subscription_id is not null then 'pt' when gp.sale_id is not null then 'sale' else 'other' end`]).execute();
       const expenses = await db.selectFrom("gym_expenses").select(["category", (eb) => eb.fn.sum<string>("amount").as("s")])
         .where("gym_id", "=", gymId).where("voided_at", "is", null).where(sql<boolean>`to_char(spent_on, 'YYYY-MM') = ${month}`).groupBy("category").execute();
       const sales = await db.selectFrom("memberships").select([(eb) => eb.fn.coalesce(eb.fn.sum<string>("discount"), sql<string>`0`).as("d"), (eb) => eb.fn.countAll<string>().as("n")])
@@ -426,7 +426,7 @@ export const gymFinanceRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string;
       return {
         month, income, expenses: spent, net: round2(income - spent),
         incomeByMethod: byMethod.map((b) => ({ method: b.method, amount: Number(b.s) })).sort((a, b) => b.amount - a.amount),
-        incomeByPlan: byPlan.map((b) => ({ planId: b.id, nameEn: b.name_en ?? "Other", nameAr: b.name_ar ?? "أخرى", amount: Number(b.s), count: Number(b.n) })).sort((a, b) => b.amount - a.amount),
+        incomeByPlan: byPlan.map((b) => ({ planId: b.id, nameEn: b.name_en ?? ({ pt: "Personal training", sale: "Cashier" }[b.kind] ?? "Other"), nameAr: b.name_ar ?? ({ pt: "تدريب شخصي", sale: "الكاشير" }[b.kind] ?? "أخرى"), amount: Number(b.s), count: Number(b.n) })).sort((a, b) => b.amount - a.amount),
         expensesByCategory: expenses.map((e) => ({ category: e.category, amount: Number(e.s) })).sort((a, b) => b.amount - a.amount),
         discounts: Number(sales.d), sales: Number(sales.n),
         outstanding: round2(Number(owed.all)), overdue: round2(Number(owed.late)),

@@ -8,9 +8,14 @@ import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
 import '../theme.dart';
+import 'classes.dart';
 import 'finance.dart';
 import 'gym_admin.dart';
 import 'sales.dart';
+import 'staff.dart';
+import 'pos.dart';
+import 'offline.dart';
+import '../api/api_client.dart';
 import 'member_detail.dart';
 import 'my_gym_screen.dart';
 import '../payments/payments.dart';
@@ -184,6 +189,8 @@ class _Desk extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(gymCheckInsProvider(gym.id)),
       child: ListView(padding: const EdgeInsets.all(16), children: [
+        const OfflineQueueBanner(),
+        MyShiftCard(gym: gym),
         Material(
           color: GM.accent,
           borderRadius: BorderRadius.circular(22),
@@ -280,6 +287,33 @@ class _Desk extends ConsumerWidget {
             ),
           ),
         ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClassesScreen(gym: gym))),
+              icon: const Icon(Icons.groups_outlined),
+              label: Text(tr(lang, 'الحصص', 'Classes')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PtScreen(gym: gym))),
+              icon: const Icon(Icons.fitness_center),
+              label: Text(tr(lang, 'تدريب شخصي', 'Personal training')),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CashierScreen(gym: gym))),
+          icon: const Icon(Icons.storefront_outlined),
+          label: Text(tr(lang, 'الكاشير (كانتين ومكملات)', 'Cashier (canteen and supplements)')),
+        ),
         Heading(tr(lang, 'آخر دخول', 'Latest entries')),
         AsyncView(
           recent,
@@ -349,6 +383,9 @@ class _Overview extends ConsumerWidget {
           final byMonth = [for (final x in (rev?['byMonth'] as List? ?? const [])) x as Map];
           final maxMonth = byMonth.fold<num>(0, (a, x) => (x['amount'] as num) > a ? x['amount'] as num : a);
           return ListView(padding: const EdgeInsets.all(16), children: [
+            SetupCard(gym: gym),
+            const OfflineQueueBanner(),
+            MyShiftCard(gym: gym),
             if (rev != null)
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -391,6 +428,66 @@ class _Overview extends ConsumerWidget {
                     icon: const Icon(Icons.campaign_outlined),
                     label: Text(tr(lang, 'المبيعات: المهتمين والتجديدات والرسائل', 'Sales: leads, renewals, messages')),
                   ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClassesScreen(gym: gym))),
+                        icon: const Icon(Icons.groups_outlined),
+                        label: Text(tr(lang, 'الحصص', 'Classes')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PtScreen(gym: gym))),
+                        icon: const Icon(Icons.fitness_center),
+                        label: Text(tr(lang, 'تدريب شخصي', 'PT')),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeamScreen(gym: gym))),
+                        icon: const Icon(Icons.badge_outlined),
+                        label: Text(tr(lang, 'الفريق والمرتبات', 'Team and payroll')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportsScreen(gym: gym))),
+                        icon: const Icon(Icons.query_stats),
+                        label: Text(tr(lang, 'التقارير', 'Reports')),
+                      ),
+                    ),
+                  ]),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClassesPtReportScreen(gym: gym))),
+                      icon: const Icon(Icons.bar_chart, size: 18),
+                      label: Text(tr(lang, 'تقرير الحصص والكوتشات', 'Classes and coaches report')),
+                    ),
+                  ),
+                  Wrap(spacing: 4, children: [
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CashierScreen(gym: gym))),
+                      icon: const Icon(Icons.storefront_outlined, size: 18),
+                      label: Text(tr(lang, 'الكاشير والمخزون', 'Cashier and stock')),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrandScreen(gym: gym))),
+                      icon: const Icon(Icons.palette_outlined, size: 18),
+                      label: Text(tr(lang, 'البراند والبوابات', 'Brand and doors')),
+                    ),
+                  ]),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton.icon(
@@ -718,6 +815,18 @@ class _ScanState extends ConsumerState<_Scan> {
       await _controller.stop();
       if (mounted) setState(() => _result = r);
       ref.invalidate(gymReportProvider(widget.gym.id));
+    } on ApiException catch (e) {
+      if (e.isNetwork) {
+        // No internet: keep the scan with its time and send it later.
+        await ref.read(deskQueueProvider.notifier).add(gymId: widget.gym.id, branchId: _branchId!, code: code);
+        HapticFeedback.mediumImpact();
+        if (mounted) {
+          final lang = ref.read(langProvider);
+          toast(context, tr(lang, 'مفيش نت: الدخول اتسجل على الموبايل وهيترفع لما النت يرجع', 'Offline: the check-in is saved on this phone and sends when you’re back online'));
+        }
+      } else if (mounted) {
+        showError(context, ref, e);
+      }
     } catch (e) {
       if (mounted) showError(context, ref, e);
     } finally {

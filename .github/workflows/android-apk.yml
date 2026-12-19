@@ -37,6 +37,23 @@ jobs:
           flutter-version: 3.50.3
           cache: true
       - run: flutter pub get
+      # A fixed signing key, so phones accept each new APK as an update of the old one.
+      # Add these in Settings → Secrets and variables → Actions → Secrets (see android/SIGNING.md).
+      # Without them the APK is signed with a throwaway debug key and can't update an earlier install.
+      - name: Release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: signing with a debug key (installs won't update)."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload.jks
+          printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$KEYSTORE_PASSWORD" "${KEY_ALIAS:-upload}" "${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" > android/key.properties
       - name: Build APK
         env:
           API_URL: ${{ inputs.api_url }}
