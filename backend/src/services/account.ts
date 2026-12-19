@@ -156,6 +156,8 @@ export async function exportData(db: Kysely<DB>, userId: string) {
     checkIns: await db.selectFrom("check_ins as c").innerJoin("gym_members as gm", "gm.id", "c.member_id").select(["c.created_at", "c.result", "c.method"]).where("gm.user_id", "=", userId).orderBy("c.created_at").execute(),
     orders: strip(await q("orders", "user_id"), "checkout_url", "provider_ref"),
     shopOrders: await q("shop_orders", "user_id"),
+    passSubscriptions: await q("pass_subscriptions", "user_id"),
+    passVisits: await q("pass_visits", "user_id"),
     posts: await q("posts", "author_user_id"),
     comments: await q("post_comments", "author_user_id"),
     following: (await db.selectFrom("follows").select("followee_id").where("follower_id", "=", userId).execute()).map((f) => f.followee_id),

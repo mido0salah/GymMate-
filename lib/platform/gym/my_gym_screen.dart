@@ -224,7 +224,10 @@ class _MemberQrScreenState extends ConsumerState<MemberQrScreen> {
 
 /// Scan the QR poster at the branch entrance to check yourself in.
 class ScanBranchScreen extends ConsumerStatefulWidget {
-  const ScanBranchScreen({super.key});
+  const ScanBranchScreen({super.key, this.path = '/me/check-in'});
+
+  /// `/me/check-in` for a gym membership, `/me/pass/check-in` for GymMate Pass.
+  final String path;
   @override
   ConsumerState<ScanBranchScreen> createState() => _ScanBranchScreenState();
 }
@@ -259,7 +262,7 @@ class _ScanBranchScreenState extends ConsumerState<ScanBranchScreen> {
     await _controller.stop();
     try {
       final pos = await _position();
-      final r = CheckInResult(await ref.read(apiProvider).post('/me/check-in', {
+      final r = CheckInResult(await ref.read(apiProvider).post(widget.path, {
         'code': raw,
         if (pos != null) 'latitude': pos.latitude,
         if (pos != null) 'longitude': pos.longitude,
@@ -304,6 +307,7 @@ String checkInResultText(String r, String lang) => switch (r) {
       'visit_limit' => tr(lang, 'الزيارات خلصت', 'No visits left'),
       'invalid_code' => tr(lang, 'الكود مش صحيح أو قديم', 'Invalid or old code'),
       'too_far' => tr(lang, 'لازم تكون في الجيم وتسمح بالموقع', 'You need to be at the gym with location on'),
+      'no_credits' => tr(lang, 'الكريدت مش كفاية', 'Not enough credits'),
       'banned' => tr(lang, 'ممنوع من الدخول', 'Entry not allowed'),
       _ => r,
     };
@@ -335,6 +339,7 @@ class CheckInResultView extends ConsumerWidget {
               if (m['visitsLeft'] != null) tr(lang, '${m['visitsLeft']} زيارة', '${m['visitsLeft']} visits left'),
             ].join(' · '),
           ),
+        if (result.creditsLeft != null) Text(tr(lang, 'GymMate Pass · فاضلك ${result.creditsLeft} كريدت', 'GymMate Pass · ${result.creditsLeft} credits left')),
         const SizedBox(height: 24),
         FilledButton(onPressed: onDone, child: Text(tr(lang, 'تمام', 'OK'))),
       ]),

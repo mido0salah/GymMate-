@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../challenges/challenges.dart';
+import '../pass/pass.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
@@ -406,6 +407,14 @@ class _Overview extends ConsumerWidget {
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OwnerChallengesScreen(basePath: '/gyms/${gym.id}/challenges', forGym: true))),
                       icon: const Icon(Icons.emoji_events_outlined, size: 18),
                       label: Text(tr(lang, 'تحديات الأعضاء ولوحة المتصدرين', 'Member challenges and leaderboard')),
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GymPassScreen(gymId: gym.id))),
+                      icon: const Icon(Icons.confirmation_number_outlined, size: 18),
+                      label: Text(tr(lang, 'GymMate Pass: زوار من جيمات تانية', 'GymMate Pass: visitors from other gyms')),
                     ),
                   ),
                 ]),

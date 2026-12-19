@@ -775,11 +775,12 @@ export type OrderStatus = "pending" | "paid" | "failed" | "expired" | "refunded"
 export interface OrdersTable {
   id: Generated<string>;
   user_id: string;
-  kind: "coach_package" | "gym_plan" | "shop";
+  kind: "coach_package" | "gym_plan" | "shop" | "pass";
   coach_package_id: string | null;
   plan_id: string | null;
-  payee_type: "coach" | "gym" | "seller";
-  payee_id: string;
+  pass_plan_id: ColumnType<string | null, string | null | undefined, string | null>;
+  payee_type: "coach" | "gym" | "seller" | "platform";
+  payee_id: string | null;
   title: string;
   amount: Money;
   currency: Generated<string>;
@@ -822,6 +823,54 @@ export interface CoachSubscriptionsTable {
   status: Generated<"active" | "ended" | "refunded">;
   created_at: Timestamp;
 }
+export interface PassPlansTable {
+  id: Generated<string>;
+  name_en: string;
+  name_ar: string;
+  credits: number;
+  duration_days: Generated<number>;
+  price: Money;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface PassPartnersTable {
+  gym_id: string;
+  status: Generated<"pending" | "active" | "paused" | "rejected">;
+  requested_payout: Money;
+  note: Generated<string>;
+  credits_per_visit: number | null;
+  payout_per_visit: ColumnType<string | null, number | string | null | undefined, number | string | null>;
+  review_note: string | null;
+  approved_at: Date | null;
+  reviewed_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface PassSubscriptionsTable {
+  id: Generated<string>;
+  user_id: string;
+  plan_id: string;
+  order_id: string;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  credits_total: number;
+  credits_used: Generated<number>;
+  status: Generated<"active" | "refunded">;
+  created_at: Timestamp;
+}
+export interface PassVisitsTable {
+  id: Generated<string>;
+  user_id: string;
+  subscription_id: string;
+  gym_id: string;
+  branch_id: string;
+  visited_on: DateStr;
+  credits: number;
+  payout_amount: Money;
+  device: Json;
+  created_at: Timestamp;
+}
 export type AccountType = "coach" | "gym" | "seller" | "platform";
 export interface LedgerEntriesTable {
   id: Generated<string>;
@@ -829,7 +878,8 @@ export interface LedgerEntriesTable {
   account_id: string | null;
   order_id: string | null;
   payout_id: string | null;
-  kind: "sale" | "commission" | "refund" | "payout" | "payout_reversal";
+  pass_visit_id: ColumnType<string | null, string | null | undefined, string | null>;
+  kind: "sale" | "commission" | "refund" | "payout" | "payout_reversal" | "pass_visit";
   amount: Money;
   available_at: Timestamp;
   created_at: Timestamp;
@@ -1103,6 +1153,10 @@ export interface DB {
   measurements: MeasurementsTable;
   food_logs: FoodLogsTable;
   challenges: ChallengesTable;
+  pass_plans: PassPlansTable;
+  pass_partners: PassPartnersTable;
+  pass_subscriptions: PassSubscriptionsTable;
+  pass_visits: PassVisitsTable;
   challenge_participants: ChallengeParticipantsTable;
   water_logs: WaterLogsTable;
   progress_photos: ProgressPhotosTable;

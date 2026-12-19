@@ -31,6 +31,7 @@ final _sections = [
   _Section(Icons.storefront_outlined, 'البايعين', 'Sellers', () => const _Sellers()),
   _Section(Icons.payments_outlined, 'التحويلات', 'Payouts', () => const _Payouts()),
   _Section(Icons.receipt_long_outlined, 'الطلبات', 'Orders', () => const _Orders()),
+  _Section(Icons.confirmation_number_outlined, 'الباس', 'Pass', () => const _Pass()),
   _Section(Icons.people_outline, 'المستخدمين', 'Users', () => const _Users()),
   _Section(Icons.toggle_on_outlined, 'المميزات', 'Features', () => const _Flags()),
 ];
@@ -583,6 +584,145 @@ class _Flags extends ConsumerWidget {
             ),
           ),
       ]),
+    );
+  }
+}
+
+/// GymMate Pass: plans GymMate sells and the gyms that take pass members.
+class _Pass extends ConsumerWidget {
+  const _Pass();
+
+  Future<void> _newPlan(BuildContext context, WidgetRef ref) async {
+    final lang = ref.read(langProvider);
+    final c = {for (final k in ['ar', 'en', 'credits', 'price', 'days']) k: TextEditingController(text: k == 'days' ? '30' : '')};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tr(lang, 'باقة جديدة', 'New plan')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: c['ar'], decoration: InputDecoration(labelText: tr(lang, 'الاسم بالعربي', 'Arabic name'))),
+            TextField(controller: c['en'], decoration: InputDecoration(labelText: tr(lang, 'الاسم بالإنجليزي', 'English name'))),
+            TextField(controller: c['credits'], keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'عدد الكريدت', 'Credits'))),
+            TextField(controller: c['price'], keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'السعر (جنيه)', 'Price (EGP)'))),
+            TextField(controller: c['days'], keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'المدة (يوم)', 'Days'))),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('✕')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('OK')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    await _act(
+      context,
+      ref,
+      () => ref.read(apiProvider).post('/admin/pass/plans', {
+        'nameAr': c['ar']!.text.trim(), 'nameEn': c['en']!.text.trim(), 'credits': int.tryParse(c['credits']!.text.trim()) ?? 0,
+        'price': double.tryParse(c['price']!.text.trim()) ?? 0, 'durationDays': int.tryParse(c['days']!.text.trim()) ?? 30,
+      }),
+      tr(lang, 'اتضافت', 'Added'),
+    );
+  }
+
+  Future<void> _approve(BuildContext context, WidgetRef ref, _Json g) async {
+    final lang = ref.read(langProvider);
+    final credits = TextEditingController(text: '${g['creditsPerVisit'] ?? ''}');
+    final payout = TextEditingController(text: '${g['payoutPerVisit'] ?? g['requestedPayout']}');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(tr(lang, 'وافق على ${g['gymName']}', 'Approve ${g['gymName']}')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: credits, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'كريدت لكل زيارة', 'Credits per visit'))),
+          TextField(controller: payout, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'ندفع للجيم عن الزيارة (جنيه)', 'We pay the gym per visit (EGP)'))),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('✕')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('OK')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    await _act(
+      context,
+      ref,
+      () => ref.read(apiProvider).post('/admin/pass/partners/${g['gymId']}', {
+        'status': 'active', 'creditsPerVisit': int.tryParse(credits.text.trim()) ?? 0, 'payoutPerVisit': double.tryParse(payout.text.trim()) ?? 0,
+      }),
+      tr(lang, 'اتوافق', 'Approved'),
+    );
+  }
+
+  Future<void> _stop(BuildContext context, WidgetRef ref, _Json g, String status) async {
+    final lang = ref.read(langProvider);
+    final note = await _ask(context, tr(lang, 'السبب', 'Reason'), tr(lang, 'هيوصل للجيم', 'Sent to the gym'));
+    if (note == null || !context.mounted) return;
+    await _act(context, ref, () => ref.read(apiProvider).post('/admin/pass/partners/${g['gymId']}', {'status': status, 'note': note}), tr(lang, 'اتسجل', 'Saved'));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    const path = '/admin/pass';
+    return AsyncView(
+      ref.watch(adminGetProvider(path)),
+      onRetry: () => ref.invalidate(adminGetProvider(path)),
+      builder: (r) {
+        final s = r['stats'] as _Json;
+        final plans = [for (final p in r['plans'] as List) p as _Json];
+        final partners = [for (final p in r['partners'] as List) p as _Json];
+        return ListView(padding: const EdgeInsets.all(12), children: [
+          Row(children: [
+            StatTile(tr(lang, 'مشتركين', 'Members'), '${s['activePasses']}'),
+            StatTile(tr(lang, 'مبيعات 30 يوم', 'Sales, 30 days'), egp(s['sales30d'] as num, lang)),
+          ]),
+          Row(children: [
+            StatTile(tr(lang, 'زيارات 30 يوم', 'Visits, 30 days'), '${s['visits30d']}'),
+            StatTile(tr(lang, 'مدفوع للجيمات', 'Paid to gyms'), egp(s['payouts30d'] as num, lang)),
+          ]),
+          SectionTitle(tr(lang, 'الباقات', 'Plans')),
+          for (final p in plans)
+            Card(
+              child: ListTile(
+                title: Text('${p['nameAr']} · ${p['nameEn']}'),
+                subtitle: Text(tr(lang, '${p['credits']} كريدت · ${p['durationDays']} يوم · ${egp(p['price'] as num, lang)}${p['status'] == 'archived' ? ' · متوقفة' : ''}',
+                    '${p['credits']} credits · ${p['durationDays']} days · ${egp(p['price'] as num, lang)}${p['status'] == 'archived' ? ' · archived' : ''}')),
+                trailing: p['status'] == 'active'
+                    ? IconButton(
+                        tooltip: tr(lang, 'وقّف البيع', 'Stop selling'),
+                        icon: const Icon(Icons.archive_outlined),
+                        onPressed: () => _act(context, ref, () => ref.read(apiProvider).post('/admin/pass/plans/${p['id']}/archive'), tr(lang, 'اتوقفت', 'Archived')),
+                      )
+                    : null,
+              ),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(onPressed: () => _newPlan(context, ref), icon: const Icon(Icons.add), label: Text(tr(lang, 'باقة جديدة', 'New plan'))),
+          ),
+          SectionTitle(tr(lang, 'الجيمات', 'Gyms')),
+          if (partners.isEmpty) Text(tr(lang, 'مفيش طلبات لسه', 'No requests yet')),
+          for (final g in partners)
+            Card(
+              child: ListTile(
+                title: Text('${g['gymName']} · ${g['city']}'),
+                subtitle: Text([
+                  '${g['status']}',
+                  if (g['creditsPerVisit'] != null) tr(lang, '${g['creditsPerVisit']} كريدت · ${egp(g['payoutPerVisit'] as num, lang)}', '${g['creditsPerVisit']} credits · ${egp(g['payoutPerVisit'] as num, lang)}'),
+                  tr(lang, 'طالب ${egp(g['requestedPayout'] as num, lang)}', 'Asks ${egp(g['requestedPayout'] as num, lang)}'),
+                  if ((g['note'] as String).isNotEmpty) g['note'] as String,
+                ].join(' · ')),
+                trailing: Wrap(spacing: 4, children: [
+                  IconButton(tooltip: tr(lang, 'وافق', 'Approve'), icon: const Icon(Icons.check_circle_outline), onPressed: () => _approve(context, ref, g)),
+                  if (g['status'] == 'active') IconButton(tooltip: tr(lang, 'وقّف', 'Pause'), icon: const Icon(Icons.pause_circle_outline), onPressed: () => _stop(context, ref, g, 'paused')),
+                  if (g['status'] == 'pending') IconButton(tooltip: tr(lang, 'ارفض', 'Reject'), icon: const Icon(Icons.cancel_outlined), onPressed: () => _stop(context, ref, g, 'rejected')),
+                ]),
+              ),
+            ),
+        ]);
+      },
     );
   }
 }

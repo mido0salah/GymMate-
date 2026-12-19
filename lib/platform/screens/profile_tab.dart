@@ -9,6 +9,7 @@ import '../ui.dart';
 import 'profile_setup_screen.dart';
 import 'privacy_screen.dart';
 import '../admin/admin_console.dart';
+import '../pass/pass.dart';
 import '../payments/payments.dart';
 import '../shop/shop.dart';
 import '../community/community.dart';
@@ -79,6 +80,15 @@ class ProfileTab extends ConsumerWidget {
           subtitle: Text(tr(lang, 'اشتراكك وكود الدخول', 'Your membership and entry code')),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyGymScreen())),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.confirmation_number_outlined),
+          title: const Text('GymMate Pass'),
+          subtitle: Text(tr(lang, 'اشتراك واحد لجيمات كتير', 'One pass, many gyms')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PassScreen())),
         ),
       ),
       Card(

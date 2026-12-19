@@ -16,12 +16,12 @@ import { Uuid, errorResponses, patchOf } from "./schemas.js";
 const OrderOut = z.object({
   id: z.string(), kind: z.string(), title: z.string(), amount: z.number(), currency: z.string(), status: z.string(), provider: z.string(),
   checkoutUrl: z.string().nullable(), failureReason: z.string().nullable(), paidAt: z.date().nullable(), refundedAt: z.date().nullable(),
-  createdAt: z.date(), itemId: z.string().nullable(), payeeType: z.string(), payeeId: z.string(), delivered: z.boolean(),
+  createdAt: z.date(), itemId: z.string().nullable(), payeeType: z.string(), payeeId: z.string().nullable(), delivered: z.boolean(),
 });
 export const toOrder = (o: Order) => ({
   id: o.id, kind: o.kind, title: o.title, amount: Number(o.amount), currency: o.currency, status: o.status, provider: o.provider,
   checkoutUrl: o.status === "pending" ? o.checkout_url : null, failureReason: o.failure_reason, paidAt: o.paid_at, refundedAt: o.refunded_at,
-  createdAt: o.created_at, itemId: o.coach_package_id ?? o.plan_id ?? null, payeeType: o.payee_type, payeeId: o.payee_id, delivered: o.fulfilled_ref !== null,
+  createdAt: o.created_at, itemId: o.coach_package_id ?? o.plan_id ?? o.pass_plan_id ?? null, payeeType: o.payee_type, payeeId: o.payee_id, delivered: o.fulfilled_ref !== null,
 });
 const AdminOrderOut = OrderOut.extend({ userId: z.string(), commissionAmount: z.number(), payeeAmount: z.number(), providerTxnId: z.string().nullable() });
 
@@ -226,8 +226,8 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
       {
         config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
         schema: {
-          tags: ["payments"], summary: "Start paying for a coach package or a gym plan. Open checkoutUrl, then poll GET /me/orders/:id.",
-          body: z.object({ kind: z.enum(["coach_package", "gym_plan"]), itemId: Uuid, idempotencyKey: z.string().min(8).max(80), code: z.string().trim().min(3).max(20).optional() }),
+          tags: ["payments"], summary: "Start paying for a coach package, a gym plan or a GymMate Pass. Open checkoutUrl, then poll GET /me/orders/:id.",
+          body: z.object({ kind: z.enum(["coach_package", "gym_plan", "pass"]), itemId: Uuid, idempotencyKey: z.string().min(8).max(80), code: z.string().trim().min(3).max(20).optional() }),
           response: { 200: OrderOut, 201: OrderOut, ...errorResponses, 503: errorResponses[400] },
         },
       },
