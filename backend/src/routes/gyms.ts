@@ -4,7 +4,7 @@ import type { Db } from "../db/database.js";
 import { audit } from "../lib/audit.js";
 import { forbidden, notFound } from "../lib/errors.js";
 import { slugify, withSuffix } from "../lib/slug.js";
-import { BranchOut, GymOut, Uuid, errorResponses, toBranch, toGym } from "./schemas.js";
+import { BranchOut, GymOut, Uuid, errorResponses, toBranch, toGym, patchOf } from "./schemas.js";
 
 const GymIn = z.object({
   name: z.string().trim().min(2).max(80),
@@ -30,7 +30,7 @@ const BranchIn = z.object({
   /** Public https links to photos of the branch (up to 8). */
   photoUrls: z.array(z.string().url().max(500).refine((u) => u.startsWith("https://"), "Use an https link")).max(8).default([]),
 });
-const BranchPatch = BranchIn.partial().extend({ status: z.enum(["active", "closed"]).optional() }).strict();
+const BranchPatch = patchOf(BranchIn).extend({ status: z.enum(["active", "closed"]).optional() }).strict();
 
 const GymParams = z.object({ gymId: Uuid });
 const BranchParams = z.object({ gymId: Uuid, branchId: Uuid });

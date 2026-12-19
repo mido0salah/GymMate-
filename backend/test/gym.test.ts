@@ -185,7 +185,7 @@ describe("status changes and jobs", () => {
     expect((await runMembershipJobs(db, addDays(end, -3)))!.reminded).toBe(1);
     expect((await runMembershipJobs(db, addDays(end, -2)))!.reminded).toBe(0);
     const n = (await call("GET", "/api/v1/me/notifications?lang=ar", memberUser)).json();
-    expect(n.unread).toBe(1);
+    expect(n.unread).toBe(2); // the welcome on linking, and this reminder
     expect(n.items[0].title).toBe("اشتراكك قرب يخلص");
     await call("POST", "/api/v1/me/notifications/read", memberUser);
     expect((await call("GET", "/api/v1/me/notifications", memberUser)).json().unread).toBe(0);

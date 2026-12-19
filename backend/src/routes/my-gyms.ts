@@ -2,6 +2,7 @@ import { z } from "zod";
 import { sql } from "kysely";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Db } from "../db/database.js";
+import { notify } from "../services/payments.js";
 import { audit } from "../lib/audit.js";
 import { conflict, notFound } from "../lib/errors.js";
 import { distanceM, memberToken, parseBranchCode } from "../lib/qr.js";
@@ -61,6 +62,13 @@ export const myGymRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> = 
         const other = await tx.selectFrom("gym_members").select("id").where("gym_id", "=", m.gym_id).where("user_id", "=", req.user.id).where("id", "<>", m.id).executeTakeFirst();
         if (other) throw conflict("Your account is already linked to another member at this gym");
         await tx.updateTable("gym_members").set({ user_id: req.user.id }).where("id", "=", m.id).execute();
+        const gym = await tx.selectFrom("gyms").select("name").where("id", "=", m.gym_id).executeTakeFirstOrThrow();
+        await notify(tx, req.user.id, {
+          type: "gym.welcome", titleEn: `Welcome to ${gym.name} 💪`, titleAr: `أهلاً بيك في ${gym.name} 💪`,
+          bodyEn: "Your membership is now in the app: check in with your QR and track your visits.",
+          bodyAr: "اشتراكك بقى في الأبلكيشن: ادخل بالكود بتاعك وتابع زياراتك.",
+          data: { gymId: m.gym_id }, dedupeKey: `gym.welcome:${m.id}`,
+        });
         await audit(tx, req.auditCtx, { action: "member.linked_account", entityType: "gym_member", entityId: m.id, gymId: m.gym_id });
         return m.id;
       });

@@ -20,6 +20,7 @@ import { coachClientScope, selfScope } from "./auth/subject.js";
 import { createVerifier, type TokenVerifier } from "./auth/jwt.js";
 import { ApiError } from "./lib/errors.js";
 import { healthRoutes } from "./routes/health.js";
+import { gymSalesRoutes } from "./routes/gym-sales.js";
 import { gymFinanceRoutes, publicFinanceRoutes } from "./routes/gym-finance.js";
 import { legalRoutes } from "./routes/legal.js";
 import { fcmFromConfig, startPushLoop, type PushSender } from "./services/push.js";
@@ -216,6 +217,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(coachBrandRoutes, { db, storage, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(chatRoutes, { db, events, storage });
       await v1.register(gymOpsRoutes, { db, qrSecret });
+      await v1.register(gymSalesRoutes, { db });
       await v1.register(gymFinanceRoutes, { db, qrSecret, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(myGymRoutes, { db, qrSecret });
       await v1.register(aiRoutes, {
