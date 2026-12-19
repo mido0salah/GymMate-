@@ -294,6 +294,42 @@ export interface CoachProfilesTable {
   intake_questions: Json;
   payment_instructions: Generated<string>;
   last_receipt_no: Generated<number>;
+  slug: string | null;
+  instagram: Generated<string>;
+  whatsapp: Generated<string>;
+}
+
+export interface CoachReviewsTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  client_user_id: string;
+  coach_client_id: string | null;
+  rating: number;
+  body: Generated<string>;
+  coach_reply: string | null;
+  replied_at: Date | null;
+  hidden_at: Date | null;
+  hidden_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export type TransformationStatus = "draft" | "pending_consent" | "published" | "declined" | "withdrawn" | "removed";
+export interface CoachTransformationsTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  client_user_id: string;
+  title: string;
+  story: Generated<string>;
+  weeks: number | null;
+  weight_change_kg: string | number | null;
+  before_path: string;
+  after_path: string;
+  status: Generated<TransformationStatus>;
+  show_name: Generated<boolean>;
+  consented_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
 }
 
 export interface CoachCertificationsTable {
@@ -952,6 +988,8 @@ export interface DB {
   conversation_members: ConversationMembersTable;
   messages: MessagesTable;
   coach_habits: CoachHabitsTable;
+  coach_reviews: CoachReviewsTable;
+  coach_transformations: CoachTransformationsTable;
   habit_checks: HabitChecksTable;
   coach_automations: CoachAutomationsTable;
   coach_automation_sends: CoachAutomationSendsTable;

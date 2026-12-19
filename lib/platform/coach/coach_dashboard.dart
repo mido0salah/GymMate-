@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../screens/chat_screen.dart';
 import '../state.dart';
 import '../ui.dart';
+import 'coach_brand.dart' show BrandCard;
 import 'coach_business.dart' show openBusinessTools;
 import 'coach_desk.dart';
 import 'coach_nutrition.dart';
@@ -70,7 +71,7 @@ class CoachDashboard extends ConsumerWidget {
                 body: TabBarView(children: [
                   const _ClientsTab(),
                   const _MessagesTab(),
-                  ListView(children: [_PublishCard(profile: p), CoachProfileForm(initial: p)]),
+                  ListView(children: [const BrandCard(), _PublishCard(profile: p), CoachProfileForm(initial: p)]),
                 ]),
               ),
             ),

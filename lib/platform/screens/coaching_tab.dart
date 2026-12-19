@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
+import '../coach/coach_brand.dart' show CoachReputation, MyTransformationsSection, myTransformationsProvider, rateCoach, starsRow;
 import '../coach/coach_business.dart' show IntakeFormScreen;
 import '../state.dart';
 import '../ui.dart';
@@ -23,6 +24,7 @@ class _CoachingTabState extends ConsumerState<CoachingTab> {
     ref.invalidate(myCoachesProvider);
     ref.invalidate(coachSearchProvider);
     ref.invalidate(conversationsProvider);
+    ref.invalidate(myTransformationsProvider);
     await ref.read(myCoachesProvider.future);
   }
 
@@ -40,6 +42,7 @@ class _CoachingTabState extends ConsumerState<CoachingTab> {
             onRetry: _refresh,
             builder: (links) => Column(children: [for (final l in links) _LinkCard(link: l)]),
           ),
+          const MyTransformationsSection(),
           SectionTitle(tr(lang, 'دوّر على كوتش', 'Find a coach')),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -156,6 +159,12 @@ class _LinkCard extends ConsumerWidget {
                   icon: const Icon(Icons.assignment_outlined),
                   label: Text(tr(lang, 'فورم البيانات', 'Intake form')),
                 ),
+              if (link.status == 'active' || link.status == 'paused')
+                OutlinedButton.icon(
+                  onPressed: () => rateCoach(context, ref, link.id, link.otherName),
+                  icon: const Icon(Icons.star_outline_rounded),
+                  label: Text(tr(lang, 'قيّم الكوتش', 'Rate coach')),
+                ),
               TextButton(
                 onPressed: () async {
                   final ok = await showDialog<bool>(
@@ -224,6 +233,8 @@ class _CoachDetailScreenState extends ConsumerState<CoachDetailScreen> {
               ]),
               Text(c.headline),
               Text(tr(lang, '${c.years} سنين خبرة · ${c.city}', '${c.years} years · ${c.city}'), style: theme.textTheme.bodySmall),
+              if (c.ratingCount > 0)
+                Row(children: [starsRow(c.rating), const SizedBox(width: 6), Text(tr(lang, '${c.rating.toStringAsFixed(1)} من ${c.ratingCount} تقييم', '${c.rating.toStringAsFixed(1)} from ${c.ratingCount} reviews'), style: theme.textTheme.bodySmall)]),
             ]),
           ),
         ]),
@@ -232,6 +243,7 @@ class _CoachDetailScreenState extends ConsumerState<CoachDetailScreen> {
         const SizedBox(height: 16),
         Text(c.bio),
         CoachPackagesSection(coachId: c.userId),
+        CoachReputation(coachId: c.userId),
         const SizedBox(height: 24),
         for (final m in c.modes)
           Padding(

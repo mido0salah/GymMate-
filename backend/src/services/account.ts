@@ -55,6 +55,8 @@ export async function deleteAccount(db: Kysely<DB>, storage: ObjectStorage | nul
 
   const photos = await db.transaction().execute(async (tx) => {
     const photos = (await tx.selectFrom("progress_photos").select("storage_path").where("user_id", "=", userId).execute()).map((p) => p.storage_path);
+    const brand = (await tx.selectFrom("coach_transformations").select(["before_path", "after_path"]).where("client_user_id", "=", userId).execute()).flatMap((t) => [t.before_path, t.after_path]);
+    const reviewed = (await tx.selectFrom("coach_reviews").select("coach_user_id").where("client_user_id", "=", userId).execute()).map((r) => r.coach_user_id);
     const media = (await tx.selectFrom("messages").select("attachment_path").where("sender_id", "=", userId).where("attachment_path", "is not", null).execute()).map((m) => m.attachment_path!);
     const del = async (table: keyof DB, col: string) => {
       await sql`DELETE FROM ${sql.table(table)} WHERE ${sql.ref(col)} = ${userId}`.execute(tx);
@@ -76,6 +78,13 @@ export async function deleteAccount(db: Kysely<DB>, storage: ObjectStorage | nul
     await del("form_sessions", "user_id");
     await del("ai_meal_plans", "user_id");
     await del("coach_habits", "client_user_id");
+    await del("coach_transformations", "client_user_id");
+    await del("coach_reviews", "client_user_id");
+    for (const c of reviewed) {
+      await sql`UPDATE coach_profiles p SET rating_avg = coalesce(r.avg, 0), rating_count = coalesce(r.n, 0)
+                 FROM (SELECT round(avg(rating)::numeric, 2) AS avg, count(*)::int AS n FROM coach_reviews WHERE coach_user_id = ${c} AND hidden_at IS NULL) r
+                WHERE p.user_id = ${c}`.execute(tx);
+    }
     await sql`DELETE FROM workout_programs WHERE owner_user_id = ${userId}`.execute(tx);
     // Devices and inbox
     await del("push_devices", "user_id");
@@ -97,10 +106,11 @@ export async function deleteAccount(db: Kysely<DB>, storage: ObjectStorage | nul
     // The account row stays as a tombstone so payments and the audit log still point somewhere.
     await tx.updateTable("users").set({ status: "deleted", email: null, phone: null, cohorts: [], deleted_at: new Date() }).where("id", "=", userId).execute();
     await audit(tx, ctx, { action: "account.delete", entityType: "user", entityId: userId });
-    return { photos, media };
+    return { photos, media, brand };
   });
 
   if (storage && photos.photos.length) await storage.remove(BUCKETS.progressPhotos.id, photos.photos).catch((e) => log("could not remove progress photos", e));
+  if (storage && photos.brand.length) await storage.remove(BUCKETS.coachBrand.id, photos.brand).catch((e) => log("could not remove transformation photos", e));
   if (storage && photos.media.length) await storage.remove(BUCKETS.chatMedia.id, photos.media).catch((e) => log("could not remove chat media", e));
   if (authAdmin) await authAdmin.deleteUser(userId).catch((e) => log("could not delete the auth user", e));
 }
@@ -130,6 +140,8 @@ export async function exportData(db: Kysely<DB>, userId: string) {
     mealChecks: await sql<Record<string, unknown>>`SELECT c.* FROM meal_plan_checks c JOIN coach_meal_plans p ON p.id = c.plan_id WHERE p.client_user_id = ${userId} ORDER BY 1, 2`.execute(db).then((r) => r.rows),
     habits: await q("coach_habits", "client_user_id"),
     habitChecks: await sql<Record<string, unknown>>`SELECT c.* FROM habit_checks c JOIN coach_habits h ON h.id = c.habit_id WHERE h.client_user_id = ${userId} ORDER BY 1, 2`.execute(db).then((r) => r.rows),
+    reviewsWritten: await q("coach_reviews", "client_user_id"),
+    transformationsOfMe: strip(await q("coach_transformations", "client_user_id"), "before_path", "after_path"),
     aiUsage: await db.selectFrom("ai_requests").select(["feature", "status", "created_at"]).where("user_id", "=", userId).orderBy("created_at").execute(),
     coaching: await db.selectFrom("coach_clients").selectAll().where((eb) => eb.or([eb("client_user_id", "=", userId), eb("coach_user_id", "=", userId)])).execute(),
     messagesSent: strip(await q("messages", "sender_id"), "client_id", "attachment_path"),

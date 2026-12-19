@@ -45,6 +45,10 @@ final mealPlan = {
   'planned': {'kcal': 485, 'protein': 75, 'carbs': 1.1, 'fat': 18.2}, 'isActive': true, 'version': 1, 'coachUserId': coachId, 'coachName': 'Karim Samir', 'updatedAt': '2026-12-10T18:00:00Z',
 };
 final mealAdherence = {'pct': 75, 'days': [{'date': '2026-12-14', 'eaten': 1, 'meals': 2}, {'date': '2026-12-13', 'eaten': 2, 'meals': 2}]};
+final transformation = {
+  'id': 'tr1', 'title': '-12 kg in 3 months', 'story': '', 'weeks': 12, 'weightChangeKg': -12, 'status': 'published', 'showName': false, 'clientName': 'Omar', 'coachName': null,
+  'beforeUrl': null, 'afterUrl': null, 'createdAt': '2026-12-10T18:00:00Z',
+};
 final coach = {
   'userId': coachId, 'displayName': 'Karim Samir', 'headline': 'Strength coach', 'bio': 'x' * 60, 'specialties': ['strength'], 'languages': ['ar'],
   'modes': ['online'], 'yearsExperience': 10, 'city': 'Cairo', 'status': 'published', 'verified': true, 'ratingAvg': 0, 'ratingCount': 0, 'maxClients': 50,
@@ -136,6 +140,13 @@ Object? route(String method, String path) {
         {'id': 'm1', 'conversationId': 'c1', 'senderId': coachId, 'clientId': 'x1', 'body': '', 'createdAt': '2026-12-10T18:00:00Z',
           'attachment': {'kind': 'voice', 'contentType': 'audio/mp4', 'bytes': 48000, 'durationS': 12, 'url': 'http://test/a.m4a'}},
       ]},
+    '/api/v1/coach/brand' => {'slug': 'karim-fit', 'instagram': 'karim.fit', 'whatsapp': '+201001234567', 'url': 'http://test/c/karim-fit', 'suggestedSlug': 'karim-samir'},
+    '/api/v1/coach/reviews' => {'ratingAvg': 4.5, 'ratingCount': 2, 'items': [
+        {'id': 'r1', 'rating': 5, 'body': 'Best coach in Cairo', 'clientName': 'Omar', 'coachReply': null, 'repliedAt': null, 'hidden': false, 'createdAt': '2026-12-10T18:00:00Z', 'updatedAt': '2026-12-10T18:00:00Z'},
+      ]},
+    '/api/v1/coach/transformations' => {'items': [transformation]},
+    '/api/v1/me/transformations' => {'items': [{...transformation, 'status': 'pending_consent', 'coachName': 'Karim Samir'}]},
+    '/api/v1/coaches/$coachId/reviews' => {'transformations': [], 'reviews': []},
     '/api/v1/coach/settings' => {'intakeQuestions': ['Any supplements?'], 'paymentInstructions': 'InstaPay karim@instapay'},
     '/api/v1/coach/discount-codes' => {'items': [{'id': 'dc1', 'code': 'SUMMER20', 'kind': 'percent', 'value': 20, 'packageIds': [], 'endsOn': null, 'maxUses': 50, 'uses': 7, 'status': 'active', 'createdAt': '2026-12-01T10:00:00Z'}]},
     '/api/v1/coach/clients/$coachId/intake' => {'answers': {'goal': 'lose_fat', 'injuries': 'Left knee', 'daysPerWeek': 4, 'custom': [{'question': 'Any supplements?', 'answer': 'Whey'}]},
@@ -229,6 +240,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Karim Samir'), findsWidgets);
     expect(find.text('متابعة الأسبوع'), findsOneWidget);
+    expect(find.text('قيّم الكوتش'), findsOneWidget);
+    expect(find.text('صور التحوّل بتاعتك'), findsOneWidget);
+    expect(find.text('Karim Samir عايز ينشرها على صفحته'), findsOneWidget);
+    expect(find.text('وافق'), findsOneWidget);
     await t.tap(find.text('فورم البيانات'));
     await t.pumpAndSettle();
     expect(find.text('الهدف والتمرين'), findsOneWidget);
@@ -396,6 +411,18 @@ void main() {
     await t.tap(find.text('البروفايل'));
     await t.pumpAndSettle();
     expect(find.text('ظاهر في البحث'), findsOneWidget);
+    expect(find.text('http://test/c/karim-fit'), findsOneWidget);
+    await t.tap(find.text('صفحتك العامة'));
+    await t.pumpAndSettle();
+    expect(find.text('شارك صفحتك'), findsOneWidget);
+    await t.tap(find.text('التحوّلات'));
+    await t.pumpAndSettle();
+    expect(find.text('-12 kg in 3 months'), findsOneWidget);
+    expect(find.text('منشور'), findsOneWidget);
+    await t.tap(find.text('التقييمات'));
+    await t.pumpAndSettle();
+    expect(find.text('4.5'), findsOneWidget);
+    expect(find.text('Best coach in Cairo'), findsOneWidget);
   });
 
   testWidgets('gym: member strip, my gym, and the gym dashboard', (t) async {
