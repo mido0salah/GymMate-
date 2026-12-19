@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sql } from "kysely";
+import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Db } from "../db/database.js";
 import type { CoachPaymentMethod } from "../db/types.js";
@@ -12,6 +13,7 @@ import { ProgramIn, ProgramOut, loadProgram, writeProgramDays } from "./programs
 import { visibleExercises } from "./exercises.js";
 import { nutritionAdherence } from "./coach-nutrition.js";
 import { Uuid, errorResponses } from "./schemas.js";
+import { baseUrl, coachReceiptPath } from "./gym-finance.js";
 
 // The coach's daily command center: today's numbers and who needs attention,
 // a client roster with compliance and paid-until dates, tags, private notes,
@@ -39,7 +41,7 @@ const RosterItem = z.object({
   lastCheckinWeek: z.string().nullable(), checkinWaitingId: z.string().nullable(),
   weightKg: z.number().nullable(), weightChange30d: z.number().nullable(),
   paidUntil: z.string().nullable(), daysLeft: z.number().nullable(), unread: z.number(),
-  mealPlanTitle: z.string().nullable(), nutritionPct: z.number().nullable(),
+  mealPlanTitle: z.string().nullable(), nutritionPct: z.number().nullable(), intakeDone: z.boolean(),
   reasons: z.array(z.enum(REASONS)),
 });
 type Roster = z.infer<typeof RosterItem>;
@@ -49,15 +51,16 @@ const toNote = (n: { id: string; body: string; pinned: boolean; created_at: Date
 
 const PaymentOut = z.object({
   id: z.string(), clientUserId: z.string(), clientName: z.string().nullable(), amount: z.number(), method: z.enum(METHODS), paidOn: z.string(), coversFrom: z.string(), coversTo: z.string(),
-  note: z.string(), createdAt: z.date(), voided: z.boolean(), voidReason: z.string().nullable(),
+  note: z.string(), createdAt: z.date(), voided: z.boolean(), voidReason: z.string().nullable(), receiptNo: z.number().nullable(), receiptUrl: z.string().nullable(),
 });
 type PaymentRow = {
   id: string; client_user_id: string; amount: string; method: CoachPaymentMethod; paid_on: string; covers_from: string; covers_to: string; note: string; created_at: Date;
-  voided_at: Date | null; void_reason: string | null; display_name?: string | null;
+  voided_at: Date | null; void_reason: string | null; display_name?: string | null; receipt_no: number | null;
 };
-const toPayment = (p: PaymentRow) => ({
+const toPaymentWith = (receiptUrl: (id: string) => string | null) => (p: PaymentRow) => ({
   id: p.id, clientUserId: p.client_user_id, clientName: p.display_name ?? null, amount: Number(p.amount), method: p.method, paidOn: p.paid_on, coversFrom: p.covers_from,
   coversTo: p.covers_to, note: p.note, createdAt: p.created_at, voided: p.voided_at !== null, voidReason: p.void_reason,
+  receiptNo: p.receipt_no, receiptUrl: p.receipt_no === null ? null : receiptUrl(p.id),
 });
 
 const LibraryOut = ProgramOut.extend({ timesAssigned: z.number() });
@@ -67,8 +70,9 @@ type LibraryRow = {
 };
 type ProgramDays = z.infer<typeof ProgramIn>["days"];
 
-export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string; publicApiUrl?: string | undefined }> = async (app, { db, qrSecret, publicApiUrl }) => {
   app.addHook("onRequest", app.authenticate);
+  const payOut = (req: FastifyRequest) => toPaymentWith((id) => `${baseUrl(req, publicApiUrl)}${coachReceiptPath(qrSecret, id)}`);
 
   const coachOnly = async (userId: string) => {
     const p = await db.selectFrom("coach_profiles").select(["user_id", "status", "max_clients", "display_name"]).where("user_id", "=", userId).executeTakeFirst();
@@ -109,7 +113,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
     const linkIds = links.map((l) => l.id);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000);
 
-    const [workouts, programs, checkins, weights, paidApp, paidOff, unread, nutrition] = await Promise.all([
+    const [workouts, programs, checkins, weights, paidApp, paidOff, unread, nutrition, intakes] = await Promise.all([
       db
         .selectFrom("workout_sessions")
         .select(["user_id"])
@@ -167,6 +171,13 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
         .groupBy("c.coach_client_id")
         .execute(),
       nutritionAdherence(db, coachId, clientIds),
+      db
+        .selectFrom("coach_intakes as i")
+        .innerJoin("coach_clients as l", "l.id", "i.coach_client_id")
+        .select("l.client_user_id")
+        .where("l.coach_user_id", "=", coachId)
+        .where("l.client_user_id", "in", clientIds)
+        .execute(),
     ]);
 
     const lastWeek = addDays(weekStartSaturday(new Date(`${today}T12:00:00Z`)), -7);
@@ -204,7 +215,8 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
         lastCheckinWeek: mine[0]?.week_start ?? null, checkinWaitingId: waiting?.id ?? null,
         weightKg: latest ? Number(latest.kg) : null, weightChange30d: latest && base ? round2(Number(latest.kg) - Number(base.kg)) : null,
         paidUntil, daysLeft, unread: Number(unread.find((x) => x.coach_client_id === l.id)?.n ?? 0),
-        mealPlanTitle: nutrition.get(l.client_user_id)?.title ?? null, nutritionPct: nutrition.get(l.client_user_id)?.pct ?? null, reasons,
+        mealPlanTitle: nutrition.get(l.client_user_id)?.title ?? null, nutritionPct: nutrition.get(l.client_user_id)?.pct ?? null,
+        intakeDone: intakes.some((i) => i.client_user_id === l.client_user_id), reasons,
       };
     });
   };
@@ -426,7 +438,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
         .orderBy("created_at", "desc")
         .limit(100)
         .execute();
-      return { items: rows.map(toPayment) };
+      return { items: rows.map(payOut(req)) };
     },
   );
 
@@ -466,15 +478,19 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       const to = b.coversTo ?? addDays(from, b.days! - 1);
       if (to < from) throw badRequest("coversTo must be on or after coversFrom");
       const row = await db.transaction().execute(async (tx) => {
+        const no = await tx.updateTable("coach_profiles").set((eb) => ({ last_receipt_no: eb("last_receipt_no", "+", 1) })).where("user_id", "=", req.user.id).returning("last_receipt_no").executeTakeFirstOrThrow();
         const r = await tx
           .insertInto("coach_client_payments")
-          .values({ coach_user_id: req.user.id, client_user_id: req.params.clientId, amount: b.amount, method: b.method, paid_on: b.paidOn ?? today, covers_from: from, covers_to: to, note: b.note })
+          .values({
+            coach_user_id: req.user.id, client_user_id: req.params.clientId, amount: b.amount, method: b.method, paid_on: b.paidOn ?? today, covers_from: from, covers_to: to, note: b.note,
+            receipt_no: no.last_receipt_no,
+          })
           .returningAll()
           .executeTakeFirstOrThrow();
         await audit(tx, req.auditCtx, { action: "coach.payment_recorded", entityType: "coach_client_payment", entityId: r.id, after: { amount: b.amount, method: b.method, from, to } });
         return r;
       });
-      return reply.code(201).send(toPayment(row));
+      return reply.code(201).send(payOut(req)(row));
     },
   );
 
@@ -498,7 +514,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
         await audit(tx, req.auditCtx, { action: "coach.payment_voided", entityType: "coach_client_payment", entityId: p.id, after: { reason: req.body.reason } });
         return r;
       });
-      return toPayment(row);
+      return payOut(req)(row);
     },
   );
 
@@ -550,7 +566,7 @@ export const coachDeskRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
       for (const p of payments) if (!p.voided_at) byMethod[p.method] = round2(byMethod[p.method] + Number(p.amount));
       const offApp = round2(Object.values(byMethod).reduce((s, v) => s + v, 0));
       const appIncome = round2(Number(ledger.v));
-      return { month, app: appIncome, offApp, total: round2(appIncome + offApp), byMethod, payments: payments.map(toPayment) };
+      return { month, app: appIncome, offApp, total: round2(appIncome + offApp), byMethod, payments: payments.map(payOut(req)) };
     },
   );
 

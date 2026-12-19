@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/models.dart';
 import '../state.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 String egp(num v, String lang) => '${v % 1 == 0 ? v.toInt() : v.toStringAsFixed(2)} ${tr(lang, 'ج.م', 'EGP')}';
@@ -16,10 +17,10 @@ final urlOpenerProvider = Provider<Future<bool> Function(Uri)>((ref) => (uri) =>
 
 /// Starts checkout, opens the payment page, then waits for the result.
 /// Returns the final order, or null if the user left before it finished.
-Future<Order?> buy(BuildContext context, WidgetRef ref, {required String kind, required String itemId}) async {
+Future<Order?> buy(BuildContext context, WidgetRef ref, {required String kind, required String itemId, String? code}) async {
   final lang = ref.read(langProvider);
   try {
-    final o = Order(await ref.read(apiProvider).post('/checkout', {'kind': kind, 'itemId': itemId, 'idempotencyKey': newId()}) as Map<String, dynamic>);
+    final o = Order(await ref.read(apiProvider).post('/checkout', {'kind': kind, 'itemId': itemId, 'idempotencyKey': newId(), 'code': ?code}) as Map<String, dynamic>);
     if (o.checkoutUrl == null) throw StateError(tr(lang, 'صفحة الدفع مش متاحة', 'No payment page'));
     await ref.read(urlOpenerProvider)(Uri.parse(o.checkoutUrl!));
     if (!context.mounted) return null;
@@ -138,32 +139,91 @@ class CoachPackagesSection extends ConsumerWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SectionTitle(tr(lang, 'الباقات', 'Packages')),
-      for (final p in items)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text(p.title(lang), style: Theme.of(context).textTheme.titleMedium)),
-                Text(egp(p.price, lang), style: Theme.of(context).textTheme.titleMedium),
-              ]),
-              Text(tr(lang, '${p.durationDays} يوم · ${p.mode == 'online' ? 'أونلاين' : 'في الجيم'}', '${p.durationDays} days · ${p.mode == 'online' ? 'online' : 'in the gym'}'),
-                  style: Theme.of(context).textTheme.bodySmall),
-              if (p.description.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p.description)),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: enabled
-                    ? () async {
-                        final o = await buy(context, ref, kind: 'coach_package', itemId: p.id);
-                        if (o?.status == 'paid' && context.mounted) Navigator.of(context).pop();
-                      }
-                    : null,
-                child: Text(enabled ? tr(lang, 'اشترك وادفع', 'Subscribe and pay') : tr(lang, 'الدفع أونلاين مش متاح لسه', 'Online payment not available yet')),
-              ),
-            ]),
-          ),
-        ),
+      for (final p in items) _PackageCard(p: p, enabled: enabled),
     ]);
+  }
+}
+
+/// One package: price, details, an optional discount code, and Subscribe.
+class _PackageCard extends ConsumerStatefulWidget {
+  const _PackageCard({required this.p, required this.enabled});
+  final CoachPackage p;
+  final bool enabled;
+  @override
+  ConsumerState<_PackageCard> createState() => _PackageCardState();
+}
+
+class _PackageCardState extends ConsumerState<_PackageCard> {
+  Map<String, dynamic>? _quote;
+
+  Future<void> _enterCode() async {
+    final lang = ref.read(langProvider);
+    final ctl = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(lang, 'كود الخصم', 'Discount code')),
+        content: TextField(controller: ctl, autofocus: true, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(hintText: 'RAMADAN')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'إلغاء', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctl.text.trim()), child: Text(tr(lang, 'طبّق', 'Apply'))),
+        ],
+      ),
+    );
+    ctl.dispose();
+    if (code == null || code.length < 3) return;
+    try {
+      final q = await ref.read(apiProvider).get('/coaches/${widget.p.coachUserId}/packages/${widget.p.id}/quote', query: {'code': code}) as Map<String, dynamic>;
+      if (mounted) setState(() => _quote = q);
+    } catch (e) {
+      if (mounted) showError(context, ref, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final p = widget.p;
+    final q = _quote;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(p.title(lang), style: Theme.of(context).textTheme.titleMedium)),
+            if (q != null) ...[
+              Text(egp(p.price, lang), style: const TextStyle(decoration: TextDecoration.lineThrough, color: GM.faint)),
+              const SizedBox(width: 6),
+              Text(egp(q['price'] as num, lang), style: Theme.of(context).textTheme.titleMedium?.copyWith(color: GM.accent)),
+            ] else
+              Text(egp(p.price, lang), style: Theme.of(context).textTheme.titleMedium),
+          ]),
+          Text(tr(lang, '${p.durationDays} يوم · ${p.mode == 'online' ? 'أونلاين' : 'في الجيم'}', '${p.durationDays} days · ${p.mode == 'online' ? 'online' : 'in the gym'}'),
+              style: Theme.of(context).textTheme.bodySmall),
+          if (p.description.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p.description)),
+          if (widget.enabled)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: q == null
+                  ? TextButton.icon(onPressed: _enterCode, icon: const Icon(Icons.local_offer_outlined, size: 18), label: Text(tr(lang, 'عندك كود خصم؟', 'Have a code?')))
+                  : InputChip(
+                      label: Text(tr(lang, '${q['code']} · وفّرت ${egp(q['discount'] as num, lang)}', '${q['code']} · you save ${egp(q['discount'] as num, lang)}')),
+                      onDeleted: () => setState(() => _quote = null),
+                    ),
+            ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: widget.enabled
+                ? () async {
+                    final o = await buy(context, ref, kind: 'coach_package', itemId: p.id, code: q?['code'] as String?);
+                    if (o?.status == 'paid' && context.mounted) Navigator.of(context).pop();
+                  }
+                : null,
+            child: Text(widget.enabled ? tr(lang, 'اشترك وادفع', 'Subscribe and pay') : tr(lang, 'الدفع أونلاين مش متاح لسه', 'Online payment not available yet')),
+          ),
+        ]),
+      ),
+    );
   }
 }
 

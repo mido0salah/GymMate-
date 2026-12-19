@@ -34,7 +34,7 @@ final rosterOmar = {
 };
 final coachPayment = {
   'id': 'cp1', 'clientUserId': coachId, 'clientName': 'Omar', 'amount': 2500, 'method': 'instapay', 'paidOn': '2026-12-01', 'coversFrom': '2026-11-19', 'coversTo': '2026-12-18',
-  'note': '', 'createdAt': '2026-12-01T10:00:00Z', 'voided': false, 'voidReason': null,
+  'note': '', 'createdAt': '2026-12-01T10:00:00Z', 'voided': false, 'voidReason': null, 'receiptNo': 1, 'receiptUrl': 'http://test/cr/cp1/sig',
 };
 final mealPlan = {
   'id': 'mp1', 'title': 'Cut 1800', 'kcal': 1800, 'proteinG': 160, 'carbsG': 150, 'fatG': 60, 'waterL': 3, 'notes': 'No sugar',
@@ -116,6 +116,11 @@ Object? route(String method, String path) {
     '/api/v1/me/meal-plan' => {'plan': mealPlan, 'today': '2026-12-14', 'eatenToday': [0], 'adherence': mealAdherence},
     '/api/v1/coach/clients/$coachId/meal-plans' => {'items': [mealPlan], 'adherence': mealAdherence},
     '/api/v1/coach/meal-library' => {'items': [{...mealPlan, 'id': 'ml1', 'title': 'Bulk 2800', 'isActive': false, 'timesAssigned': 4}]},
+    '/api/v1/coach/settings' => {'intakeQuestions': ['Any supplements?'], 'paymentInstructions': 'InstaPay karim@instapay'},
+    '/api/v1/coach/discount-codes' => {'items': [{'id': 'dc1', 'code': 'SUMMER20', 'kind': 'percent', 'value': 20, 'packageIds': [], 'endsOn': null, 'maxUses': 50, 'uses': 7, 'status': 'active', 'createdAt': '2026-12-01T10:00:00Z'}]},
+    '/api/v1/coach/clients/$coachId/intake' => {'answers': {'goal': 'lose_fat', 'injuries': 'Left knee', 'daysPerWeek': 4, 'custom': [{'question': 'Any supplements?', 'answer': 'Whey'}]},
+        'submittedAt': '2026-12-02T10:00:00Z', 'updatedAt': '2026-12-02T10:00:00Z', 'questions': ['Any supplements?']},
+    '/api/v1/me/coaches/l1/intake' => {'answers': null, 'submittedAt': null, 'updatedAt': null, 'questions': ['Any supplements?']},
     '/api/v1/coach/wallet' => {'available': 9200, 'pending': 500, 'lifetimeSales': 18700, 'holdDays': 7, 'openPayout': null, 'entries': []},
     '/api/v1/gyms/g1/reports/overview' => {
         'renewalRate': 0.71,
@@ -201,6 +206,13 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Karim Samir'), findsWidgets);
     expect(find.text('متابعة الأسبوع'), findsOneWidget);
+    await t.tap(find.text('فورم البيانات'));
+    await t.pumpAndSettle();
+    expect(find.text('الهدف والتمرين'), findsOneWidget);
+    await t.dragUntilVisible(find.text('Any supplements?'), find.byType(ListView).last, const Offset(0, -300));
+    expect(find.text('Any supplements?'), findsOneWidget);
+    await t.tap(find.byType(BackButton).last);
+    await t.pumpAndSettle();
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
 
@@ -290,8 +302,12 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('نظرة عامة'), findsOneWidget);
     expect(find.text('Knee pain on squats'), findsOneWidget);
-    expect(find.text('2500 ج.م · InstaPay'), findsOneWidget);
     expect(find.text('2026-12-18'), findsOneWidget); // paid until
+    expect(find.text('فكّره بالتجديد'), findsOneWidget);
+    expect(find.text('Left knee'), findsOneWidget);
+    expect(find.text('Whey'), findsOneWidget);
+    await t.dragUntilVisible(find.text('2500 ج.م · InstaPay'), find.byType(ListView).last, const Offset(0, -300));
+    expect(find.byTooltip('ابعت الإيصال'), findsWidgets);
     await t.ensureVisible(find.text('التغذية'));
     await t.pumpAndSettle();
     await t.tap(find.text('التغذية'));
@@ -316,6 +332,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('بلوك قوة'), findsOneWidget);
     expect(find.text('1 أيام · اتبعت 3 مرة'), findsOneWidget);
+    await t.tap(find.byType(BackButton).last);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('أدوات البيزنس'));
+    await t.pumpAndSettle();
+    expect(find.text('SUMMER20'), findsOneWidget);
+    await t.tap(find.text('الفورم والدفع'));
+    await t.pumpAndSettle();
+    expect(find.text('InstaPay karim@instapay'), findsOneWidget);
     await t.tap(find.byType(BackButton).last);
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('الدخل'));

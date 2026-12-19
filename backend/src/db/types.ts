@@ -291,6 +291,9 @@ export interface CoachProfilesTable {
   rating_count: Generated<number>;
   created_at: Timestamp;
   updated_at: Timestamp;
+  intake_questions: Json;
+  payment_instructions: Generated<string>;
+  last_receipt_no: Generated<number>;
 }
 
 export interface CoachCertificationsTable {
@@ -344,6 +347,7 @@ export interface CoachClientPaymentsTable {
   covers_from: DateStr;
   covers_to: DateStr;
   note: Generated<string>;
+  receipt_no: number | null;
   created_at: Timestamp;
   voided_at: Date | null;
   void_reason: string | null;
@@ -402,6 +406,27 @@ export interface CoachLibraryMealPlansTable {
   times_assigned: Generated<number>;
   created_at: Timestamp;
   updated_at: Timestamp;
+}
+
+export interface CoachIntakesTable {
+  coach_client_id: string;
+  answers: Json;
+  submitted_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface CoachDiscountCodesTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  code: string;
+  kind: "percent" | "amount";
+  value: Num;
+  package_ids: Generated<string[]>;
+  ends_on: string | null;
+  max_uses: number | null;
+  uses: Generated<number>;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
 }
 
 export interface CoachCheckinsTable {
@@ -644,6 +669,8 @@ export interface OrdersTable {
   paid_at: Date | null;
   refunded_at: Date | null;
   fulfilled_ref: string | null;
+  list_amount: ColumnType<string | null, number | string | null | undefined, number | string | null>;
+  discount_code_id: string | null;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -875,6 +902,8 @@ export interface DB {
   coach_client_payments: CoachClientPaymentsTable;
   coach_library_programs: CoachLibraryProgramsTable;
   coach_meal_plans: CoachMealPlansTable;
+  coach_intakes: CoachIntakesTable;
+  coach_discount_codes: CoachDiscountCodesTable;
   meal_plan_checks: MealPlanChecksTable;
   coach_library_meal_plans: CoachLibraryMealPlansTable;
   conversations: ConversationsTable;

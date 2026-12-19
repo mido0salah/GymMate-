@@ -7,6 +7,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'client_detail.dart';
+import 'coach_business.dart';
 import 'coach_nutrition.dart';
 import 'program_editor.dart';
 
@@ -224,6 +225,7 @@ class CoachToday extends ConsumerWidget {
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MealLibraryScreen()))),
               _Action(icon: Icons.receipt_long_outlined, label: tr(lang, 'الدخل', 'Income'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachIncomeScreen()))),
+              _Action(icon: Icons.local_offer_outlined, label: tr(lang, 'أكواد وفورم', 'Codes & form'), onTap: () => openBusinessTools(context)),
             ]),
           ),
           if (requests > 0) ...[
@@ -339,6 +341,10 @@ class RosterCard extends ConsumerWidget {
               }(),
             for (final t in e.tags) Pill('#$t', fg: GM.accent),
           ]),
+        ],
+        if (needsIntake(e)) ...[
+          const SizedBox(height: 6),
+          Text(tr(lang, 'لسه ما ملاش فورم البيانات', 'Intake form not filled yet'), style: const TextStyle(fontSize: 12, color: GM.faint)),
         ],
       ]),
     );
@@ -460,8 +466,17 @@ class ClientOverview extends ConsumerWidget {
                 }(),
             ]),
           ],
+          if (entry.paidUntil != null && (entry.daysLeft ?? 99) <= 7) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () => remindRenewal(context, ref, clientId),
+              icon: const Icon(Icons.notifications_active_outlined, size: 18),
+              label: Text(tr(lang, 'فكّره بالتجديد', 'Remind to renew')),
+            ),
+          ],
           _Tags(clientId: clientId, tags: entry.tags),
         ],
+        IntakeSection(clientId: clientId),
         _Notes(clientId: clientId),
         _Payments(clientId: clientId),
       ]),
@@ -705,7 +720,13 @@ class PaymentTile extends ConsumerWidget {
           if ((p['note'] as String).isNotEmpty) p['note'] as String,
           if (voided) tr(lang, 'اتلغت: ${p['voidReason']}', 'Cancelled: ${p['voidReason']}'),
         ].join(' · ')),
-        trailing: voided ? null : IconButton(tooltip: tr(lang, 'إلغاء', 'Cancel'), icon: const Icon(Icons.undo), onPressed: () => voidCoachPayment(context, ref, p, onDone: onVoided)),
+        trailing: voided
+            ? null
+            : Row(mainAxisSize: MainAxisSize.min, children: [
+                if (p['receiptUrl'] != null)
+                  IconButton(tooltip: tr(lang, 'ابعت الإيصال', 'Send receipt'), icon: const Icon(Icons.receipt_outlined), onPressed: () => shareCoachReceipt(context, ref, p)),
+                IconButton(tooltip: tr(lang, 'إلغاء', 'Cancel'), icon: const Icon(Icons.undo), onPressed: () => voidCoachPayment(context, ref, p, onDone: onVoided)),
+              ]),
       ),
     );
   }

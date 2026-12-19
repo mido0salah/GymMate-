@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
+import '../coach/coach_business.dart' show IntakeFormScreen;
 import '../state.dart';
 import '../ui.dart';
 import 'chat_screen.dart';
@@ -148,6 +149,12 @@ class _LinkCard extends ConsumerWidget {
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CheckinScreen(link: link))),
                   icon: const Icon(Icons.fact_check_outlined),
                   label: Text(tr(lang, 'متابعة الأسبوع', 'Weekly check-in')),
+                ),
+              if (link.status == 'active')
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => IntakeFormScreen(linkId: link.id, coachName: link.otherName))),
+                  icon: const Icon(Icons.assignment_outlined),
+                  label: Text(tr(lang, 'فورم البيانات', 'Intake form')),
                 ),
               TextButton(
                 onPressed: () async {
