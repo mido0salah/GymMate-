@@ -40959,7 +40959,8 @@
                       }
                     },
                     "additionalProperties": false
-                  }
+                  },
+                  "offlineAt": {}
                 },
                 "required": [
                   "branchId",

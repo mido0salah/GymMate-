@@ -138,3 +138,19 @@ describe("door devices", () => {
     expect((await call("POST", "/api/v1/door/check", null, { code: "GM1.x.y" }, { "x-device-key": key })).statusCode).toBe(401);
   });
 });
+
+describe("offline desk", () => {
+  it("a scan saved offline is checked and recorded as of when it happened", async () => {
+    const qr = (await call("GET", `/api/v1/me/gyms/${memberId}/qr`, u1)).json().token;
+    const at = new Date(Date.now() - 3 * 3_600_000);
+    const r = await call("POST", g("/check-ins"), desk, { branchId: branchA, code: qr, offlineAt: at.toISOString() });
+    expect(r.statusCode, r.body).toBe(200);
+    // The door visit was just now, more than 2 hours later, so this one counts too.
+    expect(r.json()).toMatchObject({ result: "ok", memberName: "Aya" });
+    expect(Math.abs(new Date(r.json().at).getTime() - at.getTime())).toBeLessThan(1000);
+    const again = await call("POST", g("/check-ins"), desk, { branchId: branchA, code: qr, offlineAt: new Date(at.getTime() + 60_000).toISOString() });
+    expect(again.json().result).toBe("duplicate");
+    const old = await call("POST", g("/check-ins"), desk, { branchId: branchA, code: qr, offlineAt: new Date(Date.now() - 25 * 3_600_000).toISOString() });
+    expect(old.statusCode).toBe(400);
+  });
+});

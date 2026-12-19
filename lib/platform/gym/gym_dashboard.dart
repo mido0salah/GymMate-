@@ -14,6 +14,8 @@ import 'gym_admin.dart';
 import 'sales.dart';
 import 'staff.dart';
 import 'pos.dart';
+import 'offline.dart';
+import '../api/api_client.dart';
 import 'member_detail.dart';
 import 'my_gym_screen.dart';
 import '../payments/payments.dart';
@@ -187,6 +189,7 @@ class _Desk extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(gymCheckInsProvider(gym.id)),
       child: ListView(padding: const EdgeInsets.all(16), children: [
+        const OfflineQueueBanner(),
         MyShiftCard(gym: gym),
         Material(
           color: GM.accent,
@@ -381,6 +384,7 @@ class _Overview extends ConsumerWidget {
           final maxMonth = byMonth.fold<num>(0, (a, x) => (x['amount'] as num) > a ? x['amount'] as num : a);
           return ListView(padding: const EdgeInsets.all(16), children: [
             SetupCard(gym: gym),
+            const OfflineQueueBanner(),
             MyShiftCard(gym: gym),
             if (rev != null)
               Panel(
@@ -811,6 +815,18 @@ class _ScanState extends ConsumerState<_Scan> {
       await _controller.stop();
       if (mounted) setState(() => _result = r);
       ref.invalidate(gymReportProvider(widget.gym.id));
+    } on ApiException catch (e) {
+      if (e.isNetwork) {
+        // No internet: keep the scan with its time and send it later.
+        await ref.read(deskQueueProvider.notifier).add(gymId: widget.gym.id, branchId: _branchId!, code: code);
+        HapticFeedback.mediumImpact();
+        if (mounted) {
+          final lang = ref.read(langProvider);
+          toast(context, tr(lang, 'مفيش نت: الدخول اتسجل على الموبايل وهيترفع لما النت يرجع', 'Offline: the check-in is saved on this phone and sends when you’re back online'));
+        }
+      } else if (mounted) {
+        showError(context, ref, e);
+      }
     } catch (e) {
       if (mounted) showError(context, ref, e);
     } finally {

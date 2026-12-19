@@ -504,7 +504,11 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
         tags: ["attendance"], summary: "Desk scan of a member's QR (or their join code typed in)",
         description: "Every attempt is stored. A second scan within 2 hours returns `duplicate` and doesn't count a visit.",
         params: GymParams,
-        body: z.object({ branchId: Uuid, code: z.string().trim().min(4).max(200), device: Device }),
+        body: z.object({
+          branchId: Uuid, code: z.string().trim().min(4).max(200), device: Device,
+          /** Scanned while the desk was offline (up to 24 hours ago): checked and recorded as of then. */
+          offlineAt: z.coerce.date().optional(),
+        }),
         response: { 200: CheckInOut, ...errorResponses },
       },
       config: { rateLimit: { max: 120, timeWindow: "1 minute" } },
@@ -517,8 +521,10 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
       let memberId: string | null = null;
       let method: "member_qr" | "manual" = "member_qr";
       let forced: "invalid_code" | undefined;
+      const at = req.body.offlineAt;
+      if (at && (at.getTime() > Date.now() + 120_000 || at.getTime() < Date.now() - 24 * 3_600_000)) throw badRequest("Offline scans can be sent up to 24 hours later");
       if (req.body.code.startsWith("GM1.")) {
-        const v = verifyMemberToken(qrSecret, req.body.code);
+        const v = verifyMemberToken(qrSecret, req.body.code, at?.getTime());
         if (v.ok) memberId = v.memberId;
         else forced = "invalid_code";
       } else {
@@ -528,7 +534,10 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
         else forced = "invalid_code";
       }
       return db.transaction().execute((tx) =>
-        recordCheckIn(tx, { gymId, branchId: branch.id, memberId, method, device: req.body.device, staffUserId: req.user.id, ...(forced && { forced }), today: today() }),
+        recordCheckIn(tx, {
+          gymId, branchId: branch.id, memberId, method, device: { ...req.body.device, ...(at && { offline: true }) }, staffUserId: req.user.id, ...(forced && { forced }),
+          today: at ? localDate("Africa/Cairo", at) : today(), ...(at && { at }),
+        }),
       );
     },
   );

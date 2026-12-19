@@ -121,6 +121,8 @@ export interface CheckInInput {
   /** Set when the code itself was rejected before a member was known. */
   forced?: CheckInResult;
   today: string;
+  /** When the desk scanned it while offline; the visit is recorded at that time. */
+  at?: Date;
 }
 
 /** Window in which a second scan doesn't count as a new visit. */
@@ -157,7 +159,8 @@ export async function recordCheckIn(tx: Transaction<DB>, c: CheckInInput) {
         else if (membership.visit_limit !== null && membership.visits_used >= membership.visit_limit) result = "visit_limit";
         else {
           const recent = await tx.selectFrom("check_ins").select("id").where("member_id", "=", member.id).where("result", "=", "ok")
-            .where("created_at", ">", sql<Date>`now() - make_interval(mins => ${DUPLICATE_WINDOW_MIN})`).executeTakeFirst();
+            .where("created_at", ">", sql<Date>`${c.at ?? sql`now()`}::timestamptz - make_interval(mins => ${DUPLICATE_WINDOW_MIN})`)
+            .where("created_at", "<", sql<Date>`${c.at ?? sql`now()`}::timestamptz + make_interval(mins => ${DUPLICATE_WINDOW_MIN})`).executeTakeFirst();
           if (recent) result = "duplicate";
         }
       }
@@ -168,7 +171,7 @@ export async function recordCheckIn(tx: Transaction<DB>, c: CheckInInput) {
     .insertInto("check_ins")
     .values({
       gym_id: c.gymId, branch_id: c.branchId, member_id: result === "invalid_code" ? null : c.memberId, membership_id: membership?.id ?? null,
-      method: c.method, result, device: JSON.stringify(c.device), staff_user_id: c.staffUserId,
+      method: c.method, result, device: JSON.stringify(c.device), staff_user_id: c.staffUserId, ...(c.at && { created_at: c.at }),
     })
     .returning(["id", "created_at"])
     .executeTakeFirstOrThrow();
