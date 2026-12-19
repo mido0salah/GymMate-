@@ -8,11 +8,13 @@ import '../community/community.dart';
 import 'workout_screen.dart';
 import '../gym/my_gym_screen.dart';
 import '../ai/ai_screens.dart';
+import '../challenges/challenges.dart';
 
 class TrainTab extends ConsumerWidget {
   const TrainTab({super.key});
 
   Future<void> _refresh(WidgetRef ref) async {
+    ref.invalidate(myChallengesProvider);
     ref.invalidate(programsProvider);
     ref.invalidate(programProvider);
     await ref.read(activeProgramProvider.future);
@@ -41,6 +43,7 @@ class TrainTab extends ConsumerWidget {
           ]),
           const _GymStrip(),
           const AiShortcuts(),
+          const ChallengesStrip(),
           const _PendingSync(),
           AsyncView(
             active,

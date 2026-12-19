@@ -81,6 +81,14 @@ void main() {
       if (req.url.path == '/api/v1/admin/feature-flags/community') communityOn = (jsonDecode(req.body) as Map)['enabled'] as bool;
       final body = switch (req.url.path) {
         '/api/v1/me' => me,
+        '/api/v1/admin/metrics' => {
+            'users': {'total': 1200, 'new7d': 85, 'new30d': 300, 'active7d': 410, 'active30d': 700},
+            'activity30d': {'workouts': 5200, 'checkIns': 3100, 'foodLogs': 9000, 'aiRequests': 400},
+            'gyms': {'active': 12, 'verified': 9, 'pendingVerification': 3, 'linkedMembers': 640},
+            'coaches': {'published': 40, 'activeClients': 260},
+            'money30d': {'gmv': 98000, 'commission': 14700, 'coachSales': 60000, 'gymSales': 38000, 'shopSales': 12000},
+            'signupsByDay': [for (var i = 0; i < 14; i++) {'date': '2026-12-${(i + 1).toString().padLeft(2, '0')}', 'users': i}],
+          },
         '/api/v1/admin/finance/summary' => {'today': '2026-12-14', 'salesMonth': 12500, 'commissionMonth': 1800, 'refundsMonth': 0, 'owedToPayees': 9000, 'openPayouts': 1},
         '/api/v1/admin/reports' => {
             'items': [
@@ -105,6 +113,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.text('12500 ج.م'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('1200'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('أرقام المنصة (آخر 30 يوم)'), findsOneWidget);
+    expect(find.text('5200'), findsOneWidget);
 
     await t.tap(find.text('البلاغات').last);
     await t.pumpAndSettle();

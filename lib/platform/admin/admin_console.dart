@@ -149,6 +149,57 @@ class _Overview extends ConsumerWidget {
       SectionTitle(tr(lang, 'محتاج منك', 'Needs you')),
       for (final q in queues)
         Card(child: ListTile(leading: Icon(q.$1), title: Text(q.$2), trailing: Text('${q.$3}', style: Theme.of(context).textTheme.titleLarge))),
+      SectionTitle(tr(lang, 'أرقام المنصة (آخر 30 يوم)', 'Platform numbers (last 30 days)')),
+      AsyncView(
+        ref.watch(adminGetProvider('/admin/metrics')),
+        onRetry: () => ref.invalidate(adminGetProvider('/admin/metrics')),
+        builder: (m) {
+          int v(String a, String b) => (((m[a] as Map?)?[b] as num?) ?? 0).round();
+          final days = [for (final d in (m['signupsByDay'] as List?) ?? const []) (((d as Map)['users'] as num?) ?? 0).toInt()];
+          final peak = days.fold<int>(1, (a, b) => b > a ? b : a);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              StatTile(tr(lang, 'المستخدمين', 'Users'), '${v('users', 'total')}'),
+              StatTile(tr(lang, 'جداد الأسبوع ده', 'New this week'), '${v('users', 'new7d')}'),
+              StatTile(tr(lang, 'نشطين 7 أيام', 'Active 7 days'), '${v('users', 'active7d')}'),
+            ]),
+            Row(children: [
+              StatTile(tr(lang, 'تمارين', 'Workouts'), '${v('activity30d', 'workouts')}'),
+              StatTile(tr(lang, 'زيارات جيم', 'Gym visits'), '${v('activity30d', 'checkIns')}'),
+              StatTile(tr(lang, 'وجبات متسجلة', 'Meals logged'), '${v('activity30d', 'foodLogs')}'),
+            ]),
+            Row(children: [
+              StatTile(tr(lang, 'جيمات شغالة', 'Active gyms'), '${v('gyms', 'active')}'),
+              StatTile(tr(lang, 'كوتشات منشورين', 'Published coaches'), '${v('coaches', 'published')}'),
+              StatTile(tr(lang, 'عملاء كوتشات', 'Coach clients'), '${v('coaches', 'activeClients')}'),
+            ]),
+            Row(children: [
+              StatTile(tr(lang, 'المبيعات', 'GMV'), egp(v('money30d', 'gmv').toDouble(), lang)),
+              StatTile(tr(lang, 'العمولة', 'Commission'), egp(v('money30d', 'commission').toDouble(), lang)),
+              StatTile(tr(lang, 'المتجر', 'Shop'), egp(v('money30d', 'shopSales').toDouble(), lang)),
+            ]),
+            const SizedBox(height: 8),
+            Text(tr(lang, 'التسجيلات آخر 14 يوم', 'Sign-ups, last 14 days'), style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 60,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                for (final d in days)
+                  Expanded(
+                    child: Tooltip(
+                      message: '$d',
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        height: 4 + 56 * d / peak,
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(3)),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ]);
+        },
+      ),
     ]);
   }
 }

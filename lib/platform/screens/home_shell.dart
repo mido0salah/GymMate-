@@ -6,6 +6,7 @@ import '../coach/coach_nutrition.dart';
 import '../ai/ai_screens.dart';
 import '../member/gyms_screen.dart';
 import '../member/member_home.dart';
+import '../nutrition/food_diary.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'profile_tab.dart';
@@ -40,7 +41,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final pages = [
       MemberHome(onSeeGyms: () => setState(() => _index = 3), onTrain: () => setState(() => _index = 1)),
       const TrainTab(),
-      const Column(children: [CoachMealPlanCard(), AiNutritionCard(), Expanded(child: NutritionScreen())]),
+      const Column(children: [FoodDiaryCard(), CoachMealPlanCard(), AiNutritionCard(), Expanded(child: NutritionScreen())]),
       const GymsScreen(),
       const ProfileTab(),
     ];

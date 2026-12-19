@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../challenges/challenges.dart';
 import '../api/models.dart';
 import '../screens/chat_screen.dart';
 import '../state.dart';
@@ -55,6 +56,11 @@ class CoachDashboard extends ConsumerWidget {
                       tooltip: tr(lang, 'أدوات البيزنس', 'Business tools'),
                       icon: const Icon(Icons.local_offer_outlined),
                       onPressed: () => openBusinessTools(context),
+                    ),
+                    IconButton(
+                      tooltip: tr(lang, 'التحديات', 'Challenges'),
+                      icon: const Icon(Icons.emoji_events_outlined),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OwnerChallengesScreen(basePath: '/coach/challenges', forGym: false))),
                     ),
                     IconButton(
                       tooltip: tr(lang, 'الدخل', 'Income'),
