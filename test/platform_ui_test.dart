@@ -186,6 +186,24 @@ Object? route(String method, String path) {
         'peakHours': [{'hour': 7, 'visits': 5}, {'hour': 19, 'visits': 20}],
         'atRisk': [{'memberId': 'gm1', 'fullName': 'Hany Ramzy', 'phone': null, 'endsOn': '2026-12-20', 'daysSinceVisit': 15, 'score': 70, 'reasons': ['no_visit_14_days', 'ends_soon_not_renewed']}],
       },
+    '/api/v1/gyms/g1/staff/me' => {'open': null, 'shifts': [{'id': 'sh1', 'userId': uid, 'name': 'Abo Salah', 'branchId': 'b1', 'startsAt': '2030-01-01T07:00:00Z', 'endsAt': '2030-01-01T15:00:00Z', 'note': ''}], 'minutesThisMonth': 600, 'lateMinThisMonth': 0, 'recent': []},
+    '/api/v1/gyms/g1/setup' => {'done': 3, 'total': 4, 'steps': [
+        {'key': 'location', 'done': false, 'count': 0, 'optional': false}, {'key': 'plans', 'done': true, 'count': 1, 'optional': false},
+        {'key': 'members', 'done': true, 'count': 1, 'optional': false}, {'key': 'team', 'done': true, 'count': 1, 'optional': false},
+      ]},
+    '/api/v1/gyms/g1/staff/day' => {'date': '2026-12-14', 'items': [
+        {'userId': coachId, 'name': 'Rana Desk', 'roles': ['receptionist'], 'shifts': [], 'attendance': [{'id': 'a1', 'userId': coachId, 'name': 'Rana Desk', 'branchId': 'b1', 'shiftId': null, 'clockIn': '2026-12-14T07:20:00Z', 'clockOut': null, 'lateMin': 20, 'method': 'app', 'note': '', 'minutes': null}], 'status': 'in'},
+      ]},
+    '/api/v1/gyms/g1/shifts' => {'items': []},
+    '/api/v1/gyms/g1/payroll' => {'month': '2026-12', 'total': 2600, 'paid': 0, 'adjustments': [], 'items': [
+        {'userId': coachId, 'name': 'Rana Desk', 'roles': ['receptionist'], 'monthlySalary': 3000, 'hourlyRate': 0, 'ptCommissionPct': 0, 'classRate': 0, 'minutes': 600, 'hoursPay': 0,
+          'shifts': 10, 'shiftsWorked': 9, 'shiftsMissed': 1, 'lateMin': 20, 'ptSessions': 0, 'ptValue': 0, 'ptCommission': 0, 'classesTaught': 0, 'classPay': 0,
+          'bonuses': 100, 'deductions': 0, 'advances': 500, 'total': 2600, 'paid': null},
+      ]},
+    '/api/v1/gyms/g1/reports/branches' => {'month': '2026-12', 'items': [{'branchId': 'b1', 'name': 'Nasr City', 'activeMembers': 12, 'newMembers': 4, 'visits': 40, 'avgDailyVisits': 2.9, 'revenue': 9100, 'expenses': 4000, 'profit': 5100, 'renewalRate': 0.7}]},
+    '/api/v1/gyms/g1/reports/retention' => {'avgMonthsStayed': 4.2, 'items': [{'month': '2026-12', 'ended': 10, 'renewed': 7, 'lapsed': 3, 'renewalRate': 0.7, 'newMembers': 4, 'activeAtEnd': 12}]},
+    '/api/v1/gyms/g1/reports/heatmap' => {'days': 30, 'max': 5, 'cells': [{'weekday': 1, 'hour': 18, 'visits': 5}]},
+    '/api/v1/gyms/g1/reports/staff' => {'month': '2026-12', 'items': [{'userId': coachId, 'name': 'Rana Desk', 'received': 6500, 'payments': 10, 'memberships': 9, 'newMembers': 3, 'ptSold': 1, 'leadsWon': 2}]},
     '/api/v1/gyms/g1/classes/schedule' => {'items': [zumba()]},
     '/api/v1/gyms/g1/classes' => {'items': [zumba()]},
     '/api/v1/gyms/g1/classes/k1/roster' => {'class': zumba(), 'date': _todayIso(), 'cancelled': false, 'items': [
@@ -490,6 +508,9 @@ void main() {
     await t.scrollUntilVisible(find.text('لوحة الجيم'), 200, scrollable: find.byType(Scrollable).last);
     await t.tap(find.text('لوحة الجيم'));
     await t.pumpAndSettle();
+    expect(find.text('جهّز الجيم (3 من 4)'), findsOneWidget);
+    expect(find.text('حضور'), findsOneWidget); // clock-in card
+    await t.scrollUntilVisible(find.text('أعضاء سارين'), 200, scrollable: find.byType(Scrollable).last);
     expect(find.text('أعضاء سارين'), findsOneWidget);
     await t.scrollUntilVisible(find.text('Hany Ramzy'), 200,
         scrollable: find.byType(Scrollable).last);
@@ -565,6 +586,31 @@ void main() {
     expect(find.text('فاضل 8'), findsOneWidget); // a client with 8 sessions left
     await t.tap(find.text('الباقات').last);
     await t.pumpAndSettle();
-    expect(find.text('١٢ جلسة'), findsOneWidget);
+    expect(find.text('١٢ جلسة'), findsOneWidget);    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    // Team: who's in today, then the payroll.
+    await t.ensureVisible(find.text('الفريق والمرتبات'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('الفريق والمرتبات'));
+    await t.pumpAndSettle();
+    expect(find.text('Rana Desk'), findsOneWidget);
+    expect(find.text('موجود'), findsOneWidget);
+    await t.tap(find.text('المرتبات'));
+    await t.pumpAndSettle();
+    expect(find.text('2600 ج.م'), findsWidgets);
+    await t.tap(find.text('Rana Desk').last);
+    await t.pumpAndSettle();
+    expect(find.text('- 500 ج.م'), findsOneWidget);
+    expect(find.text('اصرف المرتب'), findsOneWidget);
+    await t.tapAt(const Offset(10, 10));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('التقارير'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('التقارير'));
+    await t.pumpAndSettle();
+    expect(find.text('5100 ج.م'), findsOneWidget);
+    expect(find.text('العضو بيفضل في المتوسط 4.2 شهر'), findsOneWidget);
   });
 }

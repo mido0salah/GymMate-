@@ -12,6 +12,7 @@ import 'classes.dart';
 import 'finance.dart';
 import 'gym_admin.dart';
 import 'sales.dart';
+import 'staff.dart';
 import 'member_detail.dart';
 import 'my_gym_screen.dart';
 import '../payments/payments.dart';
@@ -185,6 +186,7 @@ class _Desk extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(gymCheckInsProvider(gym.id)),
       child: ListView(padding: const EdgeInsets.all(16), children: [
+        MyShiftCard(gym: gym),
         Material(
           color: GM.accent,
           borderRadius: BorderRadius.circular(22),
@@ -370,6 +372,8 @@ class _Overview extends ConsumerWidget {
           final byMonth = [for (final x in (rev?['byMonth'] as List? ?? const [])) x as Map];
           final maxMonth = byMonth.fold<num>(0, (a, x) => (x['amount'] as num) > a ? x['amount'] as num : a);
           return ListView(padding: const EdgeInsets.all(16), children: [
+            SetupCard(gym: gym),
+            MyShiftCard(gym: gym),
             if (rev != null)
               Panel(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -429,6 +433,26 @@ class _Overview extends ConsumerWidget {
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PtScreen(gym: gym))),
                         icon: const Icon(Icons.fitness_center),
                         label: Text(tr(lang, 'تدريب شخصي', 'PT')),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TeamScreen(gym: gym))),
+                        icon: const Icon(Icons.badge_outlined),
+                        label: Text(tr(lang, 'الفريق والمرتبات', 'Team and payroll')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportsScreen(gym: gym))),
+                        icon: const Icon(Icons.query_stats),
+                        label: Text(tr(lang, 'التقارير', 'Reports')),
                       ),
                     ),
                   ]),

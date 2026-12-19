@@ -9,6 +9,7 @@ import '../ui.dart';
 import 'finance.dart';
 import 'gym_dashboard.dart';
 import 'member_detail.dart';
+import 'staff.dart';
 
 // Group classes (weekly schedule, booking, waitlist, roster) and personal
 // training (packages, coaches, sessions) for the desk, coaches, owners and members.
@@ -1174,6 +1175,7 @@ class GymCoachPanel extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(tr(lang, 'شغلي في ${gym.name}', 'My work at ${gym.name}'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
               const SizedBox(height: 6),
+              MyShiftCard(gym: gym),
               AsyncView(
                 ref.watch(ptSessionsProvider((gymId: gym.id, from: _today(), days: 1, mine: true))),
                 builder: (s) => Text(
