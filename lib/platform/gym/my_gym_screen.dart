@@ -11,6 +11,7 @@ import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
 import '../payments/payments.dart';
+import 'classes.dart';
 
 String membershipStatusName(String s, String lang) => switch (s) {
       'active' => tr(lang, 'ساري', 'Active'),
@@ -126,6 +127,7 @@ class _GymCard extends ConsumerWidget {
               child: Text(tr(lang, 'التجديد: ${gym.upcoming!.planName(lang)} يبدأ ${gym.upcoming!.startsOn}', 'Renewal: ${gym.upcoming!.planName(lang)} starts ${gym.upcoming!.startsOn}')),
             ),
           Text(tr(lang, 'زيارات الشهر ده: ${gym.visitsThisMonth}', 'Visits this month: ${gym.visitsThisMonth}')),
+          MyGymExtras(gym: gym),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(

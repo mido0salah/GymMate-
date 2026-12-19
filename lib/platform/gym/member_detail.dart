@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
+import 'classes.dart';
 import 'finance.dart';
 import 'gym_dashboard.dart';
 import 'my_gym_screen.dart';
@@ -196,6 +197,7 @@ class MemberDetail extends ConsumerWidget {
               for (final x in m.memberships.where((x) => x.id != cur?.id))
                 ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(x.planName(lang)), subtitle: Text('${x.startsOn} → ${x.endsOn}'), trailing: Text(membershipStatusName(x.status, lang))),
             ],
+            MemberPtSection(gym: gym, memberId: memberId, memberName: m.fullName),
             MemberFollowUps(gym: gym, memberId: memberId),
             SectionTitle(tr(lang, 'آخر زيارات', 'Recent visits')),
             if (m.checkIns.isEmpty) Text(tr(lang, 'مفيش زيارات', 'No visits')),

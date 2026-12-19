@@ -8,6 +8,7 @@ import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
 import '../theme.dart';
+import 'classes.dart';
 import 'finance.dart';
 import 'gym_admin.dart';
 import 'sales.dart';
@@ -280,6 +281,26 @@ class _Desk extends ConsumerWidget {
             ),
           ),
         ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClassesScreen(gym: gym))),
+              icon: const Icon(Icons.groups_outlined),
+              label: Text(tr(lang, 'الحصص', 'Classes')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PtScreen(gym: gym))),
+              icon: const Icon(Icons.fitness_center),
+              label: Text(tr(lang, 'تدريب شخصي', 'Personal training')),
+            ),
+          ),
+        ]),
         Heading(tr(lang, 'آخر دخول', 'Latest entries')),
         AsyncView(
           recent,
@@ -390,6 +411,34 @@ class _Overview extends ConsumerWidget {
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SalesScreen(gym: gym))),
                     icon: const Icon(Icons.campaign_outlined),
                     label: Text(tr(lang, 'المبيعات: المهتمين والتجديدات والرسائل', 'Sales: leads, renewals, messages')),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClassesScreen(gym: gym))),
+                        icon: const Icon(Icons.groups_outlined),
+                        label: Text(tr(lang, 'الحصص', 'Classes')),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PtScreen(gym: gym))),
+                        icon: const Icon(Icons.fitness_center),
+                        label: Text(tr(lang, 'تدريب شخصي', 'PT')),
+                      ),
+                    ),
+                  ]),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ClassesPtReportScreen(gym: gym))),
+                      icon: const Icon(Icons.bar_chart, size: 18),
+                      label: Text(tr(lang, 'تقرير الحصص والكوتشات', 'Classes and coaches report')),
+                    ),
                   ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
