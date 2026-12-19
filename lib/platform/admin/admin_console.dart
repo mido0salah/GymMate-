@@ -27,6 +27,7 @@ final _sections = [
   _Section(Icons.dashboard_outlined, 'نظرة عامة', 'Overview', () => const _Overview()),
   _Section(Icons.flag_outlined, 'البلاغات', 'Reports', () => const _Reports()),
   _Section(Icons.store_mall_directory_outlined, 'الجيمات', 'Gyms', () => const _Gyms()),
+  _Section(Icons.workspace_premium_outlined, 'اشتراكات الجيمات', 'Gym billing', () => const _Billing()),
   _Section(Icons.verified_outlined, 'الكوتشات', 'Coaches', () => const _Certifications()),
   _Section(Icons.storefront_outlined, 'البايعين', 'Sellers', () => const _Sellers()),
   _Section(Icons.payments_outlined, 'التحويلات', 'Payouts', () => const _Payouts()),
@@ -584,5 +585,170 @@ class _Flags extends ConsumerWidget {
           ),
       ]),
     );
+  }
+}
+
+/// GymMate subscriptions for gyms: tiers by active members, who owes what, and recording payments.
+class _Billing extends ConsumerWidget {
+  const _Billing();
+
+  static const _tiers = '/admin/billing/tiers', _gyms = '/admin/billing/gyms', _due = '/admin/billing/invoices?status=due';
+
+  Future<void> _editTier(BuildContext context, WidgetRef ref, String lang, [_Json? t]) async {
+    final en = TextEditingController(text: t?['nameEn'] as String? ?? ''), ar = TextEditingController(text: t?['nameAr'] as String? ?? '');
+    final max = TextEditingController(text: t?['maxActiveMembers']?.toString() ?? ''), price = TextEditingController(text: t == null ? '' : '${t['monthlyPrice']}');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t == null ? tr(lang, 'شريحة جديدة', 'New tier') : tr(lang, 'تعديل الشريحة', 'Edit tier')),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: ar, decoration: InputDecoration(labelText: tr(lang, 'الاسم بالعربي', 'Arabic name'))),
+            TextField(controller: en, decoration: InputDecoration(labelText: tr(lang, 'الاسم بالإنجليزي', 'English name'))),
+            TextField(controller: max, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'أقصى عدد أعضاء نشطين (فاضي = مفتوح)', 'Most active members (empty = no limit)'))),
+            TextField(controller: price, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'السعر الشهري (ج.م)', 'Monthly price (EGP)'))),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr(lang, 'إلغاء', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr(lang, 'حفظ', 'Save'))),
+        ],
+      ),
+    );
+    final body = {
+      'nameEn': en.text.trim(), 'nameAr': ar.text.trim(),
+      'maxActiveMembers': int.tryParse(max.text.trim()), 'monthlyPrice': double.tryParse(price.text.trim()) ?? 0,
+    };
+    for (final c in [en, ar, max, price]) {
+      c.dispose();
+    }
+    if (ok != true || !context.mounted) return;
+    final api = ref.read(apiProvider);
+    await _act(context, ref, () => t == null ? api.post(_tiers, body) : api.patch('$_tiers/${t['id']}', body), tr(lang, 'الشريحة اتحفظت', 'Tier saved'));
+  }
+
+  Future<void> _pay(BuildContext context, WidgetRef ref, String lang, _Json inv) async {
+    var method = 'instapay';
+    final refCtl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(tr(lang, 'تسجيل دفع ${inv['gymName']}', 'Record payment: ${inv['gymName']}')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('${inv['month']} · ${egp(inv['amount'] as num, lang)}'),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: method,
+              items: [
+                for (final m in const [('instapay', 'InstaPay'), ('bank_transfer', 'تحويل بنكي'), ('wallet', 'محفظة'), ('cash', 'كاش'), ('card', 'كارت')])
+                  DropdownMenuItem(value: m.$1, child: Text(m.$2)),
+              ],
+              onChanged: (v) => set(() => method = v ?? method),
+            ),
+            TextField(controller: refCtl, decoration: InputDecoration(labelText: tr(lang, 'رقم العملية (اختياري)', 'Reference (optional)'))),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr(lang, 'إلغاء', 'Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr(lang, 'اتدفعت', 'Paid'))),
+          ],
+        ),
+      ),
+    );
+    final reference = refCtl.text.trim();
+    refCtl.dispose();
+    if (ok != true || !context.mounted) return;
+    await _act(context, ref, () => ref.read(apiProvider).post('/admin/billing/invoices/${inv['id']}/pay', {'method': method, if (reference.isNotEmpty) 'reference': reference}),
+        tr(lang, 'الدفع اتسجل وصاحب الجيم اتبلغ', 'Payment recorded; the owner was told'));
+  }
+
+  Future<void> _extend(BuildContext context, WidgetRef ref, String lang, _Json g) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.parse(g['trialEndsOn'] as String),
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked == null || !context.mounted) return;
+    final d = '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+    await _act(context, ref, () => ref.read(apiProvider).patch('$_gyms/${g['gymId']}', {'trialEndsOn': d}), tr(lang, 'الفترة المجانية اتغيرت', 'Trial changed'));
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final tiers = ref.watch(adminGetProvider(_tiers)), gyms = ref.watch(adminGetProvider(_gyms)), due = ref.watch(adminGetProvider(_due));
+    return ListView(padding: const EdgeInsets.all(12), children: [
+      SectionTitle(
+        tr(lang, 'الشرايح (حسب الأعضاء النشطين)', 'Tiers (by active members)'),
+        trailing: IconButton(tooltip: tr(lang, 'شريحة جديدة', 'New tier'), icon: const Icon(Icons.add), onPressed: () => _editTier(context, ref, lang)),
+      ),
+      AsyncView(tiers, onRetry: () => ref.invalidate(adminGetProvider(_tiers)), builder: (r) {
+        final items = _items(r);
+        return Column(children: [
+          if (items.where((t) => t['status'] == 'active').every((t) => (t['monthlyPrice'] as num) == 0))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(tr(lang, 'كل الشرايح ببلاش لحد ما تحط أسعارها، ومفيش فواتير هتطلع.', 'Every tier is free until you set prices, so no invoices go out.')),
+            ),
+          for (final t in items)
+            Card(
+              child: ListTile(
+                enabled: t['status'] == 'active',
+                title: Text('${t['nameAr']} · ${t['nameEn']}'),
+                subtitle: Text(t['maxActiveMembers'] == null ? tr(lang, 'أي عدد', 'Any size') : tr(lang, 'لحد ${t['maxActiveMembers']} عضو', 'Up to ${t['maxActiveMembers']} members')),
+                trailing: Text(egp(t['monthlyPrice'] as num, lang), style: const TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () => _editTier(context, ref, lang, t),
+              ),
+            ),
+        ]);
+      }),
+      SectionTitle(
+        tr(lang, 'فواتير مستحقة', 'Unpaid invoices'),
+        trailing: TextButton(
+          onPressed: () => _act(context, ref, () => ref.read(apiProvider).post('/admin/billing/run', <String, dynamic>{}), tr(lang, 'فواتير الشهر اتعملت', "This month's invoices are out")),
+          child: Text(tr(lang, 'اعمل فواتير الشهر', "Issue this month's")),
+        ),
+      ),
+      AsyncView(due, onRetry: () => ref.invalidate(adminGetProvider(_due)), builder: (r) {
+        final items = _items(r);
+        if (items.isEmpty) return Padding(padding: const EdgeInsets.all(8), child: Text(tr(lang, 'مفيش فواتير مستحقة', 'Nothing unpaid')));
+        return Column(children: [
+          for (final i in items)
+            Card(
+              child: ListTile(
+                title: Text('${i['gymName']} · ${i['month']}'),
+                subtitle: Text(tr(lang, '${i['activeMembers']} عضو · ${i['tierNameAr']} · آخر ميعاد ${i['dueOn']}${i['overdue'] == true ? ' (متأخرة)' : ''}',
+                    "${i['activeMembers']} members · ${i['tierNameEn']} · due ${i['dueOn']}${i['overdue'] == true ? ' (overdue)' : ''}")),
+                trailing: Text(egp(i['amount'] as num, lang), style: const TextStyle(fontWeight: FontWeight.w700)),
+                onTap: () => _pay(context, ref, lang, i),
+              ),
+            ),
+        ]);
+      }),
+      SectionTitle(tr(lang, 'الجيمات', 'Gyms')),
+      AsyncView(gyms, onRetry: () => ref.invalidate(adminGetProvider(_gyms)), builder: (r) {
+        final items = _items(r);
+        return Column(children: [
+          for (final g in items)
+            Card(
+              child: ListTile(
+                title: Text('${g['name']} · ${g['city']}'),
+                subtitle: Text([
+                  tr(lang, '${g['activeMembers']} عضو نشط${g['tier'] != null ? ' · ${(g['tier'] as _Json)['nameAr']}' : ''}',
+                      "${g['activeMembers']} active${g['tier'] != null ? ' · ${(g['tier'] as _Json)['nameEn']}' : ''}"),
+                  tr(lang, 'المجاني لحد ${g['trialEndsOn']}${g['lastPaidMonth'] != null ? ' · آخر دفع ${g['lastPaidMonth']}' : ''}',
+                      "Trial until ${g['trialEndsOn']}${g['lastPaidMonth'] != null ? ' · last paid ${g['lastPaidMonth']}' : ''}"),
+                ].join('\n')),
+                isThreeLine: true,
+                trailing: (g['unpaid'] as num) > 0
+                    ? Text(egp(g['unpaid'] as num, lang), style: TextStyle(fontWeight: FontWeight.w700, color: g['overdue'] == true ? Theme.of(context).colorScheme.error : null))
+                    : null,
+                onTap: () => _extend(context, ref, lang, g),
+              ),
+            ),
+        ]);
+      }),
+    ]);
   }
 }
