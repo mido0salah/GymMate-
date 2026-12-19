@@ -10,7 +10,7 @@ import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import { branchCode, joinCode, verifyMemberToken } from "../lib/qr.js";
 import { addDays, createMembership, daysBetween, localDate, recordCheckIn, setActor } from "../services/memberships.js";
-import { Uuid, errorResponses } from "./schemas.js";
+import { Uuid, errorResponses, patchOf } from "./schemas.js";
 import { crowdLevel, insideByBranch } from "../services/crowd.js";
 
 const Money = z.number().min(0).max(1_000_000).multipleOf(0.01);
@@ -182,7 +182,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string }> =
     {
       schema: {
         tags: ["gym plans"], summary: "Change a plan (existing memberships keep the price they were sold at)",
-        params: z.object({ gymId: Uuid, planId: Uuid }), body: PlanIn.partial().extend({ status: z.enum(["active", "archived"]).optional() }).strict(),
+        params: z.object({ gymId: Uuid, planId: Uuid }), body: patchOf(PlanIn).extend({ status: z.enum(["active", "archived"]).optional() }).strict(),
         response: { 200: PlanOut, ...errorResponses },
       },
     },

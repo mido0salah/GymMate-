@@ -51,3 +51,14 @@ export const toBranch = (b: {
   id: b.id, gymId: b.gym_id, name: b.name, city: b.city, address: b.address, latitude: b.latitude, longitude: b.longitude,
   timezone: b.timezone, openingHours: b.opening_hours, status: b.status, capacity: b.capacity, photoUrls: b.photo_urls,
 });
+
+type Undefaulted<T> = T extends z.ZodDefault<infer I> ? I : T;
+/**
+ * The edit (PATCH) version of a create schema: every field optional and
+ * without its default. Zod's own `.partial()` keeps defaults, so leaving a
+ * field out of an edit would silently reset it.
+ */
+export function patchOf<T extends z.ZodRawShape>(s: z.ZodObject<T>) {
+  const shape = Object.fromEntries(Object.entries(s.shape).map(([k, v]) => [k, v instanceof z.ZodDefault ? v.unwrap() : v]));
+  return z.object(shape as { [K in keyof T]: Undefaulted<T[K]> }).partial();
+}

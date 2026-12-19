@@ -10,6 +10,7 @@ import '../ui.dart';
 import '../theme.dart';
 import 'finance.dart';
 import 'gym_admin.dart';
+import 'sales.dart';
 import 'member_detail.dart';
 import 'my_gym_screen.dart';
 import '../payments/payments.dart';
@@ -255,6 +256,30 @@ class _Desk extends ConsumerWidget {
             ),
           ),
         ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeadsScreen(gym: gym))),
+              icon: Badge(
+                isLabelVisible: (ref.watch(leadsProvider((gymId: gym.id, status: 'open', due: true))).value?['dueCount'] as int? ?? 0) > 0,
+                label: Text('${ref.watch(leadsProvider((gymId: gym.id, status: 'open', due: true))).value?['dueCount'] ?? ''}'),
+                child: const Icon(Icons.person_search_outlined),
+              ),
+              label: Text(tr(lang, 'المهتمين', 'Leads')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RenewalsScreen(gym: gym))),
+              icon: const Icon(Icons.phone_callback_outlined),
+              label: Text(tr(lang, 'التجديدات', 'Renewals')),
+            ),
+          ),
+        ]),
         Heading(tr(lang, 'آخر دخول', 'Latest entries')),
         AsyncView(
           recent,
@@ -358,6 +383,13 @@ class _Overview extends ConsumerWidget {
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FinanceScreen(gym: gym))),
                     icon: const Icon(Icons.insights_outlined),
                     label: Text(tr(lang, 'الحسابات: الربح والمصروفات والمستحقات', 'Finance: profit, expenses, balances')),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SalesScreen(gym: gym))),
+                    icon: const Icon(Icons.campaign_outlined),
+                    label: Text(tr(lang, 'المبيعات: المهتمين والتجديدات والرسائل', 'Sales: leads, renewals, messages')),
                   ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,

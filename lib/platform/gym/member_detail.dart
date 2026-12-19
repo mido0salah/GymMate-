@@ -10,6 +10,7 @@ import '../ui.dart';
 import 'finance.dart';
 import 'gym_dashboard.dart';
 import 'my_gym_screen.dart';
+import 'sales.dart';
 
 /// One member at the desk: membership actions, history, visits and payments.
 class MemberDetail extends ConsumerWidget {
@@ -195,6 +196,7 @@ class MemberDetail extends ConsumerWidget {
               for (final x in m.memberships.where((x) => x.id != cur?.id))
                 ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(x.planName(lang)), subtitle: Text('${x.startsOn} → ${x.endsOn}'), trailing: Text(membershipStatusName(x.status, lang))),
             ],
+            MemberFollowUps(gym: gym, memberId: memberId),
             SectionTitle(tr(lang, 'آخر زيارات', 'Recent visits')),
             if (m.checkIns.isEmpty) Text(tr(lang, 'مفيش زيارات', 'No visits')),
             for (final c in m.checkIns.take(10))

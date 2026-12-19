@@ -11,7 +11,7 @@ import {
   applyPaymentResult, walletView, refundOrder, requestPayout, reviewPayout, startCheckout, type Order, type PaymentSettings,
 } from "../services/payments.js";
 import { localDate } from "../services/memberships.js";
-import { Uuid, errorResponses } from "./schemas.js";
+import { Uuid, errorResponses, patchOf } from "./schemas.js";
 
 const OrderOut = z.object({
   id: z.string(), kind: z.string(), title: z.string(), amount: z.number(), currency: z.string(), status: z.string(), provider: z.string(),
@@ -171,7 +171,7 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
     });
     s.patch(
       "/coach/packages/:id",
-      { schema: { tags: ["payments"], summary: "Edit or archive a package (sold ones keep their price)", params: z.object({ id: Uuid }), body: PackageIn.partial().extend({ status: z.enum(["active", "archived"]).optional() }), response: { 200: PackageOut, ...errorResponses } } },
+      { schema: { tags: ["payments"], summary: "Edit or archive a package (sold ones keep their price)", params: z.object({ id: Uuid }), body: patchOf(PackageIn).extend({ status: z.enum(["active", "archived"]).optional() }), response: { 200: PackageOut, ...errorResponses } } },
       async (req) => {
         const b = req.body;
         return db.transaction().execute(async (tx) => {

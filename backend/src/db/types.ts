@@ -576,6 +576,7 @@ export interface GymMembersTable {
   emergency_phone: string | null;
   national_id: string | null;
   photo_path: string | null;
+  follow_up_on: string | null;
   created_by: string | null;
   created_at: Timestamp;
   updated_at: Timestamp;
@@ -664,6 +665,54 @@ export interface GymExpensesTable {
   voided_at: Date | null;
   voided_by: string | null;
   void_reason: string | null;
+}
+export type LeadSource = "walk_in" | "facebook" | "instagram" | "tiktok" | "whatsapp" | "referral" | "website" | "app" | "other";
+export type LeadStatus = "new" | "contacted" | "trial" | "won" | "lost";
+export interface GymLeadsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  full_name: string;
+  phone: string | null;
+  source: Generated<LeadSource>;
+  interest_plan_id: string | null;
+  status: Generated<LeadStatus>;
+  lost_reason: string | null;
+  assigned_to: string | null;
+  next_follow_up_on: string | null;
+  trial_on: string | null;
+  notes: Generated<string>;
+  member_id: string | null;
+  won_at: Date | null;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export type ContactKind = "call" | "whatsapp" | "visit" | "trial" | "note";
+export type ContactOutcome = "reached" | "no_answer" | "interested" | "not_interested" | "will_join" | "will_renew" | "not_renewing";
+export interface GymContactsTable {
+  id: Generated<string>;
+  gym_id: string;
+  lead_id: string | null;
+  member_id: string | null;
+  kind: ContactKind;
+  outcome: ContactOutcome | null;
+  note: Generated<string>;
+  next_follow_up_on: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export type BroadcastSegment = "all" | "active" | "expiring" | "expired" | "frozen" | "owing" | "no_visit_14";
+export interface GymBroadcastsTable {
+  id: Generated<string>;
+  gym_id: string;
+  segment: BroadcastSegment;
+  title: string;
+  body: string;
+  audience: number;
+  delivered: number;
+  created_by: string | null;
+  created_at: Timestamp;
 }
 export interface GymCashClosesTable {
   id: Generated<string>;
@@ -970,6 +1019,9 @@ export interface DB {
   gym_receipt_counters: GymReceiptCountersTable;
   gym_expenses: GymExpensesTable;
   gym_cash_closes: GymCashClosesTable;
+  gym_leads: GymLeadsTable;
+  gym_contacts: GymContactsTable;
+  gym_broadcasts: GymBroadcastsTable;
   check_ins: CheckInsTable;
   notifications: NotificationsTable;
   coach_profiles: CoachProfilesTable;

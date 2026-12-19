@@ -10,7 +10,7 @@ import { evaluateFlags } from "../lib/flags.js";
 import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import type { PaymentProvider } from "../payments/provider.js";
 import { notify, openCheckout, walletView, refundOrder, requestPayout, splitAmount, type PaymentSettings } from "../services/payments.js";
-import { Uuid, errorResponses } from "./schemas.js";
+import { Uuid, errorResponses, patchOf } from "./schemas.js";
 import { WalletOut } from "./payments.js";
 
 const Category = z.enum(["protein", "creatine", "pre_workout", "vitamins", "snacks", "gear", "apparel", "other"]);
@@ -263,7 +263,7 @@ export const shopRoutes: FastifyPluginAsyncZod<{ db: Db; provider: PaymentProvid
   });
   app.patch(
     "/seller/products/:id",
-    { schema: { tags: ["shop"], summary: "Edit a product, its stock, or archive it", params: z.object({ id: Uuid }), body: ProductIn.partial().extend({ status: z.enum(["active", "archived"]).optional() }), response: { 200: ProductOut, ...errorResponses } } },
+    { schema: { tags: ["shop"], summary: "Edit a product, its stock, or archive it", params: z.object({ id: Uuid }), body: patchOf(ProductIn).extend({ status: z.enum(["active", "archived"]).optional() }), response: { 200: ProductOut, ...errorResponses } } },
     async (req) => {
       const s = await mySeller(req.user.id);
       const b = req.body;
