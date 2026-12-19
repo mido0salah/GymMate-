@@ -230,6 +230,9 @@ class MyGym {
   String get memberId => json['memberId'] as String;
   String get gymId => json['gymId'] as String;
   String get gymName => json['gymName'] as String;
+  String? get logoUrl => json['logoUrl'] as String?;
+  String? get brandColor => json['brandColor'] as String?;
+  String get tagline => json['tagline'] as String? ?? '';
   MembershipInfo? get current => json['current'] == null ? null : MembershipInfo(json['current'] as Map<String, dynamic>);
   MembershipInfo? get upcoming => json['upcoming'] == null ? null : MembershipInfo(json['upcoming'] as Map<String, dynamic>);
   int get visitsThisMonth => json['visitsThisMonth'] as int? ?? 0;

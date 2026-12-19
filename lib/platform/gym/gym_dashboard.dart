@@ -13,6 +13,7 @@ import 'finance.dart';
 import 'gym_admin.dart';
 import 'sales.dart';
 import 'staff.dart';
+import 'pos.dart';
 import 'member_detail.dart';
 import 'my_gym_screen.dart';
 import '../payments/payments.dart';
@@ -303,6 +304,13 @@ class _Desk extends ConsumerWidget {
             ),
           ),
         ]),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CashierScreen(gym: gym))),
+          icon: const Icon(Icons.storefront_outlined),
+          label: Text(tr(lang, 'الكاشير (كانتين ومكملات)', 'Cashier (canteen and supplements)')),
+        ),
         Heading(tr(lang, 'آخر دخول', 'Latest entries')),
         AsyncView(
           recent,
@@ -464,6 +472,18 @@ class _Overview extends ConsumerWidget {
                       label: Text(tr(lang, 'تقرير الحصص والكوتشات', 'Classes and coaches report')),
                     ),
                   ),
+                  Wrap(spacing: 4, children: [
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CashierScreen(gym: gym))),
+                      icon: const Icon(Icons.storefront_outlined, size: 18),
+                      label: Text(tr(lang, 'الكاشير والمخزون', 'Cashier and stock')),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrandScreen(gym: gym))),
+                      icon: const Icon(Icons.palette_outlined, size: 18),
+                      label: Text(tr(lang, 'البراند والبوابات', 'Brand and doors')),
+                    ),
+                  ]),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: TextButton.icon(

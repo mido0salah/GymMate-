@@ -12,6 +12,7 @@ import '../state.dart';
 import '../ui.dart';
 import '../payments/payments.dart';
 import 'classes.dart';
+import 'pos.dart';
 
 String membershipStatusName(String s, String lang) => switch (s) {
       'active' => tr(lang, 'ساري', 'Active'),
@@ -100,11 +101,24 @@ class _GymCard extends ConsumerWidget {
     final lang = ref.watch(langProvider);
     final theme = Theme.of(context);
     final m = gym.current;
+    final brand = hexColor(gym.brandColor);
     return Card(
+      shape: brand == null ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: brand, width: 1.5)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(gym.gymName, style: theme.textTheme.titleLarge),
+          Row(children: [
+            if (gym.logoUrl != null) ...[
+              CircleAvatar(radius: 22, backgroundColor: (brand ?? theme.colorScheme.primary).withValues(alpha: 0.2), foregroundImage: NetworkImage(gym.logoUrl!)),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(gym.gymName, style: theme.textTheme.titleLarge),
+                if (gym.tagline.isNotEmpty) Text(gym.tagline, style: TextStyle(color: brand ?? theme.colorScheme.primary)),
+              ]),
+            ),
+          ]),
           const SizedBox(height: 8),
           if (m == null)
             Text(tr(lang, 'مفيش اشتراك.', 'No membership.'))

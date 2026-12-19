@@ -204,6 +204,10 @@ Object? route(String method, String path) {
     '/api/v1/gyms/g1/reports/retention' => {'avgMonthsStayed': 4.2, 'items': [{'month': '2026-12', 'ended': 10, 'renewed': 7, 'lapsed': 3, 'renewalRate': 0.7, 'newMembers': 4, 'activeAtEnd': 12}]},
     '/api/v1/gyms/g1/reports/heatmap' => {'days': 30, 'max': 5, 'cells': [{'weekday': 1, 'hour': 18, 'visits': 5}]},
     '/api/v1/gyms/g1/reports/staff' => {'month': '2026-12', 'items': [{'userId': coachId, 'name': 'Rana Desk', 'received': 6500, 'payments': 10, 'memberships': 9, 'newMembers': 3, 'ptSold': 1, 'leadsWon': 2}]},
+    '/api/v1/gyms/g1/products' => {'items': [
+        {'id': 'pr1', 'name': 'Water', 'category': 'drinks', 'price': 10, 'cost': 6, 'stock': 2, 'lowStockAt': 2, 'low': true, 'barcode': null, 'status': 'active'},
+        {'id': 'pr2', 'name': 'Locker', 'category': 'services', 'price': 20, 'cost': 0, 'stock': null, 'lowStockAt': 5, 'low': false, 'barcode': null, 'status': 'active'},
+      ]},
     '/api/v1/gyms/g1/classes/schedule' => {'items': [zumba()]},
     '/api/v1/gyms/g1/classes' => {'items': [zumba()]},
     '/api/v1/gyms/g1/classes/k1/roster' => {'class': zumba(), 'date': _todayIso(), 'cancelled': false, 'items': [
@@ -367,6 +371,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('امسح كود العضو'), findsOneWidget);
     expect(find.text('اشتراك جديد'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Hany Ramzy'), 200, scrollable: find.byType(Scrollable).last);
     expect(find.text('Hany Ramzy'), findsOneWidget); // latest entry
     expect(find.text('نظرة عامة'), findsNothing); // no revenue for the desk
 
@@ -613,5 +618,18 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('5100 ج.م'), findsOneWidget);
     expect(find.text('العضو بيفضل في المتوسط 4.2 شهر'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    // Cashier: tap items into the cart.
+    await t.ensureVisible(find.text('الكاشير والمخزون'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('الكاشير والمخزون'));
+    await t.pumpAndSettle();
+    expect(find.text('متاح 2'), findsOneWidget);
+    await t.tap(find.text('Water'));
+    await t.tap(find.text('Locker'));
+    await t.pumpAndSettle();
+    expect(find.text('بيع 30 ج.م'), findsOneWidget);
+    expect(find.text('متاح 1'), findsOneWidget);
   });
 }
