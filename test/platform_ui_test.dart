@@ -346,6 +346,7 @@ void main() {
     await t.scrollUntilVisible(find.text('كمّل كصاحب جيم'), 200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('كمّل كصاحب جيم'));
     await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('نسبة التجديد'), 200, scrollable: find.byType(Scrollable).last);
     expect(find.text('نسبة التجديد'), findsOneWidget);
     expect(find.text('71%'), findsOneWidget);
     expect(find.text('48 جوه'), findsOneWidget);
