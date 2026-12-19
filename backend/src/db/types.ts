@@ -1077,6 +1077,65 @@ export interface ContentReportsTable {
   reviewed_at: Date | null;
   created_at: Timestamp;
 }
+export interface GymStaffPayTable {
+  gym_id: string;
+  user_id: string;
+  monthly_salary: ColumnType<string, number | string | undefined, number | string>;
+  hourly_rate: ColumnType<string, number | string | undefined, number | string>;
+  pt_commission_pct: ColumnType<string, number | string | undefined, number | string>;
+  class_rate: ColumnType<string, number | string | undefined, number | string>;
+  updated_by: string | null;
+  updated_at: Timestamp;
+}
+export interface GymShiftsTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  user_id: string;
+  starts_at: Date | string;
+  ends_at: Date | string;
+  note: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymStaffAttendanceTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  user_id: string;
+  shift_id: string | null;
+  clock_in: Date | string;
+  clock_out: Date | string | null;
+  late_min: Generated<number>;
+  method: Generated<"app" | "manual">;
+  note: Generated<string>;
+  edited_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymPayrollAdjustmentsTable {
+  id: Generated<string>;
+  gym_id: string;
+  user_id: string;
+  month: string;
+  kind: "bonus" | "deduction" | "advance";
+  amount: Num;
+  note: Generated<string>;
+  expense_id: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+export interface GymPayrollPaymentsTable {
+  id: Generated<string>;
+  gym_id: string;
+  user_id: string;
+  month: string;
+  amount: Num;
+  breakdown: Json;
+  method: "cash" | "card" | "wallet" | "bank_transfer";
+  expense_id: string | null;
+  created_by: string | null;
+  created_at: Timestamp;
+}
 export interface DB {
   posts: PostsTable;
   post_likes: PostLikesTable;
@@ -1115,6 +1174,11 @@ export interface DB {
   gym_pt_packages: GymPtPackagesTable;
   gym_pt_subscriptions: GymPtSubscriptionsTable;
   gym_pt_sessions: GymPtSessionsTable;
+  gym_staff_pay: GymStaffPayTable;
+  gym_shifts: GymShiftsTable;
+  gym_staff_attendance: GymStaffAttendanceTable;
+  gym_payroll_adjustments: GymPayrollAdjustmentsTable;
+  gym_payroll_payments: GymPayrollPaymentsTable;
   check_ins: CheckInsTable;
   notifications: NotificationsTable;
   coach_profiles: CoachProfilesTable;

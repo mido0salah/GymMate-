@@ -25,7 +25,7 @@ const METHODS = ["cash", "card", "wallet", "bank_transfer", "online"] as const;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 // ----------------------------------------------------------- signed links
-const sig = (secret: string, payload: string) => createHmac("sha256", secret).update(payload).digest("base64url").slice(0, 22);
+export const sig = (secret: string, payload: string) => createHmac("sha256", secret).update(payload).digest("base64url").slice(0, 22);
 export const sigOk = (secret: string, payload: string, given: string) => {
   const a = Buffer.from(sig(secret, payload));
   const b = Buffer.from(given);
