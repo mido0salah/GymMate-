@@ -72,6 +72,11 @@ Object? route(String method, String path) {
     '/api/v1/me' => me,
     '/api/v1/me/programs' => {'items': [program]},
     '/api/v1/me/programs/p1' => program,
+    '/api/v1/me/workouts/last-sets' => {'items': [{'exerciseId': 'e1', 'date': '2026-12-10T17:00:00Z', 'sets': [{'reps': 12, 'weightKg': 60}, {'reps': 12, 'weightKg': 60}]}]},
+    '/api/v1/me/food-log' => {'date': '2026-12-14', 'waterMl': 750, 'totals': {'calories': 920, 'proteinG': 35.2, 'carbsG': 150, 'fatG': 19}, 'entries': [
+        {'id': 'f1', 'clientId': 'c1', 'date': '2026-12-14', 'meal': 'breakfast', 'name': 'فول', 'foodId': null, 'grams': 200, 'calories': 220, 'proteinG': 15.2, 'carbsG': 30, 'fatG': 4, 'source': 'list', 'createdAt': '2026-12-14T08:00:00Z'},
+        {'id': 'f2', 'clientId': 'c2', 'date': '2026-12-14', 'meal': 'lunch', 'name': 'كشري', 'foodId': null, 'grams': 350, 'calories': 700, 'proteinG': 20, 'carbsG': 120, 'fatG': 15, 'source': 'ai', 'createdAt': '2026-12-14T14:00:00Z'},
+      ]},
     '/api/v1/program-templates' => {'items': [{...program, 'id': 't1', 'source': 'template'}]},
     '/api/v1/me/workouts' => {'items': [{'id': 'w1', 'clientId': 'c', 'programId': 'p1', 'dayId': 'd1', 'gymId': null, 'startedAt': '2026-12-10T17:00:00Z', 'endedAt': '2026-12-10T18:00:00Z', 'perceivedEffort': null, 'notes': null, 'setCount': 12, 'volumeKg': 4200}], 'nextCursor': null},
     '/api/v1/me/progress/summary' => {
@@ -215,6 +220,21 @@ void main() {
 
     await t.tap(find.text('أكل').last);
     await t.pumpAndSettle();
+    expect(find.text('يومياتك النهارده'), findsOneWidget);
+    await t.tap(find.text('يومياتك النهارده'));
+    await t.pumpAndSettle();
+    expect(find.text('يوميات الأكل'), findsOneWidget);
+    expect(find.textContaining('920'), findsWidgets);
+    expect(find.text('كشري · 350 ج'), findsOneWidget);
+    expect(find.textContaining('المية: 750'), findsOneWidget);
+    await t.tap(find.text('سجّل أكل'));
+    await t.pumpAndSettle();
+    expect(find.text('اوصف أكلك'), findsOneWidget);
+    expect(find.text('بيض'), findsOneWidget);
+    await t.tapAt(const Offset(10, 10)); // close the sheet
+    await t.pumpAndSettle();
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
     expect(find.text('Cut 1800'), findsOneWidget); // the coach's meal plan
     expect(find.text('النهارده: 1 من 2 وجبات'), findsOneWidget);
     await t.tap(find.text('Cut 1800'));
@@ -277,6 +297,20 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(WorkoutScreen), findsOneWidget);
     expect(find.text('بالكاميرا'), findsOneWidget);
+    expect(find.text('آخر مرة: 12×60، 12×60'), findsOneWidget);
+    expect(find.textContaining('جرّب 62.5 كجم × 8'), findsOneWidget);
+    await t.tap(find.text('سجّل سِت'));
+    await t.pumpAndSettle();
+    expect(find.text('كل جنب: 20 + 1.25'), findsOneWidget);
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+    expect(find.text('راحة'), findsOneWidget);
+    expect(find.text('1:30'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('1:29'), findsOneWidget);
+    await t.tap(find.byTooltip('تخطي'));
+    await t.pump();
+    expect(find.text('راحة'), findsNothing);
   });
 
   testWidgets('first open asks for a role; each role opens its own home', (t) async {

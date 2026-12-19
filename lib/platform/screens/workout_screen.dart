@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/split.dart';
+import '../../core/services/progression.dart';
 import '../../features/workout/camera_tracker_screen.dart';
 import '../api/models.dart';
 import '../state.dart';
@@ -36,12 +38,87 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
   final List<_LoggedSet> _sets = [];
   bool _saving = false;
 
+  /// Working sets from the last workout with each exercise.
+  Map<String, List<PastSet>> _last = {};
+
+  // Rest timer between sets.
+  Timer? _ticker;
+  int _restLeft = 0;
+  int _restTotal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLast();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadLast() async {
+    final ids = {for (final e in widget.day.exercises) e.exerciseId}.toList();
+    if (ids.isEmpty) return;
+    try {
+      final res = await ref.read(apiProvider).get('/me/workouts/last-sets', query: {'exerciseIds': ids.join(',')});
+      final out = <String, List<PastSet>>{};
+      for (final i in (res as Map<String, dynamic>)['items'] as List) {
+        final m = i as Map<String, dynamic>;
+        out[m['exerciseId'] as String] = [
+          for (final x in m['sets'] as List)
+            if ((x as Map<String, dynamic>)['reps'] != null) PastSet(reps: x['reps'] as int, weightKg: (x['weightKg'] as num?)?.toDouble()),
+        ];
+      }
+      if (mounted) setState(() => _last = out);
+    } catch (_) {
+      // Offline: the workout still works without "last time".
+    }
+  }
+
+  Suggestion _suggest(ProgramExercise pe) =>
+      suggestNext(last: _last[pe.exerciseId] ?? const [], repsMin: pe.repsMin, repsMax: pe.repsMax, programWeightKg: pe.weightKg);
+
+  void _startRest(int seconds) {
+    _ticker?.cancel();
+    if (seconds <= 0) return;
+    setState(() {
+      _restLeft = seconds;
+      _restTotal = seconds;
+    });
+    _ticker = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => _restLeft--);
+      if (_restLeft <= 0) {
+        t.cancel();
+        HapticFeedback.heavyImpact();
+        SystemSound.play(SystemSoundType.alert);
+      }
+    });
+  }
+
+  void _addRest(int delta) {
+    if (_ticker == null || !_ticker!.isActive) return;
+    setState(() {
+      _restLeft = (_restLeft + delta).clamp(0, 900);
+      if (_restLeft > _restTotal) _restTotal = _restLeft;
+    });
+  }
+
+  void _stopRest() {
+    _ticker?.cancel();
+    setState(() => _restLeft = 0);
+  }
+
   Future<void> _logSet(ProgramExercise pe, {TrackerResult? ai}) async {
     final lang = ref.read(langProvider);
     final last = _sets.where((x) => x.exerciseId == pe.exerciseId).lastOrNull;
-    final repsCtl = TextEditingController(text: ai?.reps.toString() ?? '');
-    final weightCtl = TextEditingController(text: fmtKg(last?.weightKg ?? pe.weightKg ?? 0).replaceAll(RegExp(r'^0$'), ''));
+    final suggestion = _suggest(pe);
+    final repsCtl = TextEditingController(text: ai?.reps.toString() ?? (last == null ? '${suggestion.reps}' : ''));
+    final weightCtl = TextEditingController(text: fmtKg(last?.weightKg ?? suggestion.weightKg ?? pe.weightKg ?? 0).replaceAll(RegExp(r'^0$'), ''));
     var warmup = false;
+    var bar = 20.0;
     final result = await showDialog<_LoggedSet>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -59,6 +136,13 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
               controller: weightCtl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(labelText: tr(lang, 'الوزن (كجم) · فاضي لو وزن جسم', 'Weight (kg) · empty for bodyweight')),
+              onChanged: (_) => setLocal(() {}),
+            ),
+            _PlatesHint(
+              lang: lang,
+              weightKg: double.tryParse(weightCtl.text.replaceAll(',', '.')),
+              barKg: bar,
+              onBar: (b) => setLocal(() => bar = b),
             ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -84,7 +168,10 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
     );
     repsCtl.dispose();
     weightCtl.dispose();
-    if (result != null) setState(() => _sets.add(result));
+    if (result != null) {
+      setState(() => _sets.add(result));
+      if (!result.isWarmup) _startRest(pe.restSeconds ?? 90);
+    }
   }
 
   Future<void> _camera(ProgramExercise pe) async {
@@ -227,14 +314,71 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         floatingActionButton: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: FilledButton.icon(
-            onPressed: _saving ? null : _finish,
-            icon: const Icon(Icons.check),
-            label: Text(tr(lang, 'خلّصت التمرين', 'Finish workout')),
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (_restLeft > 0) _restBar(lang),
+            FilledButton.icon(
+              onPressed: _saving ? null : _finish,
+              icon: const Icon(Icons.check),
+              label: Text(tr(lang, 'خلّصت التمرين', 'Finish workout')),
+            ),
+          ]),
         ),
       ),
     );
+  }
+
+  Widget _restBar(String lang) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            const Icon(Icons.timer_outlined),
+            const SizedBox(width: 8),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(tr(lang, 'راحة', 'Rest'), style: Theme.of(context).textTheme.labelMedium),
+              Text(fmtClock(_restLeft), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+            ]),
+            const Spacer(),
+            IconButton(tooltip: tr(lang, '15 ثانية أقل', '15 s less'), visualDensity: VisualDensity.compact, onPressed: () => _addRest(-15), icon: const Icon(Icons.remove)),
+            IconButton(tooltip: tr(lang, '15 ثانية زيادة', '15 s more'), visualDensity: VisualDensity.compact, onPressed: () => _addRest(15), icon: const Icon(Icons.add)),
+            IconButton(tooltip: tr(lang, 'تخطي', 'Skip'), visualDensity: VisualDensity.compact, onPressed: _stopRest, icon: const Icon(Icons.skip_next)),
+          ]),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(value: _restTotal == 0 ? 0 : _restLeft / _restTotal),
+        ]),
+      ),
+    );
+  }
+
+  List<Widget> _history(ProgramExercise pe, String lang) {
+    final last = _last[pe.exerciseId];
+    final s = _suggest(pe);
+    final small = Theme.of(context).textTheme.bodySmall;
+    String setText(PastSet x) => x.weightKg == null ? '${x.reps}' : '${x.reps}×${fmtKg(x.weightKg!)}';
+    final reason = switch (s.reason) {
+      SuggestionReason.addWeight => tr(lang, 'كمّلت كل العدّات، زوّد الوزن', 'You hit every rep, go heavier'),
+      SuggestionReason.addReps => tr(lang, 'نفس الوزن وعدّة زيادة', 'Same weight, one more rep'),
+      SuggestionReason.repeat => tr(lang, 'ثبّت الوزن لحد ما تكمّل العدّات', 'Keep the weight until you hit the reps'),
+      SuggestionReason.firstTime => tr(lang, 'أول مرة، ابدأ براحتك', 'First time, start comfortable'),
+    };
+    return [
+      if (last != null && last.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text('${tr(lang, 'آخر مرة', 'Last time')}: ${last.map(setText).join('، ')}', style: small),
+        ),
+      if (last != null && last.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(
+            '💡 ${tr(lang, 'جرّب', 'Try')} ${s.weightKg == null ? '' : '${fmtKg(s.weightKg!)} ${tr(lang, 'كجم', 'kg')} × '}${s.reps} · $reason',
+            style: small?.copyWith(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+          ),
+        ),
+    ];
   }
 
   Widget _card(ProgramExercise pe, String lang) {
@@ -250,6 +394,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
               Expanded(child: Text(pe.name(lang), style: Theme.of(context).textTheme.titleMedium)),
               Text('$working/${pe.sets} · ${pe.repsLabel}${pe.weightKg != null ? ' · ${fmtKg(pe.weightKg!)} kg' : ''}'),
             ]),
+            ..._history(pe, lang),
             for (var i = 0; i < done.length; i++)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -284,6 +429,47 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen> {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// Plates for each side of the bar for the weight being typed.
+class _PlatesHint extends StatelessWidget {
+  const _PlatesHint({required this.lang, required this.weightKg, required this.barKg, required this.onBar});
+  final String lang;
+  final double? weightKg;
+  final double barKg;
+  final ValueChanged<double> onBar;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = weightKg;
+    if (w == null || w < 20) return const SizedBox(height: 8);
+    final plates = platesPerSide(w, barKg: barKg);
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(children: [
+        const Icon(Icons.fitness_center, size: 16),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            plates == null
+                ? tr(lang, 'الوزن ده مش بيتعمل بالطارات العادية', "Can't make this with standard plates")
+                : plates.isEmpty
+                    ? tr(lang, 'البار لوحده', 'Just the bar')
+                    : '${tr(lang, 'كل جنب', 'Each side')}: ${plates.map(fmtPlate).join(' + ')}',
+            style: small,
+          ),
+        ),
+        PopupMenuButton<double>(
+          tooltip: tr(lang, 'وزن البار', 'Bar weight'),
+          initialValue: barKg,
+          onSelected: onBar,
+          itemBuilder: (_) => [for (final b in const [20.0, 15.0, 10.0]) PopupMenuItem(value: b, child: Text('${tr(lang, 'بار', 'Bar')} ${fmtKg(b)} ${tr(lang, 'كجم', 'kg')}'))],
+          child: Text('${tr(lang, 'بار', 'Bar')} ${fmtKg(barKg)}', style: small?.copyWith(decoration: TextDecoration.underline)),
+        ),
+      ]),
     );
   }
 }

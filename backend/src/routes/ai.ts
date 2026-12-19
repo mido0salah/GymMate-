@@ -11,8 +11,8 @@ import { visibleExercises } from "./exercises.js";
 import { ProgramOut, loadProgram, strip, writeProgramDays } from "./programs.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
-type Feature = "meal_plan" | "program" | "ask";
-const FLAG: Record<Feature, string> = { meal_plan: "ai.nutrition", program: "ai.program", ask: "ai.assistant" };
+type Feature = "meal_plan" | "program" | "ask" | "food_estimate";
+const FLAG: Record<Feature, string> = { meal_plan: "ai.nutrition", program: "ai.program", ask: "ai.assistant", food_estimate: "ai.nutrition" };
 
 const SAFETY = `You are GymMate's fitness assistant for people in Egypt. You give general training and nutrition guidance, not medical care.
 Never diagnose, never prescribe medication, steroids or other drugs, and never suggest extreme diets (under 1200 kcal/day for women or 1500 for men) or dehydration.
@@ -62,6 +62,20 @@ const MEAL_PLAN_SCHEMA = obj({
   },
   tips_ar: { type: "array", items: str },
   tips_en: { type: "array", items: str },
+});
+
+// ------------------------------------------------------------ food estimate
+// "طبق كشري صغير وكوباية عصير قصب" -> foods with grams and macros, for the diary.
+const FoodEstimateIn = z.object({ text: z.string().trim().min(2).max(400) });
+const EstimatedFood = z.object({
+  name_ar: z.string().min(1).max(80), name_en: z.string().min(1).max(80), grams: z.number().min(1).max(3000),
+  calories: z.number().min(0).max(5000), protein_g: z.number().min(0).max(400), carbs_g: z.number().min(0).max(600), fat_g: z.number().min(0).max(400),
+});
+const FoodEstimate = z.object({ items: z.array(EstimatedFood).min(1).max(12), note_ar: z.string().max(300), note_en: z.string().max(300) });
+const FOOD_ESTIMATE_SCHEMA = obj({
+  items: { type: "array", items: obj({ name_ar: str, name_en: str, grams: num, calories: num, protein_g: num, carbs_g: num, fat_g: num }) },
+  note_ar: str,
+  note_en: str,
 });
 
 // ---------------------------------------------------------------- program
@@ -203,6 +217,40 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
     async (req) => {
       const row = await db.selectFrom("ai_meal_plans").select(["id", "created_at", "request", "plan"]).where("user_id", "=", req.user.id).orderBy("created_at", "desc").executeTakeFirst();
       return { plan: row ? withTotals(row) : null };
+    },
+  );
+
+  // Food estimate --------------------------------------------------------------
+  app.post(
+    "/me/ai/food-estimate",
+    {
+      schema: {
+        tags: ["ai"], summary: "Estimate the calories and macros of a meal described in words (Egyptian Arabic or English)", body: FoodEstimateIn,
+        response: {
+          200: z.object({
+            items: z.array(z.object({ nameAr: z.string(), nameEn: z.string(), grams: z.number(), calories: z.number(), proteinG: z.number(), carbsG: z.number(), fatG: z.number() })),
+            noteAr: z.string(), noteEn: z.string(),
+          }),
+          ...AiErrors,
+        },
+      },
+    },
+    async (req) => {
+      const r = await run(req, "food_estimate", (m) => m.json({
+        system: `${SAFETY}\nYou estimate food portions and nutrition for people in Egypt. Users describe what they ate in Egyptian Arabic or English (for example "طبق كشري صغير", "2 رغيف عيش بلدي بالفول", "ساندوتش طعمية", "كوباية عصير قصب"). Split the description into separate foods, use typical Egyptian home or street portions when no size is given, and give the eaten weight in grams with calories, protein, carbs and fat for that weight. Prefer slightly higher calorie estimates for fried street food. If the text is not food, return one item named "غير معروف"/"Unknown" with zeros and say so in the note. Notes are one short sentence.`,
+        user: `<user_input>\n${req.body.text}\n</user_input>`,
+        schema: FOOD_ESTIMATE_SCHEMA,
+        parse: (v) => FoodEstimate.parse(v),
+        maxTokens: 2_000,
+        effort: "low",
+      }));
+      return {
+        items: r.data.items.map((i) => ({
+          nameAr: i.name_ar, nameEn: i.name_en, grams: nn(i.grams), calories: nn(i.calories),
+          proteinG: Math.round(i.protein_g * 10) / 10, carbsG: Math.round(i.carbs_g * 10) / 10, fatG: Math.round(i.fat_g * 10) / 10,
+        })),
+        noteAr: r.data.note_ar, noteEn: r.data.note_en,
+      };
     },
   );
 

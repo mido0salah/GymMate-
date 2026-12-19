@@ -853,7 +853,7 @@ export interface PayoutsTable {
 export interface AiRequestsTable {
   id: Generated<string>;
   user_id: string | null;
-  feature: "meal_plan" | "program" | "ask";
+  feature: "meal_plan" | "program" | "ask" | "food_estimate";
   model: string | null;
   status: "ok" | "refused" | "invalid" | "error" | "limited";
   input_tokens: Generated<number>;
@@ -990,6 +990,30 @@ export interface ContentReportsTable {
   reviewed_at: Date | null;
   created_at: Timestamp;
 }
+export interface FoodLogsTable {
+  id: Generated<string>;
+  user_id: string;
+  client_id: string;
+  logged_on: DateStr;
+  meal: "breakfast" | "lunch" | "dinner" | "snack";
+  name: string;
+  food_id: string | null;
+  grams: ColumnType<string | null, number | null | undefined, number | null>;
+  calories: ColumnType<string, number, number>;
+  protein_g: ColumnType<string, number | undefined, number>;
+  carbs_g: ColumnType<string, number | undefined, number>;
+  fat_g: ColumnType<string, number | undefined, number>;
+  source: Generated<"list" | "ai" | "manual">;
+  created_at: Timestamp;
+}
+
+export interface WaterLogsTable {
+  user_id: string;
+  logged_on: DateStr;
+  ml: number;
+  updated_at: Timestamp;
+}
+
 export interface DB {
   posts: PostsTable;
   post_likes: PostLikesTable;
@@ -1054,6 +1078,8 @@ export interface DB {
   personal_records: PersonalRecordsTable;
   current_personal_records: PersonalRecordsTable;
   measurements: MeasurementsTable;
+  food_logs: FoodLogsTable;
+  water_logs: WaterLogsTable;
   progress_photos: ProgressPhotosTable;
   users: UsersTable;
   profiles: ProfilesTable;
