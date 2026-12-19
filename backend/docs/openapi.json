@@ -4598,6 +4598,341 @@
         }
       }
     },
+    "/api/v1/admin/metrics": {
+      "get": {
+        "summary": "Platform numbers: people, activity, gyms, coaches and money (last 30 days)",
+        "tags": [
+          "admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "users": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "number"
+                        },
+                        "new7d": {
+                          "type": "number"
+                        },
+                        "new30d": {
+                          "type": "number"
+                        },
+                        "active7d": {
+                          "type": "number"
+                        },
+                        "active30d": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "new7d",
+                        "new30d",
+                        "active7d",
+                        "active30d"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "activity30d": {
+                      "type": "object",
+                      "properties": {
+                        "workouts": {
+                          "type": "number"
+                        },
+                        "checkIns": {
+                          "type": "number"
+                        },
+                        "foodLogs": {
+                          "type": "number"
+                        },
+                        "aiRequests": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "workouts",
+                        "checkIns",
+                        "foodLogs",
+                        "aiRequests"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "gyms": {
+                      "type": "object",
+                      "properties": {
+                        "active": {
+                          "type": "number"
+                        },
+                        "verified": {
+                          "type": "number"
+                        },
+                        "pendingVerification": {
+                          "type": "number"
+                        },
+                        "linkedMembers": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "active",
+                        "verified",
+                        "pendingVerification",
+                        "linkedMembers"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "coaches": {
+                      "type": "object",
+                      "properties": {
+                        "published": {
+                          "type": "number"
+                        },
+                        "activeClients": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "published",
+                        "activeClients"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "money30d": {
+                      "type": "object",
+                      "properties": {
+                        "gmv": {
+                          "type": "number"
+                        },
+                        "commission": {
+                          "type": "number"
+                        },
+                        "coachSales": {
+                          "type": "number"
+                        },
+                        "gymSales": {
+                          "type": "number"
+                        },
+                        "shopSales": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "gmv",
+                        "commission",
+                        "coachSales",
+                        "gymSales",
+                        "shopSales"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "signupsByDay": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "users": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "users"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "users",
+                    "activity30d",
+                    "gyms",
+                    "coaches",
+                    "money30d",
+                    "signupsByDay"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "summary": "Search accounts by email or phone",

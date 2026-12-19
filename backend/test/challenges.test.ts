@@ -105,3 +105,19 @@ describe("gym challenges", () => {
     expect(items[0].top[0]).toMatchObject({ userId: mona.id, score: 1 });
   });
 });
+
+describe("admin metrics", () => {
+  it("only platform staff see platform numbers", async () => {
+    expect((await call("GET", "/api/v1/admin/metrics", owner)).statusCode).toBe(403);
+    await db.insertInto("user_roles").values({ user_id: stranger.id, role_code: "support_admin" }).execute();
+    const r = await call("GET", "/api/v1/admin/metrics", stranger);
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b.users.total).toBeGreaterThanOrEqual(5);
+    expect(b.users.active7d).toBeGreaterThanOrEqual(2); // mona and omar trained
+    expect(b.activity30d.checkIns).toBe(1);
+    expect(b.gyms.active).toBe(1);
+    expect(b.coaches.activeClients).toBe(2);
+    expect(b.signupsByDay).toHaveLength(14);
+  });
+});

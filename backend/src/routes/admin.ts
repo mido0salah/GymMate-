@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Db } from "../db/database.js";
@@ -128,6 +129,79 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
         await audit(tx, req.auditCtx, { action: "feature_flag.set", entityType: "feature_flag", entityId: key, before, after: req.body });
       });
       return (await loadFlag(key))!;
+    },
+  );
+
+  // --------------------------------------------------------------- metrics
+  app.get(
+    "/admin/metrics",
+    {
+      schema: {
+        tags: ["admin"], summary: "Platform numbers: people, activity, gyms, coaches and money (last 30 days)",
+        response: {
+          200: z.object({
+            users: z.object({ total: z.number(), new7d: z.number(), new30d: z.number(), active7d: z.number(), active30d: z.number() }),
+            activity30d: z.object({ workouts: z.number(), checkIns: z.number(), foodLogs: z.number(), aiRequests: z.number() }),
+            gyms: z.object({ active: z.number(), verified: z.number(), pendingVerification: z.number(), linkedMembers: z.number() }),
+            coaches: z.object({ published: z.number(), activeClients: z.number() }),
+            money30d: z.object({ gmv: z.number(), commission: z.number(), coachSales: z.number(), gymSales: z.number(), shopSales: z.number() }),
+            signupsByDay: z.array(z.object({ date: z.string(), users: z.number() })),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    async (req) => {
+      if (!req.authz.canPlatform("platform.support")) throw forbidden();
+      const one = async <T extends Record<string, unknown>>(q: ReturnType<typeof sql<T>>) => (await q.execute(db)).rows[0]!;
+      const n = (v: unknown) => Number(v ?? 0);
+      const u = await one(sql<Record<string, string>>`
+        select count(*) filter (where status <> 'deleted') as total,
+               count(*) filter (where status <> 'deleted' and created_at > now() - interval '7 days') as n7,
+               count(*) filter (where status <> 'deleted' and created_at > now() - interval '30 days') as n30
+        from users`);
+      // Active = logged a workout, a gym visit or food.
+      const active = await one(sql<Record<string, string>>`
+        with a as (
+          select user_id, started_at as at from workout_sessions where started_at > now() - interval '30 days'
+          union all select gm.user_id, c.created_at from check_ins c join gym_members gm on gm.id = c.member_id
+            where c.result = 'ok' and gm.user_id is not null and c.created_at > now() - interval '30 days'
+          union all select user_id, created_at from food_logs where created_at > now() - interval '30 days'
+        )
+        select count(distinct user_id) filter (where at > now() - interval '7 days') as a7, count(distinct user_id) as a30 from a`);
+      const act = await one(sql<Record<string, string>>`
+        select (select count(*) from workout_sessions where started_at > now() - interval '30 days') as w,
+               (select count(*) from check_ins where result = 'ok' and created_at > now() - interval '30 days') as c,
+               (select count(*) from food_logs where created_at > now() - interval '30 days') as f,
+               (select count(*) from ai_requests where status = 'ok' and created_at > now() - interval '30 days') as ai`);
+      const g = await one(sql<Record<string, string>>`
+        select count(*) filter (where status = 'active') as active,
+               count(*) filter (where status = 'active' and verification_status = 'verified') as verified,
+               count(*) filter (where status = 'active' and verification_status = 'pending') as pending,
+               (select count(*) from gym_members where status = 'active' and user_id is not null) as linked
+        from gyms`);
+      const c = await one(sql<Record<string, string>>`
+        select (select count(*) from coach_profiles where status = 'published') as published,
+               (select count(*) from coach_clients where status = 'active') as clients`);
+      const m = await one(sql<Record<string, string>>`
+        select coalesce(sum(amount), 0) as gmv, coalesce(sum(commission_amount), 0) as commission,
+               coalesce(sum(amount) filter (where kind = 'coach_package'), 0) as coach,
+               coalesce(sum(amount) filter (where kind = 'gym_plan'), 0) as gym
+        from orders where status = 'paid' and paid_at > now() - interval '30 days'`);
+      const shop = await one(sql<Record<string, string>>`
+        select coalesce(sum(items_total), 0) as shop from shop_orders where status in ('paid', 'preparing', 'shipped', 'delivered') and created_at > now() - interval '30 days'`);
+      const days = await sql<{ d: string; n: string }>`
+        select to_char(d, 'YYYY-MM-DD') as d, (select count(*) from users u where (u.created_at at time zone 'Africa/Cairo')::date = d) as n
+        from generate_series((now() at time zone 'Africa/Cairo')::date - 13, (now() at time zone 'Africa/Cairo')::date, interval '1 day') as d
+        order by d`.execute(db);
+      return {
+        users: { total: n(u.total), new7d: n(u.n7), new30d: n(u.n30), active7d: n(active.a7), active30d: n(active.a30) },
+        activity30d: { workouts: n(act.w), checkIns: n(act.c), foodLogs: n(act.f), aiRequests: n(act.ai) },
+        gyms: { active: n(g.active), verified: n(g.verified), pendingVerification: n(g.pending), linkedMembers: n(g.linked) },
+        coaches: { published: n(c.published), activeClients: n(c.clients) },
+        money30d: { gmv: n(m.gmv), commission: n(m.commission), coachSales: n(m.coach), gymSales: n(m.gym), shopSales: n(shop.shop) },
+        signupsByDay: days.rows.map((r) => ({ date: r.d, users: n(r.n) })),
+      };
     },
   );
 
