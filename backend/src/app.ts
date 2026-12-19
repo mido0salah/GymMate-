@@ -37,6 +37,9 @@ import { adminRoutes } from "./routes/admin.js";
 import { exerciseRoutes } from "./routes/exercises.js";
 import { programRoutes } from "./routes/programs.js";
 import { workoutRoutes } from "./routes/workouts.js";
+import { foodLogRoutes } from "./routes/food-log.js";
+import { challengeRoutes } from "./routes/challenges.js";
+import { reportRoutes } from "./routes/report.js";
 import { progressRoutes } from "./routes/progress.js";
 import { photoRoutes } from "./routes/photos.js";
 import { coachRoutes } from "./routes/coach.js";
@@ -241,6 +244,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(paymentRoutes, payments);
       await v1.register(shopRoutes, payments);
       await v1.register(communityRoutes, { db });
+      await v1.register(challengeRoutes, { db });
       await v1.register(discoverRoutes, { db });
       if (config.DEV_LOGIN && config.SUPABASE_JWT_SECRET) await v1.register(devRoutes, { db, secret: config.SUPABASE_JWT_SECRET });
       // The member's own data under /me, and the same read endpoints for
@@ -251,6 +255,8 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
             await s.register(scope);
             await s.register(workoutRoutes, { db });
             await s.register(progressRoutes, { db });
+            await s.register(foodLogRoutes, { db });
+            await s.register(reportRoutes, { db });
             await s.register(photoRoutes, { db, storage });
             await s.register(formSessionRoutes, { db });
           },

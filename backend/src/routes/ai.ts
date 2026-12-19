@@ -4,15 +4,15 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyRequest } from "fastify";
 import type { Db } from "../db/database.js";
 import { AiInvalidOutput, AiRefused, type AiModel, type JsonResult } from "../ai/model.js";
-import { ApiError, badRequest, forbidden } from "../lib/errors.js";
+import { ApiError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { evaluateFlags } from "../lib/flags.js";
 import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import { visibleExercises } from "./exercises.js";
 import { ProgramOut, loadProgram, strip, writeProgramDays } from "./programs.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
-type Feature = "meal_plan" | "program" | "ask";
-const FLAG: Record<Feature, string> = { meal_plan: "ai.nutrition", program: "ai.program", ask: "ai.assistant" };
+type Feature = "meal_plan" | "program" | "ask" | "food_estimate";
+const FLAG: Record<Feature, string> = { meal_plan: "ai.nutrition", program: "ai.program", ask: "ai.assistant", food_estimate: "ai.nutrition" };
 
 const SAFETY = `You are GymMate's fitness assistant for people in Egypt. You give general training and nutrition guidance, not medical care.
 Never diagnose, never prescribe medication, steroids or other drugs, and never suggest extreme diets (under 1200 kcal/day for women or 1500 for men) or dehydration.
@@ -62,6 +62,20 @@ const MEAL_PLAN_SCHEMA = obj({
   },
   tips_ar: { type: "array", items: str },
   tips_en: { type: "array", items: str },
+});
+
+// ------------------------------------------------------------ food estimate
+// "طبق كشري صغير وكوباية عصير قصب" -> foods with grams and macros, for the diary.
+const FoodEstimateIn = z.object({ text: z.string().trim().min(2).max(400) });
+const EstimatedFood = z.object({
+  name_ar: z.string().min(1).max(80), name_en: z.string().min(1).max(80), grams: z.number().min(1).max(3000),
+  calories: z.number().min(0).max(5000), protein_g: z.number().min(0).max(400), carbs_g: z.number().min(0).max(600), fat_g: z.number().min(0).max(400),
+});
+const FoodEstimate = z.object({ items: z.array(EstimatedFood).min(1).max(12), note_ar: z.string().max(300), note_en: z.string().max(300) });
+const FOOD_ESTIMATE_SCHEMA = obj({
+  items: { type: "array", items: obj({ name_ar: str, name_en: str, grams: num, calories: num, protein_g: num, carbs_g: num, fat_g: num }) },
+  note_ar: str,
+  note_en: str,
 });
 
 // ---------------------------------------------------------------- program
@@ -206,6 +220,111 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
     },
   );
 
+  // Food estimate --------------------------------------------------------------
+  app.post(
+    "/me/ai/food-estimate",
+    {
+      schema: {
+        tags: ["ai"], summary: "Estimate the calories and macros of a meal described in words (Egyptian Arabic or English)", body: FoodEstimateIn,
+        response: {
+          200: z.object({
+            items: z.array(z.object({ nameAr: z.string(), nameEn: z.string(), grams: z.number(), calories: z.number(), proteinG: z.number(), carbsG: z.number(), fatG: z.number() })),
+            noteAr: z.string(), noteEn: z.string(),
+          }),
+          ...AiErrors,
+        },
+      },
+    },
+    async (req) => {
+      const r = await run(req, "food_estimate", (m) => m.json({
+        system: `${SAFETY}\nYou estimate food portions and nutrition for people in Egypt. Users describe what they ate in Egyptian Arabic or English (for example "طبق كشري صغير", "2 رغيف عيش بلدي بالفول", "ساندوتش طعمية", "كوباية عصير قصب"). Split the description into separate foods, use typical Egyptian home or street portions when no size is given, and give the eaten weight in grams with calories, protein, carbs and fat for that weight. Prefer slightly higher calorie estimates for fried street food. If the text is not food, return one item named "غير معروف"/"Unknown" with zeros and say so in the note. Notes are one short sentence.`,
+        user: `<user_input>\n${req.body.text}\n</user_input>`,
+        schema: FOOD_ESTIMATE_SCHEMA,
+        parse: (v) => FoodEstimate.parse(v),
+        maxTokens: 2_000,
+        effort: "low",
+      }));
+      return {
+        items: r.data.items.map((i) => ({
+          nameAr: i.name_ar, nameEn: i.name_en, grams: nn(i.grams), calories: nn(i.calories),
+          proteinG: Math.round(i.protein_g * 10) / 10, carbsG: Math.round(i.carbs_g * 10) / 10, fatG: Math.round(i.fat_g * 10) / 10,
+        })),
+        noteAr: r.data.note_ar, noteEn: r.data.note_en,
+      };
+    },
+  );
+
+  /** Asks the model for a program for [profileUserId] from the exercises [catalogUserId] can use. */
+  const generateProgram = async (req: FastifyRequest, b: z.infer<typeof ProgramReq>, profileUserId: string, catalogUserId: string) => {
+    const catalog = await visibleExercises(db, catalogUserId).select(["id", "slug", "name_en", "primary_muscle", "equipment", "mechanic"])
+      .where("equipment", "in", b.equipment).orderBy("primary_muscle").orderBy("slug").execute();
+    if (catalog.length < 4) throw badRequest("Not enough exercises for that equipment. Add bodyweight or dumbbells.");
+    const bySlug = new Map(catalog.map((e) => [e.slug, e]));
+    const who = await profileLine(profileUserId);
+    const r = await run(req, "program", (m) => m.json({
+      system: `${SAFETY}\nYou design gym programs. Use ONLY exercises from the catalog, by their exact slug. Fit each session in the time given (about 2-3 minutes per working set including rest). Balance muscle groups across the week, put compound lifts first, and keep beginners on simple movements with 2-3 sets.`,
+      user: `<user_input>\nProfile: ${who}\nGoal: ${b.goal}. Level: ${b.level}. Days per week: ${b.daysPerWeek}. Minutes per session: ${b.minutesPerSession}.\nNotes: ${b.notes || "none"}\n</user_input>\nCatalog (slug | name | muscle | equipment | type):\n${catalog.map((e) => `${e.slug} | ${e.name_en} | ${e.primary_muscle} | ${e.equipment} | ${e.mechanic}`).join("\n")}\nReturn ${b.daysPerWeek} training days, short Arabic (Egyptian) and English titles, and a two-sentence explanation in each language.`,
+      schema: PROGRAM_SCHEMA,
+      parse: (v) => {
+        const p = AiProgram.parse(v);
+        const days = p.days.map((d) => ({ ...d, exercises: d.exercises.filter((e) => bySlug.has(e.slug)) })).filter((d) => d.exercises.length > 0);
+        if (days.length === 0) throw new Error("no known exercises");
+        return { ...p, days };
+      },
+      maxTokens: 8_000,
+      effort: "medium",
+    }));
+    const p = r.data;
+    const days = p.days.map((d) => ({
+      titleEn: d.title_en.slice(0, 60), titleAr: d.title_ar.slice(0, 60),
+      exercises: d.exercises.map((e) => {
+        const lo = clamp(e.reps_min, 1, 50);
+        return { exerciseId: bySlug.get(e.slug)!.id, sets: clamp(e.sets, 1, 8), repsMin: lo, repsMax: Math.max(lo, clamp(e.reps_max, 1, 50)), weightKg: null, restSeconds: clamp(e.rest_seconds, 30, 300), notes: e.notes.slice(0, 200) };
+      }),
+    }));
+    return { p, days };
+  };
+
+  app.post(
+    "/me/ai/food-photo",
+    {
+      bodyLimit: 4_000_000,
+      schema: {
+        tags: ["ai"], summary: "Estimate the foods, portions and macros in a meal photo",
+        body: z.object({
+          mediaType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+          imageBase64: z.string().min(100).max(3_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/, "Not base64"),
+          note: z.string().trim().max(200).default(""),
+        }),
+        response: {
+          200: z.object({
+            items: z.array(z.object({ nameAr: z.string(), nameEn: z.string(), grams: z.number(), calories: z.number(), proteinG: z.number(), carbsG: z.number(), fatG: z.number() })),
+            noteAr: z.string(), noteEn: z.string(),
+          }),
+          ...AiErrors,
+        },
+      },
+    },
+    async (req) => {
+      const r = await run(req, "food_estimate", (m) => m.json({
+        system: `${SAFETY}\nYou estimate food portions and nutrition from a photo of a meal, for people in Egypt. Recognise Egyptian dishes (koshari, ful, ta'meya, molokheya, mahshi, fatta, hawawshi, feteer, liver sandwiches, grilled chicken, rice, baladi bread, salads, desserts). List each visible food separately with the eaten weight in grams (judge size from plates, bread and hands) and calories, protein, carbs and fat for that weight. Include oil and sauces you can see. If the photo isn't food, return one item named "غير معروف"/"Unknown" with zeros and say so in the note. Notes are one short sentence.`,
+        user: `<user_input>\nWhat the person added: ${req.body.note || "nothing"}\n</user_input>\nEstimate this meal.`,
+        image: { mediaType: req.body.mediaType, data: req.body.imageBase64 },
+        schema: FOOD_ESTIMATE_SCHEMA,
+        parse: (v) => FoodEstimate.parse(v),
+        maxTokens: 2_000,
+        effort: "low",
+      }));
+      return {
+        items: r.data.items.map((i) => ({
+          nameAr: i.name_ar, nameEn: i.name_en, grams: nn(i.grams), calories: nn(i.calories),
+          proteinG: Math.round(i.protein_g * 10) / 10, carbsG: Math.round(i.carbs_g * 10) / 10, fatG: Math.round(i.fat_g * 10) / 10,
+        })),
+        noteAr: r.data.note_ar, noteEn: r.data.note_en,
+      };
+    },
+  );
+
   // Program ------------------------------------------------------------------
   app.post(
     "/me/ai/program",
@@ -214,39 +333,41 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
     },
     async (req, reply) => {
       const b = req.body;
-      const catalog = await visibleExercises(db, req.user.id).select(["id", "slug", "name_en", "primary_muscle", "equipment", "mechanic"])
-        .where("equipment", "in", b.equipment).orderBy("primary_muscle").orderBy("slug").execute();
-      if (catalog.length < 4) throw badRequest("Not enough exercises for that equipment. Add bodyweight or dumbbells.");
-      const bySlug = new Map(catalog.map((e) => [e.slug, e]));
-      const who = await profileLine(req.user.id);
-      const r = await run(req, "program", (m) => m.json({
-        system: `${SAFETY}\nYou design gym programs. Use ONLY exercises from the catalog, by their exact slug. Fit each session in the time given (about 2-3 minutes per working set including rest). Balance muscle groups across the week, put compound lifts first, and keep beginners on simple movements with 2-3 sets.`,
-        user: `<user_input>\nProfile: ${who}\nGoal: ${b.goal}. Level: ${b.level}. Days per week: ${b.daysPerWeek}. Minutes per session: ${b.minutesPerSession}.\nNotes: ${b.notes || "none"}\n</user_input>\nCatalog (slug | name | muscle | equipment | type):\n${catalog.map((e) => `${e.slug} | ${e.name_en} | ${e.primary_muscle} | ${e.equipment} | ${e.mechanic}`).join("\n")}\nReturn ${b.daysPerWeek} training days, short Arabic (Egyptian) and English titles, and a two-sentence explanation in each language.`,
-        schema: PROGRAM_SCHEMA,
-        parse: (v) => {
-          const p = AiProgram.parse(v);
-          const days = p.days.map((d) => ({ ...d, exercises: d.exercises.filter((e) => bySlug.has(e.slug)) })).filter((d) => d.exercises.length > 0);
-          if (days.length === 0) throw new Error("no known exercises");
-          return { ...p, days };
-        },
-        maxTokens: 8_000,
-        effort: "medium",
-      }));
-      const p = r.data;
+      const { p, days } = await generateProgram(req, b, req.user.id, req.user.id);
       const id = await db.transaction().execute(async (tx) => {
         const prog = await tx.insertInto("workout_programs").values({
           owner_user_id: req.user.id, created_by: req.user.id, source: "ai", title_en: p.title_en.slice(0, 80), title_ar: p.title_ar.slice(0, 80), level: b.level, goal: b.goal, template_id: null,
         }).returning("id").executeTakeFirstOrThrow();
-        await writeProgramDays(tx, db, prog.id, req.user.id, p.days.map((d) => ({
-          titleEn: d.title_en.slice(0, 60), titleAr: d.title_ar.slice(0, 60),
-          exercises: d.exercises.map((e) => {
-            const lo = clamp(e.reps_min, 1, 50);
-            return { exerciseId: bySlug.get(e.slug)!.id, sets: clamp(e.sets, 1, 8), repsMin: lo, repsMax: Math.max(lo, clamp(e.reps_max, 1, 50)), weightKg: null, restSeconds: clamp(e.rest_seconds, 30, 300), notes: e.notes.slice(0, 200) };
-          }),
-        })));
+        await writeProgramDays(tx, db, prog.id, req.user.id, days);
         return prog.id;
       });
       return reply.code(201).send({ ...strip((await loadProgram(db, id))!), whyEn: p.why_en, whyAr: p.why_ar });
+    },
+  );
+
+  app.post(
+    "/coach/ai/program",
+    {
+      schema: {
+        tags: ["ai"], summary: "Draft a program with AI into my coach library, optionally fitted to one of my clients",
+        body: ProgramReq.extend({ clientId: Uuid.nullable().default(null) }),
+        response: { 201: z.object({ id: z.string(), titleEn: z.string(), titleAr: z.string(), dayCount: z.number(), whyEn: z.string(), whyAr: z.string() }), ...AiErrors },
+      },
+    },
+    async (req, reply) => {
+      const b = req.body;
+      const coach = await db.selectFrom("coach_profiles").select("status").where("user_id", "=", req.user.id).executeTakeFirst();
+      if (!coach) throw notFound("Coach profile");
+      if (coach.status === "suspended") throw forbidden("Your coach profile is suspended");
+      if (b.clientId) {
+        const link = await db.selectFrom("coach_clients").select("id").where("coach_user_id", "=", req.user.id).where("client_user_id", "=", b.clientId).where("status", "=", "active").executeTakeFirst();
+        if (!link) throw notFound("Client");
+      }
+      const { p, days } = await generateProgram(req, b, b.clientId ?? req.user.id, req.user.id);
+      const row = await db.insertInto("coach_library_programs").values({
+        coach_user_id: req.user.id, title_en: p.title_en.slice(0, 80), title_ar: p.title_ar.slice(0, 80), level: b.level, goal: b.goal, days: JSON.stringify(days),
+      }).returning(["id", "title_en", "title_ar"]).executeTakeFirstOrThrow();
+      return reply.code(201).send({ id: row.id, titleEn: row.title_en, titleAr: row.title_ar, dayCount: days.length, whyEn: p.why_en, whyAr: p.why_ar });
     },
   );
 

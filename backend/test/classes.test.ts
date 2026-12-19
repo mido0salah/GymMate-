@@ -146,7 +146,7 @@ describe("personal training", () => {
     expect((await call("POST", g(`/pt/subscriptions/${sub}/sessions`), coach, { scheduledAt: at })).json().error.message).toMatch(/used or booked/);
     // Another coach can't touch it.
     expect((await call("POST", g(`/pt/sessions/${s2.id}/mark`), u1, { status: "done" })).statusCode).toBe(403);
-    expect((await call("GET", g("/pt/sessions?mine=true"), coach)).json().items).toHaveLength(2);
+    expect((await call("GET", g(`/pt/sessions?mine=true&from=${localDate("Africa/Cairo", new Date(at))}`), coach)).json().items).toHaveLength(2);
     expect((await call("POST", g(`/pt/sessions/${s1.json().id}/mark`), coach, { status: "done", note: "Legs" })).json()).toMatchObject({ status: "done" });
     expect((await inbox(u2)).find((n) => n.type === "pt.low")?.title).toBe("One PT session left");
     await call("POST", g(`/pt/sessions/${s2.id}/mark`), coach, { status: "no_show" });

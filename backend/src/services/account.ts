@@ -76,6 +76,9 @@ export async function deleteAccount(db: Kysely<DB>, storage: ObjectStorage | nul
     await del("measurements", "user_id");
     await del("progress_photos", "user_id");
     await del("form_sessions", "user_id");
+    await del("food_logs", "user_id");
+    await del("challenge_participants", "user_id");
+    await del("water_logs", "user_id");
     await del("ai_meal_plans", "user_id");
     await del("coach_habits", "client_user_id");
     await del("coach_transformations", "client_user_id");
@@ -135,6 +138,9 @@ export async function exportData(db: Kysely<DB>, userId: string) {
     measurements: await q("measurements", "user_id"),
     progressPhotos: strip(await q("progress_photos", "user_id"), "storage_path"),
     formSessions: await q("form_sessions", "user_id"),
+    foodLog: await q("food_logs", "user_id"),
+    water: await q("water_logs", "user_id"),
+    challenges: await q("challenge_participants", "user_id"),
     aiMealPlans: await q("ai_meal_plans", "user_id"),
     coachMealPlans: await q("coach_meal_plans", "client_user_id"),
     mealChecks: await sql<Record<string, unknown>>`SELECT c.* FROM meal_plan_checks c JOIN coach_meal_plans p ON p.id = c.plan_id WHERE p.client_user_id = ${userId} ORDER BY 1, 2`.execute(db).then((r) => r.rows),

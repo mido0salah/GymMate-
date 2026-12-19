@@ -86,8 +86,10 @@ describe("clocking in and out", () => {
   });
 
   it("the manager's day view shows who's in, and who's missing", async () => {
-    await db.insertInto("gym_shifts").values({ gym_id: gymId, branch_id: branchA, user_id: coach.id, starts_at: sql`now() - interval '20 minutes'`, ends_at: sql`now() + interval '1 hour'` }).execute();
-    const r = await call("GET", g("/staff/day"), owner);
+    // Same start as the desk's shift, and asked for that shift's date, so this holds just after midnight too.
+    const deskShift = await db.selectFrom("gym_shifts").select(["starts_at", sql<string>`to_char(starts_at at time zone 'Africa/Cairo', 'YYYY-MM-DD')`.as("day")]).where("id", "=", shiftId).executeTakeFirstOrThrow();
+    await db.insertInto("gym_shifts").values({ gym_id: gymId, branch_id: branchA, user_id: coach.id, starts_at: deskShift.starts_at, ends_at: sql`now() + interval '1 hour'` }).execute();
+    const r = await call("GET", g(`/staff/day?date=${deskShift.day}`), owner);
     expect(r.statusCode, r.body).toBe(200);
     const by = Object.fromEntries(r.json().items.map((x: { userId: string; status: string }) => [x.userId, x.status]));
     expect(by[desk.id]).toBe("in");

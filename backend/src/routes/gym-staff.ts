@@ -371,7 +371,11 @@ export const gymStaffRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       const date = req.query.date ?? today();
       const onDay = (col: string) => sql<boolean>`(${sql.ref(col)} at time zone 'Africa/Cairo')::date = ${date}::date`;
       let sq = shiftBase().where("s.gym_id", "=", gymId).where(onDay("s.starts_at"));
-      let aq = attBase().where("a.gym_id", "=", gymId).where(onDay("a.clock_in"));
+      // A clock-in just after midnight for a shift that began the day before belongs to that shift's day.
+      let aq = attBase().where("a.gym_id", "=", gymId).where((eb) => eb.or([
+        onDay("a.clock_in"),
+        eb("a.shift_id", "in", eb.selectFrom("gym_shifts as ds").select("ds.id").where("ds.gym_id", "=", gymId).where(onDay("ds.starts_at"))),
+      ]));
       if (!scope.all) {
         sq = sq.where("s.branch_id", "in", scope.branchIds);
         aq = aq.where("a.branch_id", "in", scope.branchIds);

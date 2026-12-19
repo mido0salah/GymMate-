@@ -944,7 +944,7 @@ export interface PayoutsTable {
 export interface AiRequestsTable {
   id: Generated<string>;
   user_id: string | null;
-  feature: "meal_plan" | "program" | "ask";
+  feature: "meal_plan" | "program" | "ask" | "food_estimate";
   model: string | null;
   status: "ok" | "refused" | "invalid" | "error" | "limited";
   input_tokens: Generated<number>;
@@ -1199,7 +1199,58 @@ export interface GymDevicesTable {
   created_by: string | null;
   created_at: Timestamp;
 }
+export interface FoodLogsTable {
+  id: Generated<string>;
+  user_id: string;
+  client_id: string;
+  logged_on: DateStr;
+  meal: "breakfast" | "lunch" | "dinner" | "snack";
+  name: string;
+  food_id: string | null;
+  grams: ColumnType<string | null, number | null | undefined, number | null>;
+  calories: ColumnType<string, number, number>;
+  protein_g: ColumnType<string, number | undefined, number>;
+  carbs_g: ColumnType<string, number | undefined, number>;
+  fat_g: ColumnType<string, number | undefined, number>;
+  source: Generated<"list" | "ai" | "manual">;
+  created_at: Timestamp;
+}
+
+export interface WaterLogsTable {
+  user_id: string;
+  logged_on: DateStr;
+  ml: number;
+  updated_at: Timestamp;
+}
+
+export interface ChallengesTable {
+  id: Generated<string>;
+  owner_kind: "coach" | "gym";
+  coach_user_id: string | null;
+  gym_id: string | null;
+  title: string;
+  description: Generated<string>;
+  metric: "workouts" | "volume_kg" | "minutes" | "check_ins";
+  goal: ColumnType<string | null, number | null | undefined, number | null>;
+  prize: Generated<string>;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  status: Generated<"active" | "cancelled">;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface ChallengeParticipantsTable {
+  challenge_id: string;
+  user_id: string;
+  joined_at: Timestamp;
+}
+
 export interface DB {
+  food_logs: FoodLogsTable;
+  challenges: ChallengesTable;
+  challenge_participants: ChallengeParticipantsTable;
+  water_logs: WaterLogsTable;
   posts: PostsTable;
   post_likes: PostLikesTable;
   post_comments: PostCommentsTable;
