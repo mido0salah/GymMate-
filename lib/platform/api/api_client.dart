@@ -55,6 +55,22 @@ class ApiClient {
   Future<dynamic> patch(String path, [Object? body]) => _send('PATCH', path, body: body);
   Future<dynamic> delete(String path, [Object? body]) => _send('DELETE', path, body: body);
 
+  /// PUTs file bytes to a one-time storage URL the API handed out.
+  Future<void> uploadTo(String url, List<int> bytes, String contentType) async {
+    final req = http.Request('PUT', Uri.parse(url))
+      ..headers['content-type'] = contentType
+      ..bodyBytes = bytes;
+    http.Response res;
+    try {
+      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(minutes: 3)));
+    } on TimeoutException {
+      throw ApiException(0, 'timeout', 'The upload took too long');
+    } catch (_) {
+      throw ApiException(0, 'network', "Can't reach the server");
+    }
+    if (res.statusCode < 200 || res.statusCode >= 300) throw ApiException(res.statusCode, 'upload_failed', 'The upload failed (${res.statusCode})');
+  }
+
   Future<dynamic> _send(String method, String path, {Object? body, Map<String, Object?>? query}) async {
     final req = http.Request(method, uri(path, query))..headers.addAll(headers);
     if (body != null) {

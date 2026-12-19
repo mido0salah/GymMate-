@@ -186,6 +186,10 @@ class ChatMessage {
   String get clientId => json['clientId'] as String;
   String get body => json['body'] as String;
   DateTime get createdAt => _t(json['createdAt'])!;
+  Map<String, dynamic>? get attachment => json['attachment'] as Map<String, dynamic>?;
+  String? get attachmentKind => attachment?['kind'] as String?;
+  String? get attachmentUrl => attachment?['url'] as String?;
+  int? get durationS => attachment?['durationS'] as int?;
 }
 
 /// Saturday that starts the week containing [d] (matches the server).

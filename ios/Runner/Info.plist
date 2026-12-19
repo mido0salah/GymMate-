@@ -11,8 +11,12 @@
 	<string>GymMate connects to a development server on your network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>GymMate checks you are at the gym when you scan its check-in code.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>GymMate uses the microphone for voice notes and form videos you send your coach.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>GymMate lets you pick a form video to send your coach.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>GymMate uses the camera to count your reps and check your form. Video never leaves your phone.</string>
+	<string>GymMate uses the camera to count your reps and check your form on the phone. A form video leaves it only when you send it to your coach.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

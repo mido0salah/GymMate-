@@ -466,6 +466,48 @@ export interface MessagesTable {
   client_id: string;
   body: string;
   created_at: Timestamp;
+  attachment_kind: "voice" | "image" | "video" | null;
+  attachment_path: string | null;
+  attachment_mime: string | null;
+  attachment_bytes: number | null;
+  duration_s: number | null;
+}
+
+export interface CoachHabitsTable {
+  id: Generated<string>;
+  coach_client_id: string;
+  coach_user_id: string;
+  client_user_id: string;
+  title: string;
+  kind: "check" | "count";
+  target: Generated<string>;
+  unit: Generated<string>;
+  status: Generated<"active" | "archived">;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
+export interface HabitChecksTable {
+  habit_id: string;
+  on_date: DateStr;
+  value: string | number;
+}
+
+export type AutomationKind = "welcome" | "inactive" | "checkin_day" | "milestone";
+export interface CoachAutomationsTable {
+  coach_user_id: string;
+  kind: AutomationKind;
+  enabled: Generated<boolean>;
+  param: Generated<number>;
+  body: string;
+  updated_at: Timestamp;
+}
+
+export interface CoachAutomationSendsTable {
+  coach_client_id: string;
+  kind: string;
+  period_key: string;
+  sent_at: Timestamp;
 }
 
 export type MembershipStatus = "pending" | "active" | "frozen" | "expired" | "cancelled" | "suspended";
@@ -909,6 +951,10 @@ export interface DB {
   conversations: ConversationsTable;
   conversation_members: ConversationMembersTable;
   messages: MessagesTable;
+  coach_habits: CoachHabitsTable;
+  habit_checks: HabitChecksTable;
+  coach_automations: CoachAutomationsTable;
+  coach_automation_sends: CoachAutomationSendsTable;
   exercises: ExercisesTable;
   workout_programs: WorkoutProgramsTable;
   workout_days: WorkoutDaysTable;

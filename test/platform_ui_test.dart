@@ -116,6 +116,26 @@ Object? route(String method, String path) {
     '/api/v1/me/meal-plan' => {'plan': mealPlan, 'today': '2026-12-14', 'eatenToday': [0], 'adherence': mealAdherence},
     '/api/v1/coach/clients/$coachId/meal-plans' => {'items': [mealPlan], 'adherence': mealAdherence},
     '/api/v1/coach/meal-library' => {'items': [{...mealPlan, 'id': 'ml1', 'title': 'Bulk 2800', 'isActive': false, 'timesAssigned': 4}]},
+    '/api/v1/me/habits' => {'today': '2026-12-14', 'pct': 60, 'items': [
+        {'id': 'h1', 'title': 'اشرب مية', 'kind': 'count', 'target': 8, 'unit': 'كوباية', 'createdAt': '2026-12-01T10:00:00Z', 'days': [], 'today': 3, 'pct': 50, 'coachName': 'Karim Samir'},
+        {'id': 'h2', 'title': 'من غير سكر', 'kind': 'check', 'target': 1, 'unit': '', 'createdAt': '2026-12-01T10:00:00Z', 'days': [], 'today': 1, 'pct': 70, 'coachName': 'Karim Samir'},
+      ]},
+    '/api/v1/coach/clients/$coachId/habits' => {'pct': 64, 'items': [
+        {'id': 'h1', 'title': 'Steps', 'kind': 'count', 'target': 8000, 'unit': 'steps', 'createdAt': '2026-12-01T10:00:00Z', 'today': 5000, 'pct': 64,
+          'days': [{'date': '2026-12-14', 'value': 5000, 'done': false}, {'date': '2026-12-13', 'value': 9000, 'done': true}]},
+      ]},
+    '/api/v1/coach/automations' => {'items': [
+        {'kind': 'welcome', 'enabled': true, 'param': 0, 'body': 'Welcome {name}!', 'sentLast30d': 3},
+        {'kind': 'inactive', 'enabled': false, 'param': 3, 'body': 'Where are you {name}?', 'sentLast30d': 0},
+        {'kind': 'checkin_day', 'enabled': false, 'param': 5, 'body': 'Check-in day', 'sentLast30d': 0},
+        {'kind': 'milestone', 'enabled': false, 'param': 10, 'body': '{count} workouts!', 'sentLast30d': 0},
+      ]},
+    '/api/v1/conversations/c1/messages' => {'nextCursor': null, 'items': [
+        {'id': 'm2', 'conversationId': 'c1', 'senderId': uid, 'clientId': 'x2', 'body': '🎥 فيديو تكنيك: سكوات', 'createdAt': '2026-12-10T18:05:00Z',
+          'attachment': {'kind': 'video', 'contentType': 'video/mp4', 'bytes': 900000, 'durationS': 20, 'url': 'http://test/v.mp4'}},
+        {'id': 'm1', 'conversationId': 'c1', 'senderId': coachId, 'clientId': 'x1', 'body': '', 'createdAt': '2026-12-10T18:00:00Z',
+          'attachment': {'kind': 'voice', 'contentType': 'audio/mp4', 'bytes': 48000, 'durationS': 12, 'url': 'http://test/a.m4a'}},
+      ]},
     '/api/v1/coach/settings' => {'intakeQuestions': ['Any supplements?'], 'paymentInstructions': 'InstaPay karim@instapay'},
     '/api/v1/coach/discount-codes' => {'items': [{'id': 'dc1', 'code': 'SUMMER20', 'kind': 'percent', 'value': 20, 'packageIds': [], 'endsOn': null, 'maxUses': 50, 'uses': 7, 'status': 'active', 'createdAt': '2026-12-01T10:00:00Z'}]},
     '/api/v1/coach/clients/$coachId/intake' => {'answers': {'goal': 'lose_fat', 'injuries': 'Left knee', 'daysPerWeek': 4, 'custom': [{'question': 'Any supplements?', 'answer': 'Whey'}]},
@@ -172,6 +192,9 @@ void main() {
     expect(find.text('Abo Salah'), findsOneWidget);
     expect(find.text('رجل'), findsOneWidget); // today's workout
     expect(find.text('من الكوتش'), findsOneWidget);
+    expect(find.text('عاداتك النهارده'), findsOneWidget);
+    expect(find.text('3/8'), findsOneWidget);
+    expect(find.text('1 من 2'), findsOneWidget);
     expect(find.text('2'), findsWidgets); // unread coach messages
     await t.scrollUntilVisible(find.textContaining('Iron Club'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('زحمة'), findsOneWidget);
@@ -211,6 +234,15 @@ void main() {
     expect(find.text('الهدف والتمرين'), findsOneWidget);
     await t.dragUntilVisible(find.text('Any supplements?'), find.byType(ListView).last, const Offset(0, -300));
     expect(find.text('Any supplements?'), findsOneWidget);
+    await t.tap(find.byType(BackButton).last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('شات'));
+    await t.pumpAndSettle();
+    expect(find.text('🎥 فيديو تكنيك: سكوات'), findsOneWidget);
+    expect(find.text('شغّل الفيديو'), findsOneWidget);
+    expect(find.text('0:12'), findsOneWidget); // the voice note
+    expect(find.byTooltip('فويس نوت'), findsOneWidget);
+    expect(find.byTooltip('صورة أو فيديو'), findsOneWidget);
     await t.tap(find.byType(BackButton).last);
     await t.pumpAndSettle();
     await t.tap(find.byType(BackButton));
@@ -301,11 +333,13 @@ void main() {
     await t.tap(find.text('Omar'));
     await t.pumpAndSettle();
     expect(find.text('نظرة عامة'), findsOneWidget);
-    expect(find.text('Knee pain on squats'), findsOneWidget);
     expect(find.text('2026-12-18'), findsOneWidget); // paid until
     expect(find.text('فكّره بالتجديد'), findsOneWidget);
+    expect(find.text('العادات اليومية · 64%'), findsOneWidget);
+    expect(find.text('Steps · 8000 steps'), findsOneWidget);
+    await t.dragUntilVisible(find.text('Whey'), find.byType(ListView).last, const Offset(0, -300));
     expect(find.text('Left knee'), findsOneWidget);
-    expect(find.text('Whey'), findsOneWidget);
+    await t.dragUntilVisible(find.text('Knee pain on squats'), find.byType(ListView).last, const Offset(0, -300));
     await t.dragUntilVisible(find.text('2500 ج.م · InstaPay'), find.byType(ListView).last, const Offset(0, -300));
     expect(find.byTooltip('ابعت الإيصال'), findsWidgets);
     await t.ensureVisible(find.text('التغذية'));
@@ -340,6 +374,13 @@ void main() {
     await t.tap(find.text('الفورم والدفع'));
     await t.pumpAndSettle();
     expect(find.text('InstaPay karim@instapay'), findsOneWidget);
+    await t.ensureVisible(find.text('رسايل أوتوماتيك').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('رسايل أوتوماتيك').last);
+    await t.pumpAndSettle();
+    expect(find.text('رسالة ترحيب'), findsOneWidget);
+    expect(find.text('بعد 3 أيام من غير تمرين'), findsOneWidget);
+    expect(find.text('اتبعتت 3 مرة في آخر 30 يوم'), findsOneWidget);
     await t.tap(find.byType(BackButton).last);
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('الدخل'));

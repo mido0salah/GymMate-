@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
+import 'chat_media.dart';
 
 /// One conversation. New messages arrive live; sending is safe to retry.
 class ChatScreen extends ConsumerStatefulWidget {
@@ -18,9 +19,10 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _Pending {
-  _Pending(this.clientId, this.body);
+  _Pending(this.clientId, this.body, [this.media]);
   final String clientId;
   final String body;
+  final OutgoingMedia? media;
   bool failed = false;
 }
 
@@ -29,7 +31,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final List<ChatMessage> _messages = []; // newest first
   final List<_Pending> _pending = [];
   String? _cursor;
-  bool _loading = true, _canWrite = true;
+  bool _loading = true, _canWrite = true, _recording = false;
   Object? _error;
   StreamSubscription<(String, Map<String, dynamic>)>? _live;
 
@@ -95,17 +97,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } catch (_) {}
   }
 
-  Future<void> _send([_Pending? retry]) async {
+  Future<void> _sendMedia(OutgoingMedia m) async {
+    final p = _Pending(newId(), m.caption, m);
+    setState(() {
+      _recording = false;
+      _pending.add(p);
+    });
+    await _send(p, true);
+  }
+
+  Future<void> _attach() async {
+    final m = await pickMedia(context, ref);
+    if (m != null && mounted) await _sendMedia(m);
+  }
+
+  Future<void> _send([_Pending? retry, bool fresh = false]) async {
     final p = retry ?? _Pending(newId(), _input.text.trim());
-    if (p.body.isEmpty) return;
+    if (p.body.isEmpty && p.media == null) return;
     if (retry == null) {
       _input.clear();
       setState(() => _pending.add(p));
-    } else {
+    } else if (!fresh) {
       setState(() => p.failed = false);
     }
     try {
-      final m = ChatMessage(await ref.read(apiProvider).post('$_base/messages', {'clientId': p.clientId, 'body': p.body}) as Map<String, dynamic>);
+      final media = p.media;
+      final m = ChatMessage(
+        media != null
+            ? await sendMedia(ref, widget.conversationId, p.clientId, media)
+            : await ref.read(apiProvider).post('$_base/messages', {'clientId': p.clientId, 'body': p.body}) as Map<String, dynamic>,
+      );
       if (!mounted) return;
       setState(() {
         _pending.remove(p);
@@ -126,82 +147,132 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final time = DateFormat.Hm(lang);
     final day = DateFormat.MMMd(lang);
 
-    Widget bubble({required String text, required bool mine, String? meta, bool failed = false, VoidCallback? onRetry}) => Align(
-          alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-          child: GestureDetector(
-            onTap: onRetry,
-            child: Container(
-              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
-              margin: const EdgeInsets.symmetric(vertical: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: mine ? scheme.primaryContainer : scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(14),
+    Widget bubble({required String text, required bool mine, String? meta, bool failed = false, VoidCallback? onRetry, Widget? media}) => Align(
+      alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+      child: GestureDetector(
+        onTap: onRetry,
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(color: mine ? scheme.primaryContainer : scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ?media,
+              if (media != null && text.isNotEmpty) const SizedBox(height: 6),
+              if (text.isNotEmpty) Text(text),
+              const SizedBox(height: 2),
+              Text(
+                failed ? tr(lang, 'ما اتبعتتش · دوس عشان تعيد', 'Not sent · tap to retry') : (meta ?? '⏳'),
+                style: TextStyle(fontSize: 10, color: failed ? scheme.error : scheme.onSurfaceVariant),
               ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                Text(text),
-                const SizedBox(height: 2),
-                Text(
-                  failed ? tr(lang, 'ما اتبعتتش · دوس عشان تعيد', 'Not sent · tap to retry') : (meta ?? '⏳'),
-                  style: TextStyle(fontSize: 10, color: failed ? scheme.error : scheme.onSurfaceVariant),
-                ),
-              ]),
-            ),
+            ],
           ),
-        );
+        ),
+      ),
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
-      body: Column(children: [
-        Expanded(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-                  ? Center(child: Text(errorText(_error!, lang)))
-                  : ListView(
-                      reverse: true,
-                      padding: const EdgeInsets.all(12),
-                      children: [
-                        for (final p in _pending.reversed)
-                          bubble(text: p.body, mine: true, failed: p.failed, onRetry: p.failed ? () => _send(p) : null),
-                        for (final m in _messages)
-                          bubble(
-                            text: m.body,
-                            mine: m.senderId == me,
-                            meta: DateUtils.isSameDay(m.createdAt, DateTime.now()) ? time.format(m.createdAt) : '${day.format(m.createdAt)} ${time.format(m.createdAt)}',
+      body: Column(
+        children: [
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? Center(child: Text(errorText(_error!, lang)))
+                : ListView(
+                    reverse: true,
+                    padding: const EdgeInsets.all(12),
+                    children: [
+                      for (final p in _pending.reversed)
+                        bubble(
+                          text: p.body,
+                          mine: true,
+                          failed: p.failed,
+                          onRetry: p.failed ? () => _send(p) : null,
+                          media: p.media == null
+                              ? null
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      p.media!.kind == 'voice'
+                                          ? Icons.mic
+                                          : p.media!.kind == 'image'
+                                          ? Icons.photo
+                                          : Icons.videocam,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(p.failed ? tr(lang, 'ما اتبعتش', 'Not sent') : tr(lang, 'بيترفع…', 'Uploading…')),
+                                  ],
+                                ),
+                        ),
+                      for (final m in _messages)
+                        bubble(
+                          text: m.body,
+                          mine: m.senderId == me,
+                          media: m.attachmentKind == null ? null : AttachmentView(kind: m.attachmentKind!, url: m.attachmentUrl, durationS: m.durationS),
+                          meta: DateUtils.isSameDay(m.createdAt, DateTime.now())
+                              ? time.format(m.createdAt)
+                              : '${day.format(m.createdAt)} ${time.format(m.createdAt)}',
+                        ),
+                      if (_cursor != null)
+                        Center(
+                          child: TextButton(onPressed: () => _load(older: true), child: Text(tr(lang, 'رسايل أقدم', 'Older messages'))),
+                        ),
+                      if (_messages.isEmpty && _pending.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Center(child: Text(tr(lang, 'ابدأ الكلام 👋', 'Say hello 👋'))),
+                        ),
+                    ],
+                  ),
+          ),
+          SafeArea(
+            top: false,
+            child: _canWrite
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 8, 8),
+                    child: _recording
+                        ? VoiceRecorderBar(onDone: _sendMedia, onCancel: () => mounted ? setState(() => _recording = false) : null)
+                        : Row(
+                            children: [
+                              IconButton(tooltip: tr(lang, 'صورة أو فيديو', 'Photo or video'), onPressed: _attach, icon: const Icon(Icons.attach_file)),
+                              Expanded(
+                                child: TextField(
+                                  controller: _input,
+                                  minLines: 1,
+                                  maxLines: 4,
+                                  textInputAction: TextInputAction.send,
+                                  onSubmitted: (_) => _send(),
+                                  decoration: InputDecoration(hintText: tr(lang, 'اكتب رسالة…', 'Type a message…'), border: const OutlineInputBorder()),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              ValueListenableBuilder(
+                                valueListenable: _input,
+                                builder: (_, v, _) => v.text.trim().isEmpty
+                                    ? IconButton.filled(
+                                        tooltip: tr(lang, 'فويس نوت', 'Voice note'),
+                                        onPressed: () => setState(() => _recording = true),
+                                        icon: const Icon(Icons.mic),
+                                      )
+                                    : IconButton.filled(onPressed: () => _send(), icon: const Icon(Icons.send)),
+                              ),
+                            ],
                           ),
-                        if (_cursor != null)
-                          Center(child: TextButton(onPressed: () => _load(older: true), child: Text(tr(lang, 'رسايل أقدم', 'Older messages')))),
-                        if (_messages.isEmpty && _pending.isEmpty)
-                          Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tr(lang, 'ابدأ الكلام 👋', 'Say hello 👋')))),
-                      ],
-                    ),
-        ),
-        SafeArea(
-          top: false,
-          child: _canWrite
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
-                  child: Row(children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _input,
-                        minLines: 1,
-                        maxLines: 4,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _send(),
-                        decoration: InputDecoration(hintText: tr(lang, 'اكتب رسالة…', 'Type a message…'), border: const OutlineInputBorder()),
-                      ),
-                    ),
-                    IconButton.filled(onPressed: () => _send(), icon: const Icon(Icons.send)),
-                  ]),
-                )
-              : Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(tr(lang, 'المحادثة دي اتقفلت لأن التدريب خلص.', 'This chat is closed because the coaching ended.')),
-                ),
-        ),
-      ]),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(tr(lang, 'المحادثة دي اتقفلت لأن التدريب خلص.', 'This chat is closed because the coaching ended.')),
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -216,5 +287,9 @@ Future<void> openChatForLink(BuildContext context, WidgetRef ref, String linkId,
     toast(context, tr(ref.read(langProvider), 'المحادثة بتفتح لما التدريب يبدأ', 'The chat opens once coaching starts'));
     return;
   }
-  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(conversationId: c.id, title: title)));
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => ChatScreen(conversationId: c.id, title: title),
+    ),
+  );
 }

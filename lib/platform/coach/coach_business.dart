@@ -9,6 +9,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
 import 'coach_desk.dart';
+import 'coach_engagement.dart' show AutomationsScreen;
 
 // The coach's business tools: the client intake form (member fills it, coach
 // reads it), discount codes, settings (own questions, how clients pay),
@@ -327,13 +328,17 @@ class CoachBusinessScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(langProvider);
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: Text(tr(lang, 'أدوات البيزنس', 'Business tools')),
-          bottom: TabBar(tabs: [Tab(text: tr(lang, 'أكواد الخصم', 'Discount codes')), Tab(text: tr(lang, 'الفورم والدفع', 'Intake and payment'))]),
+          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(text: tr(lang, 'أكواد الخصم', 'Discount codes')),
+            Tab(text: tr(lang, 'الفورم والدفع', 'Intake and payment')),
+            Tab(text: tr(lang, 'رسايل أوتوماتيك', 'Automatic messages')),
+          ]),
         ),
-        body: const TabBarView(children: [_Codes(), _Settings()]),
+        body: const TabBarView(children: [_Codes(), _Settings(), AutomationsScreen()]),
       ),
     );
   }

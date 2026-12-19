@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../ui.dart';
 import 'client_detail.dart';
 import 'coach_business.dart';
+import 'coach_engagement.dart';
 import 'coach_nutrition.dart';
 import 'program_editor.dart';
 
@@ -37,6 +38,7 @@ class RosterEntry {
   int? get daysLeft => json['daysLeft'] as int?;
   int get unread => json['unread'] as int? ?? 0;
   int? get nutritionPct => json['nutritionPct'] as int?;
+  int? get habitsPct => json['habitsPct'] as int?;
   List<String> get reasons => [for (final r in json['reasons'] as List? ?? const []) r as String];
 
   CoachLink toLink() => CoachLink({
@@ -226,6 +228,7 @@ class CoachToday extends ConsumerWidget {
               _Action(icon: Icons.receipt_long_outlined, label: tr(lang, 'الدخل', 'Income'),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CoachIncomeScreen()))),
               _Action(icon: Icons.local_offer_outlined, label: tr(lang, 'أكواد وفورم', 'Codes & form'), onTap: () => openBusinessTools(context)),
+              _Action(icon: Icons.auto_awesome_outlined, label: tr(lang, 'رسايل أوتوماتيك', 'Auto messages'), onTap: () => openAutomations(context)),
             ]),
           ),
           if (requests > 0) ...[
@@ -294,6 +297,7 @@ class RosterCard extends ConsumerWidget {
       if (e.weightKg != null)
         '${fmtKg(e.weightKg!)} ${tr(lang, 'كجم', 'kg')}${change == null || change == 0 ? '' : ' (${change > 0 ? '+' : ''}${fmtKg(change)})'}',
       if (e.nutritionPct != null) tr(lang, 'أكل ${e.nutritionPct}%', 'Diet ${e.nutritionPct}%'),
+      if (e.habitsPct != null) tr(lang, 'عادات ${e.habitsPct}%', 'Habits ${e.habitsPct}%'),
       if (e.paidUntil != null && (e.daysLeft ?? 0) > 7) tr(lang, 'مدفوع لحد ${e.paidUntil}', 'Paid until ${e.paidUntil}'),
     ];
     return Panel(
@@ -442,6 +446,7 @@ class ClientOverview extends ConsumerWidget {
         ref.invalidate(coachRosterProvider);
         ref.invalidate(clientNotesProvider(clientId));
         ref.invalidate(clientPaymentsProvider(clientId));
+        ref.invalidate(clientHabitsProvider(clientId));
       },
       child: ListView(padding: const EdgeInsets.all(16), children: [
         if (entry != null) ...[
@@ -476,6 +481,7 @@ class ClientOverview extends ConsumerWidget {
           ],
           _Tags(clientId: clientId, tags: entry.tags),
         ],
+        ClientHabits(clientId: clientId),
         IntakeSection(clientId: clientId),
         _Notes(clientId: clientId),
         _Payments(clientId: clientId),
