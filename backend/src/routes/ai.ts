@@ -4,7 +4,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyRequest } from "fastify";
 import type { Db } from "../db/database.js";
 import { AiInvalidOutput, AiRefused, type AiModel, type JsonResult } from "../ai/model.js";
-import { ApiError, badRequest, forbidden } from "../lib/errors.js";
+import { ApiError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { evaluateFlags } from "../lib/flags.js";
 import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import { visibleExercises } from "./exercises.js";
@@ -254,6 +254,37 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
     },
   );
 
+  /** Asks the model for a program for [profileUserId] from the exercises [catalogUserId] can use. */
+  const generateProgram = async (req: FastifyRequest, b: z.infer<typeof ProgramReq>, profileUserId: string, catalogUserId: string) => {
+    const catalog = await visibleExercises(db, catalogUserId).select(["id", "slug", "name_en", "primary_muscle", "equipment", "mechanic"])
+      .where("equipment", "in", b.equipment).orderBy("primary_muscle").orderBy("slug").execute();
+    if (catalog.length < 4) throw badRequest("Not enough exercises for that equipment. Add bodyweight or dumbbells.");
+    const bySlug = new Map(catalog.map((e) => [e.slug, e]));
+    const who = await profileLine(profileUserId);
+    const r = await run(req, "program", (m) => m.json({
+      system: `${SAFETY}\nYou design gym programs. Use ONLY exercises from the catalog, by their exact slug. Fit each session in the time given (about 2-3 minutes per working set including rest). Balance muscle groups across the week, put compound lifts first, and keep beginners on simple movements with 2-3 sets.`,
+      user: `<user_input>\nProfile: ${who}\nGoal: ${b.goal}. Level: ${b.level}. Days per week: ${b.daysPerWeek}. Minutes per session: ${b.minutesPerSession}.\nNotes: ${b.notes || "none"}\n</user_input>\nCatalog (slug | name | muscle | equipment | type):\n${catalog.map((e) => `${e.slug} | ${e.name_en} | ${e.primary_muscle} | ${e.equipment} | ${e.mechanic}`).join("\n")}\nReturn ${b.daysPerWeek} training days, short Arabic (Egyptian) and English titles, and a two-sentence explanation in each language.`,
+      schema: PROGRAM_SCHEMA,
+      parse: (v) => {
+        const p = AiProgram.parse(v);
+        const days = p.days.map((d) => ({ ...d, exercises: d.exercises.filter((e) => bySlug.has(e.slug)) })).filter((d) => d.exercises.length > 0);
+        if (days.length === 0) throw new Error("no known exercises");
+        return { ...p, days };
+      },
+      maxTokens: 8_000,
+      effort: "medium",
+    }));
+    const p = r.data;
+    const days = p.days.map((d) => ({
+      titleEn: d.title_en.slice(0, 60), titleAr: d.title_ar.slice(0, 60),
+      exercises: d.exercises.map((e) => {
+        const lo = clamp(e.reps_min, 1, 50);
+        return { exerciseId: bySlug.get(e.slug)!.id, sets: clamp(e.sets, 1, 8), repsMin: lo, repsMax: Math.max(lo, clamp(e.reps_max, 1, 50)), weightKg: null, restSeconds: clamp(e.rest_seconds, 30, 300), notes: e.notes.slice(0, 200) };
+      }),
+    }));
+    return { p, days };
+  };
+
   // Program ------------------------------------------------------------------
   app.post(
     "/me/ai/program",
@@ -262,39 +293,41 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
     },
     async (req, reply) => {
       const b = req.body;
-      const catalog = await visibleExercises(db, req.user.id).select(["id", "slug", "name_en", "primary_muscle", "equipment", "mechanic"])
-        .where("equipment", "in", b.equipment).orderBy("primary_muscle").orderBy("slug").execute();
-      if (catalog.length < 4) throw badRequest("Not enough exercises for that equipment. Add bodyweight or dumbbells.");
-      const bySlug = new Map(catalog.map((e) => [e.slug, e]));
-      const who = await profileLine(req.user.id);
-      const r = await run(req, "program", (m) => m.json({
-        system: `${SAFETY}\nYou design gym programs. Use ONLY exercises from the catalog, by their exact slug. Fit each session in the time given (about 2-3 minutes per working set including rest). Balance muscle groups across the week, put compound lifts first, and keep beginners on simple movements with 2-3 sets.`,
-        user: `<user_input>\nProfile: ${who}\nGoal: ${b.goal}. Level: ${b.level}. Days per week: ${b.daysPerWeek}. Minutes per session: ${b.minutesPerSession}.\nNotes: ${b.notes || "none"}\n</user_input>\nCatalog (slug | name | muscle | equipment | type):\n${catalog.map((e) => `${e.slug} | ${e.name_en} | ${e.primary_muscle} | ${e.equipment} | ${e.mechanic}`).join("\n")}\nReturn ${b.daysPerWeek} training days, short Arabic (Egyptian) and English titles, and a two-sentence explanation in each language.`,
-        schema: PROGRAM_SCHEMA,
-        parse: (v) => {
-          const p = AiProgram.parse(v);
-          const days = p.days.map((d) => ({ ...d, exercises: d.exercises.filter((e) => bySlug.has(e.slug)) })).filter((d) => d.exercises.length > 0);
-          if (days.length === 0) throw new Error("no known exercises");
-          return { ...p, days };
-        },
-        maxTokens: 8_000,
-        effort: "medium",
-      }));
-      const p = r.data;
+      const { p, days } = await generateProgram(req, b, req.user.id, req.user.id);
       const id = await db.transaction().execute(async (tx) => {
         const prog = await tx.insertInto("workout_programs").values({
           owner_user_id: req.user.id, created_by: req.user.id, source: "ai", title_en: p.title_en.slice(0, 80), title_ar: p.title_ar.slice(0, 80), level: b.level, goal: b.goal, template_id: null,
         }).returning("id").executeTakeFirstOrThrow();
-        await writeProgramDays(tx, db, prog.id, req.user.id, p.days.map((d) => ({
-          titleEn: d.title_en.slice(0, 60), titleAr: d.title_ar.slice(0, 60),
-          exercises: d.exercises.map((e) => {
-            const lo = clamp(e.reps_min, 1, 50);
-            return { exerciseId: bySlug.get(e.slug)!.id, sets: clamp(e.sets, 1, 8), repsMin: lo, repsMax: Math.max(lo, clamp(e.reps_max, 1, 50)), weightKg: null, restSeconds: clamp(e.rest_seconds, 30, 300), notes: e.notes.slice(0, 200) };
-          }),
-        })));
+        await writeProgramDays(tx, db, prog.id, req.user.id, days);
         return prog.id;
       });
       return reply.code(201).send({ ...strip((await loadProgram(db, id))!), whyEn: p.why_en, whyAr: p.why_ar });
+    },
+  );
+
+  app.post(
+    "/coach/ai/program",
+    {
+      schema: {
+        tags: ["ai"], summary: "Draft a program with AI into my coach library, optionally fitted to one of my clients",
+        body: ProgramReq.extend({ clientId: Uuid.nullable().default(null) }),
+        response: { 201: z.object({ id: z.string(), titleEn: z.string(), titleAr: z.string(), dayCount: z.number(), whyEn: z.string(), whyAr: z.string() }), ...AiErrors },
+      },
+    },
+    async (req, reply) => {
+      const b = req.body;
+      const coach = await db.selectFrom("coach_profiles").select("status").where("user_id", "=", req.user.id).executeTakeFirst();
+      if (!coach) throw notFound("Coach profile");
+      if (coach.status === "suspended") throw forbidden("Your coach profile is suspended");
+      if (b.clientId) {
+        const link = await db.selectFrom("coach_clients").select("id").where("coach_user_id", "=", req.user.id).where("client_user_id", "=", b.clientId).where("status", "=", "active").executeTakeFirst();
+        if (!link) throw notFound("Client");
+      }
+      const { p, days } = await generateProgram(req, b, b.clientId ?? req.user.id, req.user.id);
+      const row = await db.insertInto("coach_library_programs").values({
+        coach_user_id: req.user.id, title_en: p.title_en.slice(0, 80), title_ar: p.title_ar.slice(0, 80), level: b.level, goal: b.goal, days: JSON.stringify(days),
+      }).returning(["id", "title_en", "title_ar"]).executeTakeFirstOrThrow();
+      return reply.code(201).send({ id: row.id, titleEn: row.title_en, titleAr: row.title_ar, dayCount: days.length, whyEn: p.why_en, whyAr: p.why_ar });
     },
   );
 

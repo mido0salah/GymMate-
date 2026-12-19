@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../coach/coach_desk.dart' show coachLibraryProvider, coachRosterProvider, RosterEntry;
 import '../../core/services/nutrition_calculator.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
@@ -194,7 +195,9 @@ class _PlanView extends StatelessWidget {
 
 /// Asks the server to build a program from the exercise library.
 class AiProgramScreen extends ConsumerStatefulWidget {
-  const AiProgramScreen({super.key});
+  /// With [forCoach], the program goes to the coach's library, optionally fitted to one client.
+  const AiProgramScreen({super.key, this.forCoach = false});
+  final bool forCoach;
   @override
   ConsumerState<AiProgramScreen> createState() => _AiProgramScreenState();
 }
@@ -205,6 +208,7 @@ class _AiProgramScreenState extends ConsumerState<AiProgramScreen> {
   final Set<String> _equipment = {'bodyweight', 'dumbbell', 'barbell', 'machine', 'cable'};
   String? _goal;
   String? _level;
+  String? _clientId;
   final _notes = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -223,6 +227,18 @@ class _AiProgramScreenState extends ConsumerState<AiProgramScreen> {
       _error = null;
     });
     try {
+      if (widget.forCoach) {
+        final r = await ref.read(apiProvider).post('/coach/ai/program', {
+          'daysPerWeek': _days, 'minutesPerSession': _minutes, 'equipment': _equipment.toList(),
+          'goal': _goal ?? 'build_muscle', 'level': _level ?? 'beginner', 'notes': _notes.text.trim(), 'clientId': _clientId,
+        }) as Map<String, dynamic>;
+        ref.invalidate(coachLibraryProvider);
+        if (!mounted) return;
+        final lang = ref.read(langProvider);
+        toast(context, tr(lang, 'اتحفظ في مكتبتك: ${r['titleAr']}. راجعه وعدّل قبل ما تبعته.', 'Saved to your library: ${r['titleEn']}. Review it before sending.'));
+        Navigator.of(context).pop(true);
+        return;
+      }
       final r = await ref.read(apiProvider).post('/me/ai/program', {
         'daysPerWeek': _days, 'minutesPerSession': _minutes, 'equipment': _equipment.toList(),
         'goal': _goal ?? me?.profile['goal'] ?? 'maintain', 'level': _level ?? me?.profile['experience'] ?? 'beginner', 'notes': _notes.text.trim(),
@@ -260,6 +276,32 @@ class _AiProgramScreenState extends ConsumerState<AiProgramScreen> {
       appBar: AppBar(title: Text(tr(lang, 'برنامج بالذكاء الاصطناعي', 'AI program'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (r == null) ...[
+          if (widget.forCoach) ...[
+            Text(tr(lang, 'لعميل معيّن؟ (هنراعي بياناته)', "For a client? (we'll use their profile)"), style: theme.textTheme.titleSmall),
+            DropdownButton<String?>(
+              isExpanded: true,
+              value: _clientId,
+              items: [
+                DropdownMenuItem(value: null, child: Text(tr(lang, 'برنامج عام للمكتبة', 'A general library program'))),
+                for (final c in (ref.watch(coachRosterProvider).value?.items ?? const <RosterEntry>[]).where((c) => c.status == 'active'))
+                  DropdownMenuItem(value: c.clientUserId, child: Text(c.name)),
+              ],
+              onChanged: (v) => setState(() => _clientId = v),
+            ),
+            const SizedBox(height: 12),
+            Text(tr(lang, 'الهدف', 'Goal'), style: theme.textTheme.titleSmall),
+            Wrap(spacing: 8, children: [
+              for (final g in const {'build_muscle': ('عضل', 'Muscle'), 'lose_fat': ('تنشيف', 'Fat loss'), 'tone': ('شد', 'Tone'), 'maintain': ('ثبات', 'Maintain')}.entries)
+                ChoiceChip(label: Text(tr(lang, g.value.$1, g.value.$2)), selected: (_goal ?? 'build_muscle') == g.key, onSelected: (_) => setState(() => _goal = g.key)),
+            ]),
+            const SizedBox(height: 12),
+            Text(tr(lang, 'المستوى', 'Level'), style: theme.textTheme.titleSmall),
+            Wrap(spacing: 8, children: [
+              for (final l in const {'beginner': ('مبتدئ', 'Beginner'), 'intermediate': ('متوسط', 'Intermediate'), 'advanced': ('متقدم', 'Advanced')}.entries)
+                ChoiceChip(label: Text(tr(lang, l.value.$1, l.value.$2)), selected: (_level ?? 'beginner') == l.key, onSelected: (_) => setState(() => _level = l.key)),
+            ]),
+            const SizedBox(height: 12),
+          ],
           Text(tr(lang, 'كام يوم في الأسبوع؟', 'Days per week'), style: theme.textTheme.titleSmall),
           Wrap(spacing: 8, children: [
             for (final d in [2, 3, 4, 5, 6]) ChoiceChip(label: Text('$d'), selected: _days == d, onSelected: (_) => setState(() => _days = d)),

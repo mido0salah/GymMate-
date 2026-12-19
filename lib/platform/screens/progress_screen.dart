@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../state.dart';
+import 'report_screen.dart';
 import '../ui.dart';
 
 /// Progress from real logged data: the member's own, or (with [clientId]) a
@@ -61,6 +62,14 @@ class ProgressScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FilledButton.tonalIcon(
+              icon: const Icon(Icons.assessment_outlined),
+              label: Text(tr(lang, 'تقرير التقدم', 'Progress report')),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportScreen(clientId: clientId))),
+            ),
+          ),
           AsyncView(
             ref.watch(summaryProvider(clientId)),
             onRetry: () => _refresh(ref),

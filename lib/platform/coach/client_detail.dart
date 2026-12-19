@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
+import '../nutrition/food_diary.dart';
+import '../screens/report_screen.dart';
 import '../screens/chat_screen.dart';
 import '../screens/checkin_screen.dart';
 import '../screens/progress_screen.dart';
@@ -48,6 +50,12 @@ class ClientDetail extends ConsumerWidget {
         appBar: AppBar(
           title: Text(link.otherName),
           actions: [
+            if (active)
+              IconButton(
+                tooltip: tr(lang, 'تقرير التقدم', 'Progress report'),
+                icon: const Icon(Icons.assessment_outlined),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportScreen(clientId: id, clientName: link.otherName))),
+              ),
             IconButton(icon: const Icon(Icons.chat_bubble_outline), onPressed: () => openChatForLink(context, ref, link.id, link.otherName)),
             PopupMenuButton<String>(
               onSelected: (v) => _status(context, ref, v),
@@ -71,7 +79,7 @@ class ClientDetail extends ConsumerWidget {
           if (active) ProgressScreen(clientId: id) else paused,
           if (active) _Checkins(clientId: id) else paused,
           if (active) _Programs(clientId: id) else paused,
-          if (active) ClientNutrition(clientId: id) else paused,
+          if (active) Column(children: [ClientDiaryCard(clientId: id), Expanded(child: ClientNutrition(clientId: id))]) else paused,
         ]),
       ),
     );

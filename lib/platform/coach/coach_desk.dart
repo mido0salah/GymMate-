@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/ai_screens.dart' show AiProgramScreen;
 import '../api/models.dart';
 import '../payments/payments.dart' show egp, WalletScreen;
 import '../state.dart';
@@ -856,6 +857,15 @@ class CoachLibraryScreen extends ConsumerWidget {
       builder: (ctx) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
           ListTile(title: Text(tr(lang, 'ابدأ منين؟', 'Start from'), style: Theme.of(ctx).textTheme.titleMedium)),
+          ListTile(
+            leading: const Icon(Icons.auto_awesome),
+            title: Text(tr(lang, 'اعمله بالذكاء الاصطناعي', 'Draft it with AI')),
+            subtitle: Text(tr(lang, 'لعميل معيّن أو للمكتبة، وتعدّله بعدها', 'For a client or the library; edit it after')),
+            onTap: () {
+              Navigator.pop(ctx);
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiProgramScreen(forCoach: true)));
+            },
+          ),
           ListTile(leading: const Icon(Icons.edit_note), title: Text(tr(lang, 'برنامج فاضي', 'A blank program')), onTap: () => Navigator.pop(ctx, blankProgram(lang))),
           for (final t in templates)
             ListTile(leading: const Icon(Icons.copy_all_outlined), title: Text(t.title(lang)), subtitle: Text(tr(lang, '${t.days.length} أيام', '${t.days.length} days')), onTap: () => Navigator.pop(ctx, t)),

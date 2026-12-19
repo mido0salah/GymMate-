@@ -54,6 +54,11 @@ final coach = {
   'modes': ['online'], 'yearsExperience': 10, 'city': 'Cairo', 'status': 'published', 'verified': true, 'ratingAvg': 0, 'ratingCount': 0, 'maxClients': 50,
 };
 
+final report = {
+  'from': '2026-11-15', 'to': '2026-12-14', 'days': 30, 'workouts': 12, 'minutes': 640, 'volumeKg': 48250, 'workoutsPerWeek': 2.8,
+  'records': [{'exerciseId': 'e1', 'nameEn': 'Squat', 'nameAr': 'سكوات', 'kind': 'max_weight', 'value': 110}],
+  'weight': {'start': 82, 'end': 80.5, 'change': -1.5}, 'food': {'loggedDays': 20, 'avgCalories': 2150, 'avgProteinG': 150.5, 'avgWaterMl': 2600},
+};
 final challenge = {
   'id': 'ch1', 'ownerKind': 'coach', 'ownerName': 'Karim Samir', 'coachUserId': coachId, 'gymId': null, 'title': 'December workouts', 'description': '', 'metric': 'workouts',
   'goal': 12, 'prize': 'Free month', 'startsOn': '2026-12-01', 'endsOn': '2026-12-31', 'status': 'active', 'phase': 'live', 'participants': 2, 'joined': true,
@@ -81,6 +86,12 @@ Object? route(String method, String path) {
     '/api/v1/me' => me,
     '/api/v1/me/programs' => {'items': [program]},
     '/api/v1/me/programs/p1' => program,
+    '/api/v1/me/report' => report,
+    '/api/v1/coach/clients/$coachId/report' => report,
+    '/api/v1/coach/clients/$coachId/food-log/summary' => {'items': [
+        {'date': '2026-12-13', 'entries': 0, 'calories': 0, 'proteinG': 0, 'carbsG': 0, 'fatG': 0, 'waterMl': 0},
+        {'date': '2026-12-14', 'entries': 3, 'calories': 1850, 'proteinG': 140, 'carbsG': 180, 'fatG': 60, 'waterMl': 2500},
+      ]},
     '/api/v1/me/challenges' => {'items': [challenge]},
     '/api/v1/challenges/ch1' => challenge,
     '/api/v1/me/workouts/last-sets' => {'items': [{'exerciseId': 'e1', 'date': '2026-12-10T17:00:00Z', 'sets': [{'reps': 12, 'weightKg': 60}, {'reps': 12, 'weightKg': 60}]}]},
@@ -309,6 +320,14 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('9'), findsWidgets);
     expect(find.text('سكوات'), findsOneWidget);
+    await t.tap(find.text('تقرير التقدم'));
+    await t.pumpAndSettle();
+    expect(find.text('-1.5'), findsOneWidget);
+    expect(find.text('2150'), findsOneWidget);
+    expect(find.text('110 كجم'), findsOneWidget);
+    expect(find.text('ابعته على واتساب'), findsOneWidget);
+    await t.tap(find.byType(BackButton).last);
+    await t.pumpAndSettle();
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
 
@@ -419,6 +438,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Cut 1800'), findsOneWidget);
     expect(find.text('75%'), findsOneWidget);
+    expect(find.text('1 يوم متسجل · متوسط 1850 سعر'), findsOneWidget);
+    expect(find.byTooltip('تقرير التقدم'), findsOneWidget);
     await t.tap(find.text('اعمل نظام أكل للعميل'));
     await t.pumpAndSettle();
     await t.tap(find.text('نظام جديد من الأول'));

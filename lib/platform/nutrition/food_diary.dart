@@ -467,3 +467,44 @@ class _AddFoodSheetState extends ConsumerState<_AddFoodSheet> {
     );
   }
 }
+
+/// The last 7 days of a client's food diary, for their coach.
+final clientDiaryProvider = FutureProvider.family<List<Map<String, dynamic>>, String>((ref, clientId) async {
+  final res = await ref.watch(apiProvider).get('/coach/clients/$clientId/food-log/summary', query: {'days': '7'}) as Map<String, dynamic>;
+  return [for (final d in res['items'] as List) d as Map<String, dynamic>];
+});
+
+class ClientDiaryCard extends ConsumerWidget {
+  const ClientDiaryCard({super.key, required this.clientId});
+  final String clientId;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final days = ref.watch(clientDiaryProvider(clientId)).value;
+    if (days == null) return const SizedBox.shrink();
+    final logged = days.where((d) => (d['entries'] as int) > 0).toList();
+    final avg = logged.isEmpty ? 0 : logged.fold<num>(0, (a, d) => a + (d['calories'] as num)) ~/ logged.length;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: ExpansionTile(
+        leading: const Icon(Icons.restaurant_menu),
+        title: Text(tr(lang, 'يوميات أكل العميل (آخر 7 أيام)', "Client's food diary (last 7 days)")),
+        subtitle: Text(logged.isEmpty
+            ? tr(lang, 'مسجّلش أكل الأسبوع ده', 'Nothing logged this week')
+            : tr(lang, '${logged.length} يوم متسجل · متوسط $avg سعر', '${logged.length} days logged · avg $avg kcal')),
+        children: [
+          for (final d in days.reversed)
+            ListTile(
+              dense: true,
+              title: Text(d['date'] as String),
+              subtitle: (d['entries'] as int) == 0
+                  ? Text(tr(lang, 'مفيش تسجيل', 'Not logged'))
+                  : Text(tr(lang, '${d['calories']} سعر · بروتين ${d['proteinG']} · كارب ${d['carbsG']} · دهون ${d['fatG']}',
+                      '${d['calories']} kcal · P ${d['proteinG']} · C ${d['carbsG']} · F ${d['fatG']}')),
+              trailing: Text('💧 ${d['waterMl']}'),
+            ),
+        ],
+      ),
+    );
+  }
+}

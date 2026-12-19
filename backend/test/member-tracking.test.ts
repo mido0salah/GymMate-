@@ -132,3 +132,46 @@ describe("last sets", () => {
     expect((await call("GET", `/api/v1/me/workouts/last-sets?exerciseIds=nope`, me)).statusCode).toBe(400);
   });
 });
+
+describe("progress report", () => {
+  it("sums training, new records, weight and food for the period, for me and my coach", async () => {
+    const t = localDate();
+    await call("PUT", `/api/v1/me/measurements/${addDays(t, -5)}`, me, { weightKg: 82 });
+    await call("PUT", `/api/v1/me/measurements/${t}`, me, { weightKg: 80.5 });
+    const start = new Date(Date.now() - 3 * 3600_000);
+    await call("PUT", `/api/v1/me/workouts/${randomUUID()}`, me, {
+      startedAt: start.toISOString(), endedAt: new Date(start.getTime() + 50 * 60_000).toISOString(),
+      sets: [{ exerciseId: ex.squat, setIndex: 0, reps: 5, weightKg: 100 }, { exerciseId: ex.squat, setIndex: 1, reps: 5, weightKg: 100 }],
+    });
+    const r = await call("GET", "/api/v1/me/report?days=7", me);
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b).toMatchObject({ days: 7, to: t, workouts: 1, minutes: 50, volumeKg: 1000, weight: { start: 82, end: 80.5, change: -1.5 } });
+    expect(b.records.map((x: { nameEn: string }) => x.nameEn)).toContain("Squat");
+    expect(b.food).toMatchObject({ loggedDays: 1, avgCalories: 700 });
+    const c = await call("GET", `/api/v1/coach/clients/${me.id}/report?days=7`, coach);
+    expect(c.json().workouts).toBe(1);
+    expect((await call("GET", `/api/v1/coach/clients/${me.id}/report`, stranger)).statusCode).toBe(404);
+  });
+});
+
+describe("coach AI program", () => {
+  it("drafts a program for a client into the coach library", async () => {
+    await call("PUT", "/api/v1/coach/profile", coach, { displayName: "Coach Karim", specialties: ["strength"], modes: ["online"] });
+    next = (c) => {
+      expect(c.user).toContain("Goal: build_muscle");
+      return {
+        title_en: "Upper Lower", title_ar: "علوي سفلي", why_en: "Balanced.", why_ar: "متوازن.",
+        days: [{ title_en: "Lower", title_ar: "سفلي", exercises: [{ slug: "squat", sets: 3, reps_min: 6, reps_max: 8, rest_seconds: 120, notes: "" }, { slug: "made_up", sets: 3, reps_min: 6, reps_max: 8, rest_seconds: 120, notes: "" }] }],
+      };
+    };
+    const body = { daysPerWeek: 2, minutesPerSession: 45, equipment: ["barbell", "dumbbell", "bodyweight", "machine"], goal: "build_muscle", level: "beginner", clientId: me.id };
+    expect((await call("POST", "/api/v1/coach/ai/program", stranger, body)).statusCode).toBe(404);
+    expect((await call("POST", "/api/v1/coach/ai/program", coach, { ...body, clientId: stranger.id })).statusCode).toBe(404);
+    const r = await call("POST", "/api/v1/coach/ai/program", coach, body);
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ titleEn: "Upper Lower", dayCount: 1 });
+    const lib = (await call("GET", `/api/v1/coach/library/${r.json().id}`, coach)).json();
+    expect(lib.days[0].exercises).toHaveLength(1);
+  });
+});
