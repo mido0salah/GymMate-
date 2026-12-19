@@ -198,6 +198,52 @@ export const workoutRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db
   );
 
   app.get(
+    "/workouts/last-sets",
+    {
+      schema: {
+        tags: ["workouts"],
+        summary: "The working sets of the last workout that had each exercise (for 'last time' and the next weight)",
+        querystring: z.object({ exerciseIds: z.string().transform((v) => [...new Set(v.split(",").filter(Boolean))]).pipe(z.array(Uuid).min(1).max(30)) }),
+        response: {
+          200: z.object({
+            items: z.array(z.object({ exerciseId: z.string(), date: z.date(), sets: z.array(z.object({ reps: z.number().nullable(), weightKg: z.number().nullable() })) })),
+          }),
+          ...errorResponses,
+        },
+      },
+    },
+    async (req) => {
+      const ids = req.query.exerciseIds;
+      const last = await db
+        .selectFrom("workout_sets as w")
+        .innerJoin("workout_sessions as s", "s.id", "w.session_id")
+        .select(["w.exercise_id", "w.session_id", "s.started_at"])
+        .distinctOn("w.exercise_id")
+        .where("s.user_id", "=", req.subject.userId)
+        .where("w.exercise_id", "in", ids)
+        .where("w.is_warmup", "=", false)
+        .orderBy("w.exercise_id")
+        .orderBy("s.started_at", "desc")
+        .execute();
+      if (!last.length) return { items: [] };
+      const sets = await db
+        .selectFrom("workout_sets")
+        .select(["exercise_id", "session_id", "reps", "weight_kg"])
+        .where((eb) => eb.or(last.map((l) => eb.and([eb("exercise_id", "=", l.exercise_id), eb("session_id", "=", l.session_id)]))))
+        .where("is_warmup", "=", false)
+        .orderBy("set_index")
+        .execute();
+      return {
+        items: last.map((l) => ({
+          exerciseId: l.exercise_id,
+          date: l.started_at,
+          sets: sets.filter((x) => x.exercise_id === l.exercise_id && x.session_id === l.session_id).map((x) => ({ reps: x.reps, weightKg: x.weight_kg === null ? null : Number(x.weight_kg) })),
+        })),
+      };
+    },
+  );
+
+  app.get(
     "/workouts/:id",
     { schema: { tags: ["workouts"], params: z.object({ id: Uuid }), response: { 200: SessionOut, ...errorResponses } } },
     async (req) => {

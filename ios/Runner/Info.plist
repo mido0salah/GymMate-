@@ -16,7 +16,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>GymMate lets you pick a form video to send your coach.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>GymMate uses the camera to count your reps and check your form on the phone. A form video leaves it only when you send it to your coach.</string>
+	<string>GymMate uses the camera to count your reps and check your form on the phone, and to photograph a meal when you ask for its calories. A form video leaves the phone only when you send it to your coach.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
