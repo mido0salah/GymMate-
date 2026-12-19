@@ -92,6 +92,9 @@ Object? route(String method, String path) {
     '/api/v1/me/notifications' => {'items': [{'id': 'n1', 'type': 'membership.expiring', 'title': 'اشتراكك قرب يخلص', 'body': 'x', 'data': {}, 'read': false, 'createdAt': '2026-12-10T18:00:00Z'}], 'unread': 1},
     '/api/v1/gyms' => {'items': [{'id': 'g1', 'name': 'Power Zone', 'slug': 'power-zone', 'ownerUserId': uid, 'city': 'Cairo', 'currency': 'EGP', 'status': 'active', 'createdAt': '2026-12-01T10:00:00Z'}]},
     '/api/v1/gyms/g1/branches' => {'items': [{'id': 'b1', 'gymId': 'g1', 'name': 'Nasr City'}]},
+    '/api/v1/gyms/g1/members/gm1/contacts' => {'followUpOn': '2026-12-20', 'items': [{'id': 'c1', 'kind': 'call', 'outcome': 'will_renew', 'note': '', 'nextFollowUpOn': '2026-12-20', 'createdBy': uid, 'createdByName': 'Abo Salah', 'createdAt': '2026-12-12T10:00:00Z'}]},
+    '/api/v1/gyms/g1/leads' => {'dueCount': 1, 'items': [{'id': 'l1', 'branchId': null, 'fullName': 'Youssef Lead', 'phone': '+201033333333', 'source': 'instagram', 'interestPlanId': null, 'interestPlanNameAr': null, 'interestPlanNameEn': null, 'status': 'contacted', 'lostReason': null, 'assignedTo': uid, 'assignedToName': 'Abo Salah', 'nextFollowUpOn': '2026-12-14', 'trialOn': null, 'notes': '', 'memberId': null, 'createdAt': '2026-12-10T10:00:00Z', 'lastContactAt': null, 'due': true}]},
+    '/api/v1/gyms/g1/renewals' => {'items': [{'memberId': 'gm1', 'fullName': 'Hany Ramzy', 'phone': '+201011112222', 'linked': true, 'planNameAr': 'شهري', 'planNameEn': 'Monthly', 'endsOn': '2026-12-17', 'daysLeft': 3, 'kind': 'ending', 'followUpOn': null, 'lastContactAt': null, 'lastOutcome': null, 'due': true}]},
     '/api/v1/gyms/g1/offers' => {'items': [{'id': 'o1', 'name': 'Ramadan', 'code': 'RAMADAN', 'kind': 'percent', 'value': 20, 'planIds': [], 'startsOn': null, 'endsOn': null, 'maxUses': null, 'uses': 0, 'status': 'active', 'createdAt': '2026-12-01T10:00:00Z'}]},
     '/api/v1/gyms/g1/plans' => {'items': [{'id': 'pl1', 'nameEn': 'Monthly', 'nameAr': 'شهري', 'durationDays': 30, 'price': 650, 'maxFreezeDays': 7, 'visitLimit': null, 'status': 'active'}]},
     '/api/v1/gyms/g1/members' => {'items': [{'id': 'gm1', 'fullName': 'Hany Ramzy', 'phone': '+201011112222', 'homeBranchId': 'b1', 'joinCode': 'ABCD2345', 'linked': true, 'status': 'active', 'notes': '', 'createdAt': '2026-12-01T10:00:00Z', 'current': membership, 'lastCheckInAt': null}], 'nextCursor': null},
@@ -456,8 +459,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('ABCD2345'), findsOneWidget);
     expect(find.text('تجميد'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('نكلمه يوم 2026-12-20'), 200, scrollable: find.byType(Scrollable).last);
+    expect(find.text('مكالمة · هيجدد'), findsOneWidget);
     // Renew with an offer, part paid with a due date for the rest.
-    await t.scrollUntilVisible(find.text('تجديد'), 200, scrollable: find.byType(Scrollable).last);
+    await t.scrollUntilVisible(find.text('تجديد'), -200, scrollable: find.byType(Scrollable).last);
     await t.tap(find.text('تجديد'));
     await t.pumpAndSettle();
     await t.tap(find.text('شهري'));
@@ -476,5 +481,14 @@ void main() {
     await t.tap(find.text('الباقات').last);
     await t.pumpAndSettle();
     expect(find.text('شهري'), findsOneWidget);
+    await t.tap(find.text('نظرة عامة').last);
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('المبيعات: المهتمين والتجديدات والرسائل'), -200, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text('المبيعات: المهتمين والتجديدات والرسائل'));
+    await t.pumpAndSettle();
+    expect(find.text('Youssef Lead'), findsOneWidget);
+    await t.tap(find.text('التجديدات'));
+    await t.pumpAndSettle();
+    expect(find.text('Hany Ramzy'), findsOneWidget);
   });
 }
