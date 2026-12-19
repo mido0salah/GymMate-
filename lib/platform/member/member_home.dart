@@ -167,17 +167,13 @@ class _TodayCard extends ConsumerWidget {
       child: InkWell(
         onTap: open,
         child: Stack(children: [
+          Positioned.fill(child: Image.asset('assets/images/today.jpg', fit: BoxFit.cover)),
           const Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF34382A), Color(0xFF1B1B1B)]),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x33000000), Color(0xE6131313)]),
               ),
             ),
-          ),
-          PositionedDirectional(
-            top: -10,
-            end: -24,
-            child: Transform.rotate(angle: -0.5, child: Icon(Icons.fitness_center, size: 150, color: GM.accent.withValues(alpha: 0.10))),
           ),
           Padding(
             padding: const EdgeInsets.all(18),
@@ -304,7 +300,7 @@ class _CategoriesState extends ConsumerState<_Categories> {
             scrollDirection: Axis.horizontal,
             itemCount: shown.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => _CategoryCard(program: shown[i], lang: lang, onTap: widget.onTrain),
+            itemBuilder: (_, i) => _CategoryCard(program: shown[i], lang: lang, image: 'assets/images/category_${i % 3 + 1}.jpg', onTap: widget.onTrain),
           ),
         ),
     ]);
@@ -312,9 +308,9 @@ class _CategoriesState extends ConsumerState<_Categories> {
 }
 
 class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({required this.program, required this.lang, this.onTap});
+  const _CategoryCard({required this.program, required this.lang, required this.image, this.onTap});
   final Program program;
-  final String lang;
+  final String lang, image;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -326,12 +322,12 @@ class _CategoryCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Stack(children: [
+              Positioned.fill(child: Image.asset(image, fit: BoxFit.cover)),
               const Positioned.fill(
                 child: DecoratedBox(
-                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A2D33), Color(0xFF161616)])),
+                  decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x22000000), Color(0xE6131313)])),
                 ),
               ),
-              PositionedDirectional(top: 6, end: 6, child: Icon(Icons.sports_gymnastics, size: 70, color: GM.text.withValues(alpha: 0.08))),
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [

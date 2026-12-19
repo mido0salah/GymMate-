@@ -39,11 +39,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget build(BuildContext context) {
     final lang = ref.watch(langProvider);
     final slides = [
-      (Icons.fitness_center, tr(lang, 'مفيش أعذار', 'NO MORE EXCUSES'), tr(lang, 'ابدأ دلوقتي', 'DO IT NOW'),
+      ('assets/images/onboarding_1.jpg', tr(lang, 'مفيش أعذار', 'NO MORE EXCUSES'), tr(lang, 'ابدأ دلوقتي', 'DO IT NOW'),
           tr(lang, 'تمارين، كوتشات، وأدوات للجيم، معمولة عشان تفضل ماشي.', 'Workouts, coaches and gym tools designed around momentum.')),
-      (Icons.directions_run, tr(lang, 'اتمرن بهدف', 'TRAIN WITH INTENT'), tr(lang, 'كل عدّة بتفرق', 'EVERY REP COUNTS'),
+      ('assets/images/onboarding_2.jpg', tr(lang, 'اتمرن بهدف', 'TRAIN WITH INTENT'), tr(lang, 'كل عدّة بتفرق', 'EVERY REP COUNTS'),
           tr(lang, 'برامج جاهزة، متابعة لتقدمك، وتصحيح أداء بالكاميرا.', 'Ready plans, progress cards and guided form checks.')),
-      (Icons.groups, tr(lang, 'مكان واحد', 'ONE PLACE'), tr(lang, 'للمتدرب والكوتش والجيم', 'EVERY ROLE'),
+      ('assets/images/onboarding_3.jpg', tr(lang, 'مكان واحد', 'ONE PLACE'), tr(lang, 'للمتدرب والكوتش والجيم', 'EVERY ROLE'),
           tr(lang, 'المتدرب والكوتش وصاحب الجيم والريسبشن، كل واحد بأدواته.', 'Members, coaches, gym owners and front desk, each with their own tools.')),
     ];
     final last = _page == slides.length - 1;
@@ -52,7 +52,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         PageView(
           controller: _pages,
           onPageChanged: (i) => setState(() => _page = i),
-          children: [for (final s in slides) _Slide(icon: s.$1, title: s.$2, tag: s.$3, body: s.$4)],
+          children: [for (final s in slides) _Slide(image: s.$1, title: s.$2, tag: s.$3, body: s.$4)],
         ),
         SafeArea(
           child: Align(
@@ -91,21 +91,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 }
 
 class _Slide extends StatelessWidget {
-  const _Slide({required this.icon, required this.title, required this.tag, required this.body});
-  final IconData icon;
+  const _Slide({required this.image, required this.title, required this.tag, required this.body});
+  final String image;
   final String title, tag, body;
 
   @override
   Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
+        Image.asset(image, fit: BoxFit.cover),
         const DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2E3027), Color(0xFF1A1A1A), GM.bg]),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x66000000), Color(0x33000000), Color(0xDD131313), GM.bg],
+              stops: [0, 0.35, 0.7, 1],
+            ),
           ),
-        ),
-        PositionedDirectional(
-          top: 60,
-          end: -60,
-          child: Transform.rotate(angle: -0.5, child: Icon(icon, size: 320, color: GM.accent.withValues(alpha: 0.07))),
         ),
         Align(
           alignment: Alignment.bottomCenter,
@@ -134,18 +135,13 @@ class AuthHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 220,
+        height: 260,
         child: Stack(fit: StackFit.expand, children: [
+          Image.asset('assets/images/sign_in.jpg', fit: BoxFit.cover),
           const DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2E3027), GM.bg]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x55000000), Color(0xCC131313), GM.bg]),
             ),
-          ),
-          PositionedDirectional(
-            top: -20,
-            end: -40,
-            child: Transform.rotate(angle: -0.5, child: Icon(Icons.fitness_center, size: 220, color: GM.accent.withValues(alpha: 0.08))),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),

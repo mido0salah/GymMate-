@@ -176,7 +176,7 @@ class PillNavBar extends StatelessWidget {
           child: Row(children: [
             for (var i = 0; i < destinations.length; i++)
               Expanded(
-                flex: i == selectedIndex ? 2 : 1,
+                flex: i == selectedIndex ? 3 : 1,
                 child: _PillNavItem(destination: destinations[i], selected: i == selectedIndex, onTap: () => onDestinationSelected(i)),
               ),
           ]),
@@ -211,18 +211,21 @@ class _PillNavItem extends StatelessWidget {
             curve: Curves.easeOut,
             height: 46,
             margin: const EdgeInsets.symmetric(horizontal: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(color: selected ? GM.accent : Colors.transparent, borderRadius: BorderRadius.circular(26)),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              icon,
-              if (selected) ...[
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(destination.label,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: GM.onAccent)),
-                ),
-              ],
-            ]),
+            child: Padding(
+              // Not animated: a tab that just lost focus is narrow at once.
+              padding: EdgeInsets.symmetric(horizontal: selected ? 12 : 0),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                icon,
+                if (selected) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(destination.label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: GM.onAccent)),
+                  ),
+                ],
+              ]),
+            ),
           ),
         ),
       ),
