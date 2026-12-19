@@ -54,6 +54,15 @@ final coach = {
   'modes': ['online'], 'yearsExperience': 10, 'city': 'Cairo', 'status': 'published', 'verified': true, 'ratingAvg': 0, 'ratingCount': 0, 'maxClients': 50,
 };
 
+final challenge = {
+  'id': 'ch1', 'ownerKind': 'coach', 'ownerName': 'Karim Samir', 'coachUserId': coachId, 'gymId': null, 'title': 'December workouts', 'description': '', 'metric': 'workouts',
+  'goal': 12, 'prize': 'Free month', 'startsOn': '2026-12-01', 'endsOn': '2026-12-31', 'status': 'active', 'phase': 'live', 'participants': 2, 'joined': true,
+  'myScore': 4, 'myRank': 2, 'top': [
+    {'rank': 1, 'userId': coachId, 'name': 'Mona', 'score': 6, 'done': false, 'me': false},
+    {'rank': 2, 'userId': uid, 'name': 'Abo Salah', 'score': 4, 'done': false, 'me': true},
+  ],
+};
+
 final membership = {
   'id': 'ms1', 'planId': 'pl1', 'planNameEn': 'Monthly', 'planNameAr': 'شهري', 'status': 'active', 'startsOn': '2026-12-01', 'endsOn': '2026-12-30', 'daysLeft': 17,
   'price': 650, 'amountPaid': 650, 'visitsUsed': 6, 'visitLimit': null, 'maxFreezeDays': 7, 'freezeDaysUsed': 0, 'frozenOn': null, 'freezeUntil': null,
@@ -72,6 +81,8 @@ Object? route(String method, String path) {
     '/api/v1/me' => me,
     '/api/v1/me/programs' => {'items': [program]},
     '/api/v1/me/programs/p1' => program,
+    '/api/v1/me/challenges' => {'items': [challenge]},
+    '/api/v1/challenges/ch1' => challenge,
     '/api/v1/me/workouts/last-sets' => {'items': [{'exerciseId': 'e1', 'date': '2026-12-10T17:00:00Z', 'sets': [{'reps': 12, 'weightKg': 60}, {'reps': 12, 'weightKg': 60}]}]},
     '/api/v1/me/food-log' => {'date': '2026-12-14', 'waterMl': 750, 'totals': {'calories': 920, 'proteinG': 35.2, 'carbsG': 150, 'fatG': 19}, 'entries': [
         {'id': 'f1', 'clientId': 'c1', 'date': '2026-12-14', 'meal': 'breakfast', 'name': 'فول', 'foodId': null, 'grams': 200, 'calories': 220, 'proteinG': 15.2, 'carbsG': 30, 'fatG': 4, 'source': 'list', 'createdAt': '2026-12-14T08:00:00Z'},
@@ -248,6 +259,14 @@ void main() {
       await t.tap(find.text(tab).last);
       await t.pumpAndSettle();
     }
+    expect(find.text('التحديات 🏆'), findsOneWidget);
+    await t.tap(find.text('December workouts'));
+    await t.pumpAndSettle();
+    expect(find.text('Abo Salah (إنت)'), findsOneWidget);
+    expect(find.text('🥇'), findsOneWidget);
+    expect(find.text('انسحب من التحدي'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
     await t.tap(find.text('جيمات').last);
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Iron Club').first);
@@ -518,6 +537,9 @@ void main() {
     await t.tap(find.text('نظرة عامة').last);
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('المبيعات: المهتمين والتجديدات والرسائل'), -200, scrollable: find.byType(Scrollable).last);
+    await t.ensureVisible(find.text('المبيعات: المهتمين والتجديدات والرسائل'));
+    await t.pumpAndSettle();
+    expect(find.text('تحديات الأعضاء ولوحة المتصدرين'), findsOneWidget);
     await t.tap(find.text('المبيعات: المهتمين والتجديدات والرسائل'));
     await t.pumpAndSettle();
     expect(find.text('Youssef Lead'), findsOneWidget);

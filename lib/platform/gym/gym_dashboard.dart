@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../challenges/challenges.dart';
 import '../api/models.dart';
 import '../state.dart';
 import '../ui.dart';
@@ -397,6 +398,14 @@ class _Overview extends ConsumerWidget {
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WalletScreen(account: gym.id))),
                       icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
                       label: Text(tr(lang, 'أرباح البيع أونلاين والسحب', 'Online sales and withdrawals')),
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OwnerChallengesScreen(basePath: '/gyms/${gym.id}/challenges', forGym: true))),
+                      icon: const Icon(Icons.emoji_events_outlined, size: 18),
+                      label: Text(tr(lang, 'تحديات الأعضاء ولوحة المتصدرين', 'Member challenges and leaderboard')),
                     ),
                   ),
                 ]),

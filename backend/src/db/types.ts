@@ -1014,6 +1014,29 @@ export interface WaterLogsTable {
   updated_at: Timestamp;
 }
 
+export interface ChallengesTable {
+  id: Generated<string>;
+  owner_kind: "coach" | "gym";
+  coach_user_id: string | null;
+  gym_id: string | null;
+  title: string;
+  description: Generated<string>;
+  metric: "workouts" | "volume_kg" | "minutes" | "check_ins";
+  goal: ColumnType<string | null, number | null | undefined, number | null>;
+  prize: Generated<string>;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  status: Generated<"active" | "cancelled">;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
+export interface ChallengeParticipantsTable {
+  challenge_id: string;
+  user_id: string;
+  joined_at: Timestamp;
+}
+
 export interface DB {
   posts: PostsTable;
   post_likes: PostLikesTable;
@@ -1079,6 +1102,8 @@ export interface DB {
   current_personal_records: PersonalRecordsTable;
   measurements: MeasurementsTable;
   food_logs: FoodLogsTable;
+  challenges: ChallengesTable;
+  challenge_participants: ChallengeParticipantsTable;
   water_logs: WaterLogsTable;
   progress_photos: ProgressPhotosTable;
   users: UsersTable;
