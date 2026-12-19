@@ -125,7 +125,7 @@ class _GymDashboardState extends ConsumerState<GymDashboard> {
             if (owner && gym.verificationStatus != 'verified') _VerificationBanner(gym: gym, lang: lang),
             Expanded(child: IndexedStack(index: tab, children: pages)),
           ]),
-          bottomNavigationBar: NavigationBar(
+          bottomNavigationBar: PillNavBar(
             selectedIndex: tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
             destinations: destinations,
@@ -205,7 +205,7 @@ class _Desk extends ConsumerWidget {
                 Container(
                   width: 58,
                   height: 58,
-                  decoration: BoxDecoration(color: const Color(0x1F0D1014), borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: const Color(0x1F131313), borderRadius: BorderRadius.circular(16)),
                   child: const Icon(Icons.qr_code_scanner, color: GM.onAccent, size: 30),
                 ),
                 const SizedBox(width: 14),

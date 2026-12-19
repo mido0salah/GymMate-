@@ -289,17 +289,18 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(app());
     await t.pumpAndSettle();
-    expect(find.text('Abo Salah'), findsOneWidget);
+    expect(find.text('أهلاً Abo Salah،'), findsOneWidget);
     expect(find.text('رجل'), findsOneWidget); // today's workout
     expect(find.text('من الكوتش'), findsOneWidget);
     expect(find.text('عاداتك النهارده'), findsOneWidget);
     expect(find.text('3/8'), findsOneWidget);
     expect(find.text('1 من 2'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('تقدّمي'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('2'), findsWidgets); // unread coach messages
     await t.scrollUntilVisible(find.textContaining('Iron Club'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('زحمة'), findsOneWidget);
 
-    await t.tap(find.text('أكل').last);
+    await t.tap(find.byTooltip('أكل').last);
     await t.pumpAndSettle();
     expect(find.text('يومياتك النهارده'), findsOneWidget);
     await t.tap(find.text('يومياتك النهارده'));
@@ -329,7 +330,7 @@ void main() {
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     for (final tab in ['جيمات', 'حسابي', 'تمرين']) {
-      await t.tap(find.text(tab).last);
+      await t.tap(find.byTooltip(tab).last);
       await t.pumpAndSettle();
     }
     expect(find.text('التحديات 🏆'), findsOneWidget);
@@ -340,7 +341,7 @@ void main() {
     expect(find.text('انسحب من التحدي'), findsOneWidget);
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
-    await t.tap(find.text('جيمات').last);
+    await t.tap(find.byTooltip('جيمات').last);
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Iron Club').first);
     await t.pumpAndSettle();
@@ -349,7 +350,7 @@ void main() {
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
 
-    await t.tap(find.text('الرئيسية').last);
+    await t.tap(find.byTooltip('الرئيسية').last);
     await t.pumpAndSettle();
     await t.tap(find.text('كوتش').last);
     await t.pumpAndSettle();
@@ -397,6 +398,9 @@ void main() {
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
 
+    await t.scrollUntilVisible(find.text('ابدأ التمرين'), -200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('ابدأ التمرين'));
+    await t.pumpAndSettle();
     await t.tap(find.text('ابدأ التمرين'));
     await t.pumpAndSettle();
     expect(find.byType(WorkoutScreen), findsOneWidget);
@@ -437,7 +441,7 @@ void main() {
     expect(find.text('نسبة التجديد'), findsOneWidget);
     expect(find.text('71%'), findsOneWidget);
     expect(find.text('48 جوه'), findsOneWidget);
-    await t.tap(find.text('الفريق').last);
+    await t.tap(find.byTooltip('الفريق').last);
     await t.pumpAndSettle();
     expect(find.text('Rana Desk'), findsOneWidget);
     expect(find.text('ضيف سيلز'), findsOneWidget);
@@ -476,7 +480,7 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(app());
     await t.pumpAndSettle();
-    await t.tap(find.text('حسابي').last);
+    await t.tap(find.byTooltip('حسابي').last);
     await t.pumpAndSettle();
     await t.tap(find.text('لوحة الكوتش'));
     await t.pumpAndSettle();
@@ -576,11 +580,11 @@ void main() {
     addTearDown(t.view.reset);
     await t.pumpWidget(app());
     await t.pumpAndSettle();
-    await t.tap(find.text('تمرين').last);
+    await t.tap(find.byTooltip('تمرين').last);
     await t.pumpAndSettle();
     expect(find.text('Power Zone'), findsOneWidget); // gym strip on the Train tab
     expect(find.text('1'), findsWidgets); // unread notification
-    await t.tap(find.text('حسابي').last);
+    await t.tap(find.byTooltip('حسابي').last);
     await t.pumpAndSettle();
     await t.tap(find.text('الجيم بتاعي'));
     await t.pumpAndSettle();
@@ -607,7 +611,7 @@ void main() {
     await t.scrollUntilVisible(find.text('Hany Ramzy'), 200,
         scrollable: find.byType(Scrollable).last);
     expect(find.text('Hany Ramzy'), findsOneWidget); // at risk
-    await t.tap(find.text('الأعضاء').last);
+    await t.tap(find.byTooltip('الأعضاء').last);
     await t.pumpAndSettle();
     await t.tap(find.text('Hany Ramzy'));
     await t.pumpAndSettle();
@@ -636,10 +640,10 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
-    await t.tap(find.text('الباقات').last);
+    await t.tap(find.byTooltip('الباقات').last);
     await t.pumpAndSettle();
     expect(find.text('شهري'), findsOneWidget);
-    await t.tap(find.text('نظرة عامة').last);
+    await t.tap(find.byTooltip('نظرة عامة').last);
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('المبيعات: المهتمين والتجديدات والرسائل'), -200, scrollable: find.byType(Scrollable).last);
     await t.ensureVisible(find.text('المبيعات: المهتمين والتجديدات والرسائل'));

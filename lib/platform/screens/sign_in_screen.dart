@@ -3,13 +3,33 @@ import 'package:material_ui/material_ui.dart';
 
 import '../state.dart';
 import '../ui.dart';
+import 'onboarding_screen.dart';
 
 /// Production builds (API_URL + Supabase project) sign in with a one-time code.
-class SignInGate extends ConsumerWidget {
+/// The welcome slides come first, once per phone.
+class SignInGate extends ConsumerStatefulWidget {
   const SignInGate({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      ref.watch(supabaseAuthProvider).configured && defaultApiUrl.isNotEmpty ? const CodeSignInScreen() : const SignInScreen();
+  ConsumerState<SignInGate> createState() => _SignInGateState();
+}
+
+class _SignInGateState extends ConsumerState<SignInGate> {
+  bool? _seen;
+
+  @override
+  void initState() {
+    super.initState();
+    onboardingSeen().then((v) {
+      if (mounted) setState(() => _seen = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_seen == null) return const Scaffold();
+    if (!_seen!) return OnboardingScreen(onDone: () => setState(() => _seen = true));
+    return ref.watch(supabaseAuthProvider).configured && defaultApiUrl.isNotEmpty ? const CodeSignInScreen() : const SignInScreen();
+  }
 }
 
 class CodeSignInScreen extends ConsumerStatefulWidget {
@@ -81,14 +101,12 @@ class _CodeSignInScreenState extends ConsumerState<CodeSignInScreen> {
     final lang = ref.watch(langProvider);
     final theme = Theme.of(context);
     return Scaffold(
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(24), children: [
-          const SizedBox(height: 40),
-          Icon(Icons.fitness_center, size: 64, color: theme.colorScheme.primary),
-          const SizedBox(height: 12),
-          Text('GymMate', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
-          Text(tr(lang, 'تمرينك، أكلك، الكوتش والجيم في مكان واحد', 'Training, food, your coach and your gym in one place'), textAlign: TextAlign.center),
-          const SizedBox(height: 32),
+      body: ListView(padding: EdgeInsets.zero, children: [
+        AuthHero(
+          title: tr(lang, 'أهلاً بيك', 'Welcome back'),
+          subtitle: tr(lang, 'تمرينك، أكلك، الكوتش والجيم في مكان واحد', 'Training, food, your coach and your gym in one place'),
+        ),
+        Padding(padding: const EdgeInsets.all(24), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (_sentTo == null) ...[
             SegmentedButton<bool>(
               segments: [
@@ -155,8 +173,8 @@ class _CodeSignInScreenState extends ConsumerState<CodeSignInScreen> {
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),
-        ]),
-      ),
+        ])),
+      ]),
     );
   }
 }
@@ -229,16 +247,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final lang = ref.watch(langProvider);
     final theme = Theme.of(context);
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
+      body: ListView(padding: EdgeInsets.zero, children: [
+        AuthHero(title: tr(lang, 'أهلاً بيك', 'Welcome back'), subtitle: tr(lang, 'نسخة التجربة على السيرفر الجديد', 'Test build on the new server')),
+        Padding(
           padding: const EdgeInsets.all(24),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 24),
-            Icon(Icons.fitness_center, size: 56, color: theme.colorScheme.primary),
-            const SizedBox(height: 12),
-            Text('GymMate', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
-            Text(tr(lang, 'نسخة التجربة على السيرفر الجديد', 'Test build on the new server'), textAlign: TextAlign.center),
-            const SizedBox(height: 28),
             TextField(
               controller: _url,
               keyboardType: TextInputType.url,
@@ -283,8 +298,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               textAlign: TextAlign.center,
             ),
           ],
-        ),
-      ),
+        )),
+      ]),
     );
   }
 }

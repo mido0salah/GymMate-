@@ -1,17 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
-/// GymMate's look: near-black ground, raised dark cards, one lime accent.
+/// GymMate's look: neutral near-black ground, raised dark cards, one bright lime accent.
 class GM {
-  static const bg = Color(0xFF0D1014);
-  static const surface = Color(0xFF171B21);
-  static const surfaceHigh = Color(0xFF232A33);
-  static const border = Color(0xFF252B33);
-  static const nav = Color(0xFF12161B);
+  static const bg = Color(0xFF131313);
+  static const surface = Color(0xFF1B1B1B);
+  static const surfaceHigh = Color(0xFF262626);
+  static const border = Color(0xFF2A2A2A);
+  static const nav = Color(0xFF1B1B1B);
   static const text = Color(0xFFF2F4F7);
-  static const muted = Color(0xFFA9B1BC);
-  static const faint = Color(0xFF8A93A0);
-  static const accent = Color(0xFFC8F548);
-  static const onAccent = Color(0xFF0D1014);
+  static const muted = Color(0xFFA8A8AD);
+  static const faint = Color(0xFF8A8A90);
+  static const accent = Color(0xFFCDFF09);
+  static const onAccent = Color(0xFF131313);
   static const good = Color(0xFF4DD4AC);
   static const goodBg = Color(0xFF12302A);
   static const warn = Color(0xFFFFAA5C);
@@ -80,7 +80,7 @@ class GM {
               color: s.contains(WidgetState.selected) ? accent : faint,
             )),
       ),
-      navigationRailTheme: const NavigationRailThemeData(backgroundColor: nav, selectedIconTheme: IconThemeData(color: accent), indicatorColor: Color(0x29C8F548)),
+      navigationRailTheme: const NavigationRailThemeData(backgroundColor: nav, selectedIconTheme: IconThemeData(color: accent), indicatorColor: Color(0x29CDFF09)),
       tabBarTheme: const TabBarThemeData(labelColor: accent, unselectedLabelColor: faint, indicatorColor: accent, dividerColor: border),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(backgroundColor: accent, foregroundColor: onAccent),
       snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
@@ -150,4 +150,82 @@ class Heading extends StatelessWidget {
           if (action != null) TextButton(onPressed: onAction, child: Text(action!, style: const TextStyle(fontWeight: FontWeight.w700))),
         ]),
       );
+}
+
+/// The floating bottom bar: a rounded dark pill where the open tab grows into
+/// a lime capsule with its name, and the other tabs show only their icon.
+/// Takes the same [NavigationDestination]s as [NavigationBar].
+class PillNavBar extends StatelessWidget {
+  const PillNavBar({super.key, required this.selectedIndex, required this.onDestinationSelected, required this.destinations});
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+  final List<NavigationDestination> destinations;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: GM.nav,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(color: GM.border),
+            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
+          ),
+          child: Row(children: [
+            for (var i = 0; i < destinations.length; i++)
+              Expanded(
+                flex: i == selectedIndex ? 2 : 1,
+                child: _PillNavItem(destination: destinations[i], selected: i == selectedIndex, onTap: () => onDestinationSelected(i)),
+              ),
+          ]),
+        ),
+      );
+}
+
+class _PillNavItem extends StatelessWidget {
+  const _PillNavItem({required this.destination, required this.selected, required this.onTap});
+  final NavigationDestination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = IconTheme.merge(
+      data: IconThemeData(color: selected ? GM.onAccent : GM.faint, size: 22),
+      child: selected ? destination.selectedIcon ?? destination.icon : destination.icon,
+    );
+    return Tooltip(
+      message: destination.label,
+      child: Semantics(
+        selected: selected,
+        button: true,
+        label: destination.label,
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(26),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+            height: 46,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(color: selected ? GM.accent : Colors.transparent, borderRadius: BorderRadius.circular(26)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              icon,
+              if (selected) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(destination.label,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: GM.onAccent)),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
