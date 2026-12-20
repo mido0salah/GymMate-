@@ -929,6 +929,16 @@ export interface GymPickupPointsTable {
   created_at: Timestamp;
   updated_at: Timestamp;
 }
+export interface GymCoachPartnersTable {
+  gym_id: string;
+  coach_user_id: string;
+  note: Generated<string>;
+  status: Generated<"active" | "ended">;
+  ended_by: "gym" | "coach" | null;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
 export interface PaymentEventsTable {
   id: Generated<string>;
   provider: string;
@@ -1345,6 +1355,7 @@ export interface DB {
   products: ProductsTable;
   shop_orders: ShopOrdersTable;
   gym_pickup_points: GymPickupPointsTable;
+  gym_coach_partners: GymCoachPartnersTable;
   gym_pt_assessments: GymPtAssessmentsTable;
   shop_order_items: ShopOrderItemsTable;
   ai_requests: AiRequestsTable;
