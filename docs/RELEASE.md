@@ -126,7 +126,7 @@ Upload `build/web` to any static host (Firebase Hosting, Netlify, Cloudflare Pag
 ## 7. Launch checklist
 
 - [ ] Legal review of `backend/public/privacy.html` and `backend/public/terms.html` (Egyptian Personal Data Protection Law 151/2020; consumer protection for the shop).
-- [ ] Commission rates confirmed (`COMMISSION_COACH`, `COMMISSION_GYM`, `COMMISSION_SHOP`).
+- [ ] Commission rates confirmed (`COMMISSION_COACH`, `COMMISSION_GYM`, `COMMISSION_SHOP`, and `PICKUP_GYM_SHARE`, the pickup gym's part of the shop commission).
 - [ ] Paymob live mode tested with a real small payment and a refund.
 - [ ] One real gym onboarded end to end: plans, staff, members, check-in at the door.
 - [ ] Two or three real coaches published and verified.
