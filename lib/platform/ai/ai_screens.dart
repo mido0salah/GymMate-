@@ -209,6 +209,9 @@ class _AiProgramScreenState extends ConsumerState<AiProgramScreen> {
   String? _goal;
   String? _level;
   String? _clientId;
+
+  /// Build with the equipment of this gym membership's gym.
+  String? _gymMemberId;
   final _notes = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -240,7 +243,8 @@ class _AiProgramScreenState extends ConsumerState<AiProgramScreen> {
         return;
       }
       final r = await ref.read(apiProvider).post('/me/ai/program', {
-        'daysPerWeek': _days, 'minutesPerSession': _minutes, 'equipment': _equipment.toList(),
+        'daysPerWeek': _days, 'minutesPerSession': _minutes, 'equipment': _gymMemberId == null ? _equipment.toList() : <String>[],
+        if (_gymMemberId != null) 'gymMemberId': _gymMemberId,
         'goal': _goal ?? me?.profile['goal'] ?? 'maintain', 'level': _level ?? me?.profile['experience'] ?? 'beginner', 'notes': _notes.text.trim(),
       }) as Map<String, dynamic>;
       ref.invalidate(programsProvider);
@@ -313,18 +317,28 @@ class _AiProgramScreenState extends ConsumerState<AiProgramScreen> {
           ]),
           const SizedBox(height: 12),
           Text(tr(lang, 'المتاح عندك', 'Equipment you have'), style: theme.textTheme.titleSmall),
-          Wrap(spacing: 8, children: [
-            for (final e in equipment.entries)
-              FilterChip(
-                label: Text(tr(lang, e.value.$1, e.value.$2)),
-                selected: _equipment.contains(e.key),
-                onSelected: (on) => setState(() => on ? _equipment.add(e.key) : _equipment.remove(e.key)),
+          if (!widget.forCoach)
+            for (final g in ref.watch(myGymsProvider).value ?? const <MyGym>[])
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _gymMemberId == g.memberId,
+                onChanged: (v) => setState(() => _gymMemberId = v == true ? g.memberId : null),
+                title: Text(tr(lang, 'استخدم أجهزة ${g.gymName}', "Use ${g.gymName}'s equipment")),
+                subtitle: Text(tr(lang, 'البرنامج هيتعمل على الأجهزة الشغالة في جيمك', 'Built with the machines working at your gym')),
               ),
-          ]),
+          if (_gymMemberId == null)
+            Wrap(spacing: 8, children: [
+              for (final e in equipment.entries)
+                FilterChip(
+                  label: Text(tr(lang, e.value.$1, e.value.$2)),
+                  selected: _equipment.contains(e.key),
+                  onSelected: (on) => setState(() => on ? _equipment.add(e.key) : _equipment.remove(e.key)),
+                ),
+            ]),
           const SizedBox(height: 12),
           TextField(controller: _notes, maxLength: 300, decoration: InputDecoration(labelText: tr(lang, 'إصابات أو حاجة نراعيها', 'Injuries or anything to consider'))),
           FilledButton.icon(
-            onPressed: _busy || _equipment.isEmpty ? null : _make,
+            onPressed: _busy || (_equipment.isEmpty && _gymMemberId == null) ? null : _make,
             icon: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
             label: Text(_busy ? tr(lang, 'بنجهّز برنامجك…', 'Building your program…') : tr(lang, 'اعمل البرنامج', 'Build my program')),
           ),

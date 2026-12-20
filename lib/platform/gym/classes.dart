@@ -6,6 +6,7 @@ import '../api/models.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'equipment.dart';
 import 'finance.dart';
 import 'gym_dashboard.dart';
 import 'member_detail.dart';
@@ -1236,6 +1237,11 @@ class GymCoachPanel extends ConsumerWidget {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachDeskScreen(gym: gym))),
                 icon: const Icon(Icons.folder_shared_outlined, size: 18),
                 label: Text(tr(lang, 'ملفات عملائي والمتابعة', 'My client files')),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EquipmentScreen(gym: gym))),
+                icon: const Icon(Icons.build_outlined, size: 18),
+                label: Text(tr(lang, 'الأجهزة: بلّغ عن عطل', 'Equipment: report a fault')),
               ),
             ]),
           ),
