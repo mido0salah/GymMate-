@@ -15,6 +15,7 @@ import 'finance.dart';
 import 'gym_admin.dart';
 import 'sales.dart';
 import 'staff.dart';
+import 'pickup.dart';
 import 'pos.dart';
 import 'offline.dart';
 import '../api/api_client.dart';
@@ -316,6 +317,17 @@ class _Desk extends ConsumerWidget {
           icon: const Icon(Icons.storefront_outlined),
           label: Text(tr(lang, 'الكاشير (كانتين ومكملات)', 'Cashier (canteen and supplements)')),
         ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PickupScreen(gym: gym))),
+          icon: Badge(
+            isLabelVisible: (ref.watch(pickupSummaryProvider(gym.id)).value?['waiting'] as int? ?? 0) > 0,
+            label: Text('${ref.watch(pickupSummaryProvider(gym.id)).value?['waiting'] ?? ''}'),
+            child: const Icon(Icons.inventory_2_outlined),
+          ),
+          label: Text(tr(lang, 'طلبات الأعضاء من المتجر', 'Member shop parcels')),
+        ),
         Heading(tr(lang, 'آخر دخول', 'Latest entries')),
         AsyncView(
           recent,
@@ -484,6 +496,11 @@ class _Overview extends ConsumerWidget {
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CashierScreen(gym: gym))),
                       icon: const Icon(Icons.storefront_outlined, size: 18),
                       label: Text(tr(lang, 'الكاشير والمخزون', 'Cashier and stock')),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PickupSettingsScreen(gym: gym))),
+                      icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                      label: Text(tr(lang, 'استلام طلبات المتجر', 'Shop pickup')),
                     ),
                     TextButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrandScreen(gym: gym))),

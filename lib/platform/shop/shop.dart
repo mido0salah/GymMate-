@@ -27,6 +27,7 @@ class Product {
   bool get inStock => json['inStock'] as bool? ?? stock > 0;
   String get status => json['status'] as String;
   double get shippingFee => (json['shippingFee'] as num).toDouble();
+  double get pickupFee => (json['pickupFee'] as num? ?? 0).toDouble();
 }
 
 class ShopOrder {
@@ -43,6 +44,23 @@ class ShopOrder {
   List<Map<String, dynamic>> get items => [for (final i in json['items'] as List) i as Map<String, dynamic>];
   String? get checkoutUrl => (json['payment'] as Map)['checkoutUrl'] as String?;
   DateTime get createdAt => DateTime.parse(json['createdAt'] as String).toLocal();
+  bool get isPickup => json['fulfilment'] == 'gym_pickup';
+
+  /// Gym pickup: gymName, branchName, address, note, and the code (buyer only).
+  Map<String, dynamic>? get pickup => json['pickup'] as Map<String, dynamic>?;
+  String get pickupPlace => pickup == null ? '' : '${pickup!['gymName']} · ${pickup!['branchName']}';
+}
+
+class PickupPoint {
+  PickupPoint(this.json);
+  final Map<String, dynamic> json;
+  String get branchId => json['branchId'] as String;
+  String get name => '${json['gymName']} · ${json['branchName']}';
+  String get city => json['city'] as String? ?? '';
+  String get address => json['address'] as String? ?? '';
+  String get note => json['note'] as String? ?? '';
+  bool get mine => json['mine'] as bool? ?? false;
+  bool get full => json['full'] as bool? ?? false;
 }
 
 const categories = {
@@ -55,6 +73,7 @@ String shopStatusName(String s, String lang) => switch (s) {
       'paid' => tr(lang, 'اتدفع', 'Paid'),
       'preparing' => tr(lang, 'بيتجهّز', 'Preparing'),
       'shipped' => tr(lang, 'في الطريق', 'On the way'),
+      'at_gym' => tr(lang, 'مستنيك في الجيم', 'Waiting at the gym'),
       'delivered' => tr(lang, 'وصل', 'Delivered'),
       'cancelled' => tr(lang, 'اتلغى', 'Cancelled'),
       'refunded' => tr(lang, 'اترجع المبلغ', 'Refunded'),
@@ -72,6 +91,11 @@ final productsProvider = FutureProvider.family<List<Product>, ProductQuery>((ref
 final shopOrdersProvider = FutureProvider<List<ShopOrder>>((ref) async {
   final r = await ref.watch(apiProvider).get('/shop/orders') as Map;
   return [for (final x in r['items'] as List) ShopOrder(x as Map<String, dynamic>)];
+});
+
+final pickupPointsProvider = FutureProvider<List<PickupPoint>>((ref) async {
+  final r = await ref.watch(apiProvider).get('/shop/pickup-points') as Map;
+  return [for (final x in r['items'] as List) PickupPoint(x as Map<String, dynamic>)];
 });
 
 final mySellerProvider = FutureProvider<Map<String, dynamic>?>((ref) async {
@@ -220,6 +244,11 @@ class _ProductScreenState extends ConsumerState<ProductScreen> {
         const SizedBox(height: 16),
         Text(egp(p.price, lang), style: theme.textTheme.headlineMedium),
         Text(tr(lang, 'التوصيل ${egp(p.shippingFee, lang)}', 'Delivery ${egp(p.shippingFee, lang)}')),
+        Text(
+          p.pickupFee == 0
+              ? tr(lang, 'أو استلمه من الجيم ببلاش', 'Or collect it at your gym for free')
+              : tr(lang, 'أو استلمه من الجيم بـ ${egp(p.pickupFee, lang)}', 'Or collect it at your gym for ${egp(p.pickupFee, lang)}'),
+        ),
         const SizedBox(height: 16),
         if (p.description.isNotEmpty) Text(p.description),
         const SizedBox(height: 24),
@@ -274,6 +303,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   final _name = TextEditingController(), _phone = TextEditingController(text: '+20'), _city = TextEditingController(), _address = TextEditingController();
   bool _busy = false;
 
+  /// Collect at a gym instead of home delivery.
+  bool _pickup = false;
+  PickupPoint? _point;
+
   @override
   void initState() {
     super.initState();
@@ -295,7 +328,12 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     try {
       final r = await ref.read(apiProvider).post('/shop/checkout', {
         'items': [for (final e in cart.values) {'productId': e.$1.id, 'quantity': e.$2}],
-        'ship': {'name': _name.text.trim(), 'phone': _phone.text.trim().replaceAll(' ', ''), 'city': _city.text.trim(), 'address': _address.text.trim()},
+        'ship': {
+          'name': _name.text.trim(), 'phone': _phone.text.trim().replaceAll(' ', ''),
+          if (!_pickup) 'city': _city.text.trim(),
+          if (!_pickup) 'address': _address.text.trim(),
+        },
+        if (_pickup) 'pickupBranchId': _point!.branchId,
         'idempotencyKey': newId(),
       }) as Map<String, dynamic>;
       final so = ShopOrder(r);
@@ -328,8 +366,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     if (cart.isEmpty) {
       return Scaffold(appBar: AppBar(title: Text(tr(lang, 'السلة', 'Cart'))), body: Center(child: Text(tr(lang, 'السلة فاضية', 'Your cart is empty'))));
     }
-    final fee = cart.values.first.$1.shippingFee;
+    final first = cart.values.first.$1;
+    final fee = _pickup ? first.pickupFee : first.shippingFee;
     final items = notifier.itemsTotal;
+    final canPay = !_busy && (!_pickup || _point != null);
     return Scaffold(
       appBar: AppBar(title: Text(tr(lang, 'السلة', 'Cart'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -347,18 +387,60 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           ),
         const Divider(),
         _row(tr(lang, 'المنتجات', 'Items'), egp(items, lang)),
-        _row(tr(lang, 'التوصيل', 'Delivery'), egp(fee, lang)),
+        _row(_pickup ? tr(lang, 'الاستلام من الجيم', 'Gym pickup') : tr(lang, 'التوصيل', 'Delivery'), fee == 0 ? tr(lang, 'ببلاش', 'Free') : egp(fee, lang)),
         _row(tr(lang, 'الإجمالي', 'Total'), egp(items + fee, lang), bold: true),
-        SectionTitle(tr(lang, 'عنوان التوصيل', 'Delivery address')),
+        const SizedBox(height: 12),
+        SegmentedButton<bool>(
+          segments: [
+            ButtonSegment(value: false, icon: const Icon(Icons.local_shipping_outlined), label: Text(tr(lang, 'توصيل للبيت', 'Home delivery'))),
+            ButtonSegment(value: true, icon: const Icon(Icons.fitness_center), label: Text(tr(lang, 'استلام من الجيم', 'Collect at a gym'))),
+          ],
+          selected: {_pickup},
+          onSelectionChanged: (v) => setState(() => _pickup = v.first),
+        ),
+        SectionTitle(_pickup ? tr(lang, 'هتستلم من', 'Collect from') : tr(lang, 'عنوان التوصيل', 'Delivery address')),
+        if (_pickup) _pickupPicker(lang),
         TextField(controller: _name, decoration: InputDecoration(labelText: tr(lang, 'الاسم', 'Name'))),
         TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr(lang, 'الموبايل', 'Phone'), helperText: '+2010…')),
-        TextField(controller: _city, decoration: InputDecoration(labelText: tr(lang, 'المدينة', 'City'))),
-        TextField(controller: _address, maxLines: 2, decoration: InputDecoration(labelText: tr(lang, 'العنوان بالتفصيل', 'Full address'))),
+        if (!_pickup) ...[
+          TextField(controller: _city, decoration: InputDecoration(labelText: tr(lang, 'المدينة', 'City'))),
+          TextField(controller: _address, maxLines: 2, decoration: InputDecoration(labelText: tr(lang, 'العنوان بالتفصيل', 'Full address'))),
+        ],
         const SizedBox(height: 16),
-        FilledButton(onPressed: _busy ? null : _checkout, child: Text(tr(lang, 'ادفع ${egp(items + fee, lang)}', 'Pay ${egp(items + fee, lang)}'))),
+        FilledButton(onPressed: canPay ? _checkout : null, child: Text(tr(lang, 'ادفع ${egp(items + fee, lang)}', 'Pay ${egp(items + fee, lang)}'))),
       ]),
     );
   }
+
+  Widget _pickupPicker(String lang) => AsyncView(
+        ref.watch(pickupPointsProvider),
+        onRetry: () => ref.invalidate(pickupPointsProvider),
+        builder: (points) {
+          if (points.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(tr(lang, 'مفيش جيمات بتستلم طلبات لسه. اختار التوصيل للبيت.', 'No gyms take parcels yet. Choose home delivery.')),
+            );
+          }
+          return Column(children: [
+            for (final p in points)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                enabled: !p.full,
+                selected: _point?.branchId == p.branchId,
+                leading: Icon(_point?.branchId == p.branchId ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                onTap: () => setState(() => _point = p),
+                title: Text(p.name),
+                subtitle: Text([
+                  if (p.mine) tr(lang, 'الجيم بتاعك', 'Your gym'),
+                  if (p.address.isNotEmpty) p.address else if (p.city.isNotEmpty) p.city,
+                  if (p.note.isNotEmpty) p.note,
+                  if (p.full) tr(lang, 'مليان دلوقتي', 'Full right now'),
+                ].join(' · ')),
+              ),
+          ]);
+        },
+      );
 
   Widget _row(String a, String b, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
@@ -394,7 +476,8 @@ class ShopOrdersScreen extends ConsumerWidget {
                           ]),
                           for (final i in o.items) Text('${i['quantity']} × ${i['title']}'),
                           Text('${df.format(o.createdAt)} · ${egp(o.total, lang)}${o.tracking == null ? '' : ' · ${tr(lang, 'تتبع', 'Tracking')}: ${o.tracking}'}', style: Theme.of(context).textTheme.bodySmall),
-                          if (o.status == 'shipped')
+                          if (o.isPickup) _PickupCard(order: o),
+                          if (o.status == 'shipped' && !o.isPickup)
                             Align(
                               alignment: AlignmentDirectional.centerEnd,
                               child: TextButton(
@@ -415,6 +498,65 @@ class ShopOrdersScreen extends ConsumerWidget {
                 ]),
               ),
       ),
+    );
+  }
+}
+
+/// Where to collect a gym pickup order, and the code to show at the desk.
+class _PickupCard extends ConsumerWidget {
+  const _PickupCard({required this.order});
+  final ShopOrder order;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final theme = Theme.of(context);
+    final p = order.pickup!;
+    final code = p['code'] as String?;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.fitness_center, size: 18),
+          const SizedBox(width: 6),
+          Expanded(child: Text(tr(lang, 'استلام من ${order.pickupPlace}', 'Collect at ${order.pickupPlace}'))),
+        ]),
+        if ((p['note'] as String? ?? '').isNotEmpty) Text(p['note'] as String, style: theme.textTheme.bodySmall),
+        if (code != null && order.status != 'awaiting_payment') ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(12)),
+            child: Column(children: [
+              Text(tr(lang, 'كود الاستلام', 'Pickup code'), style: theme.textTheme.labelMedium),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(code, style: theme.textTheme.headlineMedium?.copyWith(letterSpacing: 6, fontWeight: FontWeight.bold)),
+              ),
+              Text(
+                order.status == 'at_gym'
+                    ? tr(lang, 'طلبك وصل. وري الكود ده للريسبشن.', 'Your order is here. Show this code at the desk.')
+                    : tr(lang, 'هنبعتلك إشعار أول ما يوصل الجيم.', "We'll tell you when it reaches the gym."),
+                style: theme.textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            ]),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: () async {
+                try {
+                  await ref.read(apiProvider).post('/shop/orders/${order.id}/pickup-code');
+                  ref.invalidate(shopOrdersProvider);
+                } catch (e) {
+                  if (context.mounted) showError(context, ref, e);
+                }
+              },
+              child: Text(tr(lang, 'كود جديد', 'New code')),
+            ),
+          ),
+        ],
+      ]),
     );
   }
 }
@@ -477,12 +619,13 @@ class _SellerApply extends ConsumerStatefulWidget {
 }
 
 class _SellerApplyState extends ConsumerState<_SellerApply> {
-  final _name = TextEditingController(), _phone = TextEditingController(text: '+20'), _city = TextEditingController(), _license = TextEditingController(), _fee = TextEditingController(text: '50');
+  final _name = TextEditingController(), _phone = TextEditingController(text: '+20'), _city = TextEditingController(), _license = TextEditingController(), _fee = TextEditingController(text: '50'),
+      _pickupFee = TextEditingController(text: '0');
   bool _busy = false;
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _city, _license, _fee]) {
+    for (final c in [_name, _phone, _city, _license, _fee, _pickupFee]) {
       c.dispose();
     }
     super.dispose();
@@ -501,6 +644,14 @@ class _SellerApplyState extends ConsumerState<_SellerApply> {
         TextField(controller: _city, decoration: InputDecoration(labelText: tr(lang, 'المدينة', 'City'))),
         TextField(controller: _license, decoration: InputDecoration(labelText: tr(lang, 'رقم السجل التجاري أو البطاقة الضريبية', 'Commercial register or tax card number'))),
         TextField(controller: _fee, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'مصاريف التوصيل (ج.م)', 'Delivery fee (EGP)'))),
+        TextField(
+          controller: _pickupFee,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: tr(lang, 'مصاريف الاستلام من الجيم (ج.م)', 'Gym pickup fee (EGP)'),
+            helperText: tr(lang, 'بتبعت طلبات كل جيم مع بعض، فغالباً أقل من التوصيل', 'You send each gym its orders together, so usually less than delivery'),
+          ),
+        ),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: _busy
@@ -510,6 +661,7 @@ class _SellerApplyState extends ConsumerState<_SellerApply> {
                   try {
                     await ref.read(apiProvider).post('/seller/apply', {
                       'name': _name.text.trim(), 'phone': _phone.text.trim(), 'city': _city.text.trim(), 'licenseNo': _license.text.trim(), 'shippingFee': double.tryParse(_fee.text.trim()) ?? 50,
+                      'pickupFee': double.tryParse(_pickupFee.text.trim()) ?? 0,
                     });
                     ref.invalidate(mySellerProvider);
                   } catch (e) {
@@ -569,16 +721,21 @@ class _SellerOrders extends ConsumerWidget {
                       padding: const EdgeInsets.all(12),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         Row(children: [
-                          Expanded(child: Text('${o.ship['name']} · ${o.ship['city']}', style: Theme.of(context).textTheme.titleMedium)),
+                          Expanded(child: Text('${o.ship['name']} · ${o.isPickup ? o.pickupPlace : o.ship['city']}', style: Theme.of(context).textTheme.titleMedium)),
                           Chip(label: Text(shopStatusName(o.status, lang))),
                         ]),
                         for (final i in o.items) Text('${i['quantity']} × ${i['title']}'),
-                        Text('${o.ship['phone']} · ${o.ship['address']}', style: Theme.of(context).textTheme.bodySmall),
+                        Text(
+                          o.isPickup
+                              ? '${o.ship['phone']} · ${tr(lang, 'ابعته للجيم: ${o.pickup!['address']}', 'Send to the gym: ${o.pickup!['address']}')}'
+                              : '${o.ship['phone']} · ${o.ship['address']}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                         Text(egp(o.total, lang)),
                         Wrap(spacing: 8, children: [
                           if (o.status == 'paid') OutlinedButton(onPressed: () => _move(context, ref, o, 'preparing'), child: Text(tr(lang, 'بجهّزه', 'Preparing'))),
                           if (o.status == 'paid' || o.status == 'preparing') FilledButton(onPressed: () => _move(context, ref, o, 'shipped'), child: Text(tr(lang, 'اتشحن', 'Shipped'))),
-                          if (o.status == 'shipped') OutlinedButton(onPressed: () => _move(context, ref, o, 'delivered'), child: Text(tr(lang, 'وصل', 'Delivered'))),
+                          if (o.status == 'shipped' && !o.isPickup) OutlinedButton(onPressed: () => _move(context, ref, o, 'delivered'), child: Text(tr(lang, 'وصل', 'Delivered'))),
                         ]),
                       ]),
                     ),
