@@ -77671,6 +77671,18 @@
                           "visitLimit": {
                             "nullable": true,
                             "type": "number"
+                          },
+                          "offerPrice": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "offerName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "offerEndsOn": {
+                            "nullable": true,
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -77679,7 +77691,10 @@
                           "nameAr",
                           "durationDays",
                           "price",
-                          "visitLimit"
+                          "visitLimit",
+                          "offerPrice",
+                          "offerName",
+                          "offerEndsOn"
                         ],
                         "additionalProperties": false
                       }
@@ -95033,6 +95048,21 @@
                                 },
                                 "price": {
                                   "type": "number"
+                                },
+                                "sellOnline": {
+                                  "type": "boolean"
+                                },
+                                "offerPrice": {
+                                  "nullable": true,
+                                  "type": "number"
+                                },
+                                "offerName": {
+                                  "nullable": true,
+                                  "type": "string"
+                                },
+                                "offerEndsOn": {
+                                  "nullable": true,
+                                  "type": "string"
                                 }
                               },
                               "required": [
@@ -95040,7 +95070,54 @@
                                 "nameAr",
                                 "nameEn",
                                 "durationDays",
-                                "price"
+                                "price",
+                                "sellOnline",
+                                "offerPrice",
+                                "offerName",
+                                "offerEndsOn"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "offers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "percent",
+                                    "amount"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "number"
+                                },
+                                "planIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "endsOn": {
+                                  "nullable": true,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "kind",
+                                "value",
+                                "planIds",
+                                "endsOn"
                               ],
                               "additionalProperties": false
                             }
@@ -95060,7 +95137,8 @@
                           "openingHours",
                           "currency",
                           "crowd",
-                          "plans"
+                          "plans",
+                          "offers"
                         ],
                         "additionalProperties": false
                       }
