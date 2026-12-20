@@ -1,9 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 
 import '../gym/my_gym_screen.dart';
 import '../location.dart';
-import '../payments/payments.dart' show urlOpenerProvider;
+import '../payments/payments.dart' show OnlinePlansSheet, urlOpenerProvider;
 import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -20,6 +21,20 @@ String crowdLabel(String level, String lang) => switch (level) {
       _ => (GM.good, GM.goodBg),
     };
 
+/// "450 ج" or "450 EGP", with piasters only when there are some.
+String gymPrice(num v, String lang) => '${v % 1 == 0 ? v.toInt() : v.toStringAsFixed(2)} ${tr(lang, 'ج', 'EGP')}';
+
+/// "20% off" or "300 EGP off".
+String offerLabel(Map<String, dynamic> o, String lang) {
+  final v = o['value'] as num;
+  final n = v % 1 == 0 ? '${v.toInt()}' : v.toStringAsFixed(2);
+  return o['kind'] == 'percent' ? tr(lang, 'خصم $n%', '$n% off') : tr(lang, 'خصم ${gymPrice(v, lang)}', '${gymPrice(v, lang)} off');
+}
+
+/// "until 31 Dec", or nothing for an offer with no end date.
+String offerUntil(String? endsOn, String lang) =>
+    endsOn == null ? '' : tr(lang, 'لحد ${DateFormat.MMMd(lang).format(DateTime.parse(endsOn))}', 'until ${DateFormat.MMMd(lang).format(DateTime.parse(endsOn))}');
+
 String distanceLabel(int m, String lang) => m < 1000 ? tr(lang, '$m متر', '$m m') : tr(lang, '${(m / 1000).toStringAsFixed(1)} كم', '${(m / 1000).toStringAsFixed(1)} km');
 
 /// Opens the branch in the phone's maps app.
@@ -28,7 +43,7 @@ Future<void> openInMaps(WidgetRef ref, GymCard g) {
   return ref.read(urlOpenerProvider)(Uri.parse('https://www.google.com/maps/search/?api=1&query=$q'));
 }
 
-/// Gyms near the member: photos, price, distance and how busy each is now.
+/// Gyms near the member: photos, prices and offers, distance and how busy each is now.
 class GymsScreen extends ConsumerStatefulWidget {
   const GymsScreen({super.key});
   @override
@@ -121,7 +136,7 @@ class GymCardTile extends ConsumerWidget {
     final (fg, bg) = crowdColors(gym.crowdLevel);
     final info = [
       if (gym.distanceM != null) distanceLabel(gym.distanceM!, lang),
-      if (gym.fromPrice != null) tr(lang, 'من ${gym.fromPrice!.toInt()} ج', 'from ${gym.fromPrice!.toInt()} EGP'),
+      if (gym.fromPrice != null) tr(lang, 'من ${gymPrice(gym.fromPrice!, lang)}', 'from ${gymPrice(gym.fromPrice!, lang)}'),
       if (gym.distanceM == null && gym.city.isNotEmpty) gym.city,
     ].join(' · ');
     return Panel(
@@ -138,6 +153,7 @@ class GymCardTile extends ConsumerWidget {
             const SizedBox(height: 6),
             Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               Pill(crowdLabel(gym.crowdLevel, lang), fg: fg, bg: bg),
+              if (gym.offers.isNotEmpty) Pill(tr(lang, 'عرض: ${offerLabel(gym.offers.first, lang)}', 'Offer: ${offerLabel(gym.offers.first, lang)}'), fg: GM.onAccent, bg: GM.accent),
               Text(tr(lang, '${gym.inside} جوه', '${gym.inside} inside'), style: const TextStyle(fontSize: 12, color: GM.faint)),
             ]),
           ]),
@@ -176,30 +192,92 @@ class GymDetailScreen extends ConsumerWidget {
         ]),
         const SizedBox(height: 14),
         OutlinedButton.icon(onPressed: () => openInMaps(ref, gym), icon: const Icon(Icons.map_outlined), label: Text(tr(lang, 'افتح على الخريطة', 'Open in maps'))),
+        if (gym.offers.isNotEmpty) ...[
+          Heading(tr(lang, 'العروض', 'Offers')),
+          for (final o in gym.offers) _OfferCard(offer: o, plans: gym.plans),
+        ],
         Heading(tr(lang, 'الاشتراكات', 'Memberships')),
         if (gym.plans.isEmpty) Text(tr(lang, 'الأسعار عند الريسبشن', 'Ask the front desk for prices'), style: const TextStyle(color: GM.muted)),
         for (final p in gym.plans)
           Card(
             child: ListTile(
               title: Text((lang == 'ar' ? p['nameAr'] : p['nameEn']) as String, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(tr(lang, '${p['durationDays']} يوم', '${p['durationDays']} days')),
-              trailing: Text('${(p['price'] as num).toInt()} ${tr(lang, 'ج', 'EGP')}', style: const TextStyle(fontWeight: FontWeight.w800, color: GM.accent, fontSize: 16)),
+              subtitle: Text([
+                tr(lang, '${p['durationDays']} يوم', '${p['durationDays']} days'),
+                if (p['offerName'] != null) p['offerName'] as String,
+              ].join(' · ')),
+              trailing: p['offerPrice'] == null
+                  ? Text(gymPrice(p['price'] as num, lang), style: const TextStyle(fontWeight: FontWeight.w800, color: GM.accent, fontSize: 16))
+                  : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text(gymPrice(p['price'] as num, lang), style: const TextStyle(decoration: TextDecoration.lineThrough, color: GM.faint, fontSize: 12)),
+                      Text(
+                        p['offerPrice'] == 0 ? tr(lang, 'ببلاش', 'Free') : gymPrice(p['offerPrice'] as num, lang),
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: GM.accent, fontSize: 16),
+                      ),
+                    ]),
             ),
           ),
         const SizedBox(height: 14),
+        if (gym.sellsOnline) ...[
+          FilledButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OnlinePlansSheet(gymId: gym.gymId, gymName: gym.gymName))),
+            icon: const Icon(Icons.shopping_bag_outlined),
+            label: Text(tr(lang, 'اشترك أونلاين', 'Join online')),
+          ),
+          const SizedBox(height: 10),
+        ],
         Panel(
           child: Row(children: [
             const Icon(Icons.info_outline, color: GM.muted),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                tr(lang, 'اشترك من الريسبشن، وهتاخد كود تربط بيه اشتراكك من "الجيم بتاعي".', 'Join at the front desk; they give you a code to link it in "My gym".'),
+                gym.sellsOnline
+                    ? tr(lang, 'أو اشترك من الريسبشن، وهتاخد كود تربط بيه اشتراكك من "الجيم بتاعي".', 'Or join at the front desk; they give you a code to link it in "My gym".')
+                    : tr(lang, 'اشترك من الريسبشن، وهتاخد كود تربط بيه اشتراكك من "الجيم بتاعي".', 'Join at the front desk; they give you a code to link it in "My gym".'),
                 style: const TextStyle(color: GM.muted),
               ),
             ),
           ]),
         ),
       ]),
+    );
+  }
+}
+
+/// One of the gym's open offers: what it takes off, which plans, and until when.
+class _OfferCard extends ConsumerWidget {
+  const _OfferCard({required this.offer, required this.plans});
+  final Map<String, dynamic> offer;
+  final List<Map<String, dynamic>> plans;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = ref.watch(langProvider);
+    final ids = [for (final id in offer['planIds'] as List? ?? const []) id as String];
+    final names = [
+      for (final p in plans)
+        if (ids.contains(p['id'])) (lang == 'ar' ? p['nameAr'] : p['nameEn']) as String,
+    ];
+    final detail = [
+      offerLabel(offer, lang),
+      if (ids.isEmpty) tr(lang, 'على كل الاشتراكات', 'on every plan') else if (names.isNotEmpty) tr(lang, 'على ${names.join('، ')}', 'on ${names.join(', ')}'),
+      offerUntil(offer['endsOn'] as String?, lang),
+    ].where((x) => x.isNotEmpty).join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Panel(
+        child: Row(children: [
+          const Icon(Icons.local_offer_outlined, color: GM.accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(offer['name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(detail, style: const TextStyle(color: GM.muted, fontSize: 13)),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }

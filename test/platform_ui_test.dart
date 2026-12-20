@@ -150,7 +150,11 @@ Object? route(String method, String path) {
     '/api/v1/discover/gyms' => {'items': [
         {'gymId': 'g2', 'gymName': 'Iron Club', 'branchId': 'b9', 'branchName': 'Maadi', 'city': 'Cairo', 'address': 'Road 9', 'latitude': 29.96, 'longitude': 31.25,
           'distanceM': 1200, 'photoUrls': [], 'openingHours': {}, 'currency': 'EGP', 'crowd': {'level': 'busy', 'inside': 48, 'capacity': 60},
-          'plans': [{'id': 'x', 'nameAr': 'شهري', 'nameEn': 'Monthly', 'durationDays': 30, 'price': 450}]},
+          'plans': [
+            {'id': 'x', 'nameAr': 'شهري', 'nameEn': 'Monthly', 'durationDays': 30, 'price': 450, 'sellOnline': false, 'offerPrice': null, 'offerName': null, 'offerEndsOn': null},
+            {'id': 'y', 'nameAr': '٣ شهور', 'nameEn': 'Quarter', 'durationDays': 90, 'price': 1200, 'sellOnline': true, 'offerPrice': 960, 'offerName': 'عرض الشتا', 'offerEndsOn': '2026-12-31'},
+          ],
+          'offers': [{'id': 'of1', 'name': 'عرض الشتا', 'kind': 'percent', 'value': 20, 'planIds': ['y'], 'endsOn': '2026-12-31'}]},
       ]},
     '/api/v1/gyms/g1/staff' => {'items': [
         {'grantId': 's1', 'userId': uid, 'displayName': 'Abo Salah', 'email': 'me@test.app', 'phone': null, 'role': 'gym_owner', 'branchId': null, 'createdAt': '2026-12-01T10:00:00Z'},
@@ -346,7 +350,13 @@ void main() {
     await t.tap(find.textContaining('Iron Club').first);
     await t.pumpAndSettle();
     expect(find.text('450 ج'), findsOneWidget);
+    // The gym's open offer, and the plan's price before and after it.
+    expect(find.text('العروض'), findsOneWidget);
+    expect(find.text('1200 ج'), findsOneWidget);
+    expect(find.text('960 ج'), findsOneWidget);
     expect(find.text('افتح على الخريطة'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('اشترك أونلاين'), 200, scrollable: find.byType(Scrollable).last);
+    expect(find.text('اشترك أونلاين'), findsOneWidget);
     await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
 

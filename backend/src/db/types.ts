@@ -889,6 +889,7 @@ export interface OrdersTable {
   fulfilled_ref: string | null;
   list_amount: ColumnType<string | null, number | string | null | undefined, number | string | null>;
   discount_code_id: string | null;
+  gym_offer_id: Generated<string | null>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }

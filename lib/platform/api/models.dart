@@ -338,6 +338,11 @@ class OnlinePlan {
   int get durationDays => json['durationDays'] as int;
   double get price => _d(json['price'])!;
   int? get visitLimit => json['visitLimit'] as int?;
+
+  /// Price after the gym's open offer today, which is what checkout charges.
+  double? get offerPrice => _d(json['offerPrice']);
+  String? get offerName => json['offerName'] as String?;
+  String? get offerEndsOn => json['offerEndsOn'] as String?;
 }
 
 class Order {

@@ -10,7 +10,7 @@ import { TestProvider } from "../payments/test-provider.js";
 import {
   applyPaymentResult, walletView, refundOrder, requestPayout, reviewPayout, startCheckout, type Order, type PaymentSettings,
 } from "../services/payments.js";
-import { localDate } from "../services/memberships.js";
+import { bestOffer, localDate, publicOffers } from "../services/memberships.js";
 import { Uuid, errorResponses, patchOf } from "./schemas.js";
 
 const OrderOut = z.object({
@@ -204,7 +204,17 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
       {
         schema: {
           tags: ["payments"], summary: "Plans this gym sells in the app", params: z.object({ gymId: Uuid }),
-          response: { 200: z.object({ items: z.array(z.object({ id: z.string(), nameEn: z.string(), nameAr: z.string(), durationDays: z.number(), price: z.number(), visitLimit: z.number().nullable() })), paymentsEnabled: z.boolean() }), ...errorResponses },
+          response: {
+            200: z.object({
+              items: z.array(z.object({
+                id: z.string(), nameEn: z.string(), nameAr: z.string(), durationDays: z.number(), price: z.number(), visitLimit: z.number().nullable(),
+                // Price after the gym's best open offer today, which checkout charges.
+                offerPrice: z.number().nullable(), offerName: z.string().nullable(), offerEndsOn: z.string().nullable(),
+              })),
+              paymentsEnabled: z.boolean(),
+            }),
+            ...errorResponses,
+          },
         },
       },
       async (req) => {
@@ -213,8 +223,17 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
           .where("p.gym_id", "=", req.params.gymId).where("p.status", "=", "active").where("p.sell_online", "=", true).where("g.status", "=", "active")
           .where("g.verification_status", "=", "verified")
           .orderBy("p.price").execute();
+        const today = localDate();
+        const offers = await publicOffers(db, [req.params.gymId], today);
         return {
-          items: rows.map((p) => ({ id: p.id, nameEn: p.name_en, nameAr: p.name_ar, durationDays: p.duration_days, price: Number(p.price), visitLimit: p.visit_limit })),
+          items: rows.map((p) => {
+            const price = Number(p.price);
+            const best = bestOffer(offers, p.id, price, today, true);
+            return {
+              id: p.id, nameEn: p.name_en, nameAr: p.name_ar, durationDays: p.duration_days, price, visitLimit: p.visit_limit,
+              offerPrice: best ? Math.round((price - best.discount) * 100) / 100 : null, offerName: best?.offer.name ?? null, offerEndsOn: best?.offer.ends_on ?? null,
+            };
+          }),
           paymentsEnabled: provider !== null,
         };
       },

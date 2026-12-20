@@ -38,6 +38,11 @@ export interface NewMembership {
   /** An offer, by id or by the code the desk typed. */
   offerId?: string | undefined;
   offerCode?: string | undefined;
+  /**
+   * An offer already checked and paid for online: its discount is taken as it
+   * was at checkout, even if the offer ended while the payment went through.
+   */
+  paidOffer?: { id: string; discount: number } | undefined;
   /** Sold on installment: the membership runs now, the rest is due on this date. */
   dueOn?: string | undefined;
 }
@@ -56,6 +61,34 @@ export function offerDiscount(o: Offer, planId: string, price: number, today: st
 }
 
 /**
+ * The open offers (no code needed) a gym advertises today, for members
+ * looking for a gym and for online sign-up.
+ */
+export async function publicOffers(tx: Tx, gymIds: string[], today: string): Promise<(Offer & { gym_id: string; name: string })[]> {
+  if (!gymIds.length) return [];
+  const rows = await tx.selectFrom("gym_offers").select(["id", "gym_id", "name", "kind", "value", "plan_ids", "starts_on", "ends_on", "max_uses", "uses", "status"])
+    .where("gym_id", "in", gymIds).where("status", "=", "active").where("code", "is", null)
+    .where((eb) => eb.or([eb("starts_on", "is", null), eb("starts_on", "<=", today)]))
+    .where((eb) => eb.or([eb("ends_on", "is", null), eb("ends_on", ">=", today)]))
+    .execute();
+  return rows.filter((o) => o.max_uses === null || o.uses < o.max_uses);
+}
+
+/**
+ * The open offer that takes the most off this plan today, if any. Online,
+ * something is always paid, so `online` skips offers that make the plan free.
+ */
+export function bestOffer<O extends Offer>(offers: O[], planId: string, price: number, today: string, online = false): { offer: O; discount: number } | null {
+  let best: { offer: O; discount: number } | null = null;
+  for (const o of offers) {
+    const off = offerDiscount(o, planId, price, today);
+    if (typeof off !== "number" || off <= 0 || (online && off >= price)) continue;
+    if (!best || off > best.discount) best = { offer: o, discount: off };
+  }
+  return best;
+}
+
+/**
  * Sells a plan. With nothing running it starts on `startsOn` (default today)
  * and is active once fully paid; otherwise it's queued to start the day after
  * the current one ends. A desk payment is recorded with it.
@@ -66,7 +99,12 @@ export async function createMembership(tx: Transaction<DB>, m: NewMembership) {
   const listPrice = Number(plan.price);
   let discount = m.discount ?? 0;
   let offerId: string | null = null;
-  if (m.offerId || m.offerCode) {
+  if (m.paidOffer) {
+    if (m.offerId || m.offerCode || discount > 0) throw conflict("Use an offer or a discount, not both");
+    discount = Math.min(listPrice, m.paidOffer.discount);
+    offerId = m.paidOffer.id;
+    await tx.updateTable("gym_offers").set((eb) => ({ uses: eb("uses", "+", 1) })).where("id", "=", offerId).execute();
+  } else if (m.offerId || m.offerCode) {
     if (discount > 0) throw conflict("Use an offer or a discount, not both");
     let q = tx.selectFrom("gym_offers").selectAll().where("gym_id", "=", m.gymId);
     q = m.offerId ? q.where("id", "=", m.offerId) : q.where("code", "=", m.offerCode!.toUpperCase()).where("status", "=", "active");
