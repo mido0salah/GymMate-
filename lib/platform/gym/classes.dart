@@ -9,6 +9,7 @@ import '../ui.dart';
 import 'finance.dart';
 import 'gym_dashboard.dart';
 import 'member_detail.dart';
+import 'pt_file.dart';
 import 'staff.dart';
 
 // Group classes (weekly schedule, booking, waitlist, roster) and personal
@@ -705,7 +706,23 @@ class _PtScreenState extends ConsumerState<PtScreen> {
   Future<void> _clientSheet(BuildContext context, Map<String, dynamic> s) => showModalBottomSheet(
         context: context,
         isScrollControlled: true,
-        builder: (_) => Padding(padding: const EdgeInsets.all(16), child: SingleChildScrollView(child: PtSubscriptionCard(gym: widget.gym, sub: s, onChanged: () => ref.invalidate(ptClientsProvider(widget.gym.id))))),
+        builder: (sheet) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              PtSubscriptionCard(gym: widget.gym, sub: s, onChanged: () => ref.invalidate(ptClientsProvider(widget.gym.id))),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => PtFileScreen(gym: widget.gym, memberId: s['memberId'] as String)));
+                },
+                icon: const Icon(Icons.folder_shared_outlined),
+                label: Text(tr(ref.read(langProvider), 'ملف التدريب', 'Training file')),
+              ),
+            ]),
+          ),
+        ),
       );
 }
 
@@ -901,6 +918,12 @@ class MemberPtSection extends ConsumerWidget {
             icon: const Icon(Icons.fitness_center),
             label: Text(tr(lang, 'بيع باقة تدريب شخصي', 'Sell a PT package')),
           ),
+          if (ref.watch(meProvider).value?.gymIdsWith({'gym_owner', 'gym_manager', 'branch_manager'}).contains(gym.id) ?? false)
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PtFileScreen(gym: gym, memberId: memberId))),
+              icon: const Icon(Icons.folder_shared_outlined),
+              label: Text(tr(lang, 'ملف التدريب والقياسات', 'Training file and measurements')),
+            ),
         ]),
       ),
     ]);
@@ -1030,6 +1053,7 @@ class _PtPackages extends ConsumerWidget {
     final sessions = TextEditingController(text: '${p?['sessions'] ?? 12}');
     final price = TextEditingController(text: p == null ? '' : '${p['price']}');
     final valid = TextEditingController(text: '${p?['validDays'] ?? 45}');
+    final share = TextEditingController(text: '${p?['coachSharePct'] ?? 0}');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1041,6 +1065,11 @@ class _PtPackages extends ConsumerWidget {
             TextField(controller: sessions, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'عدد الجلسات', 'Sessions'))),
             TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: tr(lang, 'السعر', 'Price'))),
             TextField(controller: valid, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'صالحة كام يوم', 'Valid for days'))),
+            TextField(
+              controller: share,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: tr(lang, 'نسبة الكوتش من السعر %', "Coach's share of the price %"), helperText: tr(lang, 'بتتحسب على الجلسات اللي اتعملت', 'Earned per session done')),
+            ),
           ]),
         ),
         actions: [
@@ -1056,6 +1085,7 @@ class _PtPackages extends ConsumerWidget {
       'sessions': int.tryParse(sessions.text.trim()) ?? 0,
       'price': double.tryParse(price.text.trim()) ?? 0,
       'validDays': int.tryParse(valid.text.trim()) ?? 0,
+      'coachSharePct': double.tryParse(share.text.trim()) ?? 0,
     };
     final api = ref.read(apiProvider);
     await _try(context, ref, () => p == null ? api.post('/gyms/${gym.id}/pt/packages', body) : api.patch('/gyms/${gym.id}/pt/packages/${p['id']}', body), done: tr(lang, 'اتحفظت', 'Saved'));
@@ -1074,7 +1104,7 @@ class _PtPackages extends ConsumerWidget {
           Card(
             child: ListTile(
               title: Text((lang == 'ar' ? p['nameAr'] : p['nameEn']) as String, style: TextStyle(fontWeight: FontWeight.w700, color: p['status'] == 'active' ? null : GM.faint)),
-              subtitle: Text(tr(lang, '${p['sessions']} جلسة · ${p['validDays']} يوم', '${p['sessions']} sessions · ${p['validDays']} days')),
+              subtitle: Text([tr(lang, '${p['sessions']} جلسة · ${p['validDays']} يوم', '${p['sessions']} sessions · ${p['validDays']} days'), if ((p['coachSharePct'] ?? 0) as num > 0) tr(lang, 'الكوتش ${p['coachSharePct']}%', 'Coach ${p['coachSharePct']}%')].join(' · ')),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(money(p['price'] as num, gym.currency), style: const TextStyle(fontWeight: FontWeight.w800)),
                 Switch(
@@ -1201,6 +1231,12 @@ class GymCoachPanel extends ConsumerWidget {
                   ),
                 ),
               ]),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachDeskScreen(gym: gym))),
+                icon: const Icon(Icons.folder_shared_outlined, size: 18),
+                label: Text(tr(lang, 'ملفات عملائي والمتابعة', 'My client files')),
+              ),
             ]),
           ),
         ),

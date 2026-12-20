@@ -39,9 +39,9 @@ const Occurrence = ClassOut.extend({
   date: z.string(), booked: z.number(), waitlist: z.number(), spotsLeft: z.number(), cancelled: z.boolean(), cancelReason: z.string().nullable(),
 });
 
-const PtPackageOut = z.object({ id: z.string(), nameEn: z.string(), nameAr: z.string(), sessions: z.number(), price: z.number(), validDays: z.number(), status: z.string() });
-const toPkg = (p: { id: string; name_en: string; name_ar: string; sessions: number; price: string; valid_days: number; status: string }) => ({
-  id: p.id, nameEn: p.name_en, nameAr: p.name_ar, sessions: p.sessions, price: Number(p.price), validDays: p.valid_days, status: p.status,
+const PtPackageOut = z.object({ id: z.string(), nameEn: z.string(), nameAr: z.string(), sessions: z.number(), price: z.number(), validDays: z.number(), coachSharePct: z.number(), status: z.string() });
+const toPkg = (p: { id: string; name_en: string; name_ar: string; sessions: number; price: string; valid_days: number; coach_share_pct: string; status: string }) => ({
+  id: p.id, nameEn: p.name_en, nameAr: p.name_ar, sessions: p.sessions, price: Number(p.price), validDays: p.valid_days, coachSharePct: Number(p.coach_share_pct), status: p.status,
 });
 const PtSessionOut = z.object({
   id: z.string(), subscriptionId: z.string(), coachUserId: z.string().nullable(), coachName: z.string().nullable(), scheduledAt: z.date(), durationMin: z.number(),
@@ -410,6 +410,7 @@ export const gymClassRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
   const PkgIn = z.object({
     nameEn: z.string().trim().min(2).max(80), nameAr: z.string().trim().min(2).max(80), sessions: z.number().int().min(1).max(200), price: Money,
     validDays: z.number().int().min(1).max(730),
+    coachSharePct: z.number().min(0).max(100).multipleOf(0.01).default(0).describe("Percent of the price the coach earns, session by session"),
   });
   app.post(
     "/gyms/:gymId/pt/packages",
@@ -417,7 +418,7 @@ export const gymClassRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     async (req, reply) => {
       req.authz.require("pt.manage", req.params.gymId);
       const b = req.body;
-      const r = await db.insertInto("gym_pt_packages").values({ gym_id: req.params.gymId, name_en: b.nameEn, name_ar: b.nameAr, sessions: b.sessions, price: b.price, valid_days: b.validDays })
+      const r = await db.insertInto("gym_pt_packages").values({ gym_id: req.params.gymId, name_en: b.nameEn, name_ar: b.nameAr, sessions: b.sessions, price: b.price, valid_days: b.validDays, coach_share_pct: b.coachSharePct })
         .returningAll().executeTakeFirstOrThrow();
       return reply.code(201).send(toPkg(r));
     },
@@ -435,7 +436,7 @@ export const gymClassRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
       const b = req.body;
       const r = await db.updateTable("gym_pt_packages").set({
         ...(b.nameEn !== undefined && { name_en: b.nameEn }), ...(b.nameAr !== undefined && { name_ar: b.nameAr }), ...(b.sessions !== undefined && { sessions: b.sessions }),
-        ...(b.price !== undefined && { price: b.price }), ...(b.validDays !== undefined && { valid_days: b.validDays }), ...(b.status !== undefined && { status: b.status }),
+        ...(b.price !== undefined && { price: b.price }), ...(b.validDays !== undefined && { valid_days: b.validDays }), ...(b.coachSharePct !== undefined && { coach_share_pct: b.coachSharePct }), ...(b.status !== undefined && { status: b.status }),
       }).where("id", "=", req.params.packageId).where("gym_id", "=", req.params.gymId).returningAll().executeTakeFirst();
       if (!r) throw notFound("Package");
       return toPkg(r);
@@ -531,7 +532,7 @@ export const gymClassRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
         if (b.amountPaid > price) throw conflict("Payment is more than the price");
         const sub = await tx.insertInto("gym_pt_subscriptions").values({
           gym_id: gymId, branch_id: b.branchId ?? m.home_branch_id, member_id: m.id, package_id: p.id, name_en: p.name_en, name_ar: p.name_ar, coach_user_id: b.coachUserId,
-          sessions_total: p.sessions, price, amount_paid: b.amountPaid, starts_on: startsOn, ends_on: addDays(startsOn, p.valid_days - 1), created_by: req.user.id,
+          sessions_total: p.sessions, price, coach_share_pct: p.coach_share_pct, amount_paid: b.amountPaid, starts_on: startsOn, ends_on: addDays(startsOn, p.valid_days - 1), created_by: req.user.id,
         }).returning("id").executeTakeFirstOrThrow();
         let paymentId: string | null = null;
         if (b.amountPaid > 0) {
