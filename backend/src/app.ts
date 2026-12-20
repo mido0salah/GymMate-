@@ -25,6 +25,7 @@ import { gymStaffRoutes } from "./routes/gym-staff.js";
 import { gymReportRoutes, publicReportRoutes } from "./routes/gym-reports.js";
 import { doorRoutes, gymPosRoutes } from "./routes/gym-pos.js";
 import { gymPickupRoutes } from "./routes/gym-pickup.js";
+import { gymPtFileRoutes } from "./routes/gym-pt-file.js";
 import { gymBillingRoutes } from "./routes/gym-billing.js";
 import { gymSalesRoutes } from "./routes/gym-sales.js";
 import { gymFinanceRoutes, publicFinanceRoutes } from "./routes/gym-finance.js";
@@ -229,6 +230,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(gymOpsRoutes, { db, qrSecret, storage });
       await v1.register(gymSalesRoutes, { db });
       await v1.register(gymClassRoutes, { db });
+      await v1.register(gymPtFileRoutes, { db });
       await v1.register(gymStaffRoutes, { db });
       await v1.register(gymPosRoutes, { db });
       await v1.register(gymBillingRoutes, { db });

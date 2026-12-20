@@ -769,6 +769,7 @@ export interface GymPtPackagesTable {
   price: Num;
   valid_days: number;
   status: Generated<"active" | "archived">;
+  coach_share_pct: ColumnType<string, number | string | undefined, number | string>;
   created_at: Timestamp;
 }
 export interface GymPtSubscriptionsTable {
@@ -788,6 +789,30 @@ export interface GymPtSubscriptionsTable {
   ends_on: string;
   status: Generated<"active" | "finished" | "expired" | "cancelled">;
   cancel_reason: string | null;
+  coach_share_pct: ColumnType<string, number | string | undefined, number | string>;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+type Dec = ColumnType<string | null, number | string | null | undefined, number | string | null>;
+export interface GymPtAssessmentsTable {
+  id: Generated<string>;
+  gym_id: string;
+  member_id: string;
+  coach_user_id: string | null;
+  kind: Generated<"initial" | "check">;
+  taken_on: string;
+  weight_kg: Dec;
+  body_fat_pct: Dec;
+  muscle_kg: Dec;
+  waist_cm: Dec;
+  chest_cm: Dec;
+  hips_cm: Dec;
+  arm_cm: Dec;
+  thigh_cm: Dec;
+  resting_hr: number | null;
+  goals: Generated<string>;
+  injuries: Generated<string>;
+  notes: Generated<string>;
   created_by: string | null;
   created_at: Timestamp;
 }
@@ -1320,6 +1345,7 @@ export interface DB {
   products: ProductsTable;
   shop_orders: ShopOrdersTable;
   gym_pickup_points: GymPickupPointsTable;
+  gym_pt_assessments: GymPtAssessmentsTable;
   shop_order_items: ShopOrderItemsTable;
   ai_requests: AiRequestsTable;
   ai_meal_plans: AiMealPlansTable;

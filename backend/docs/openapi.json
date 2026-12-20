@@ -50898,6 +50898,9 @@
                           "validDays": {
                             "type": "number"
                           },
+                          "coachSharePct": {
+                            "type": "number"
+                          },
                           "status": {
                             "type": "string"
                           }
@@ -50909,6 +50912,7 @@
                           "sessions",
                           "price",
                           "validDays",
+                          "coachSharePct",
                           "status"
                         ],
                         "additionalProperties": false
@@ -51126,6 +51130,14 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 730
+                  },
+                  "coachSharePct": {
+                    "default": 0,
+                    "description": "Percent of the price the coach earns, session by session",
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "multipleOf": 0.01
                   }
                 },
                 "required": [
@@ -51177,6 +51189,9 @@
                     "validDays": {
                       "type": "number"
                     },
+                    "coachSharePct": {
+                      "type": "number"
+                    },
                     "status": {
                       "type": "string"
                     }
@@ -51188,6 +51203,7 @@
                     "sessions",
                     "price",
                     "validDays",
+                    "coachSharePct",
                     "status"
                   ],
                   "additionalProperties": false
@@ -51402,6 +51418,12 @@
                     "minimum": 1,
                     "maximum": 730
                   },
+                  "coachSharePct": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "multipleOf": 0.01
+                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -51463,6 +51485,9 @@
                     "validDays": {
                       "type": "number"
                     },
+                    "coachSharePct": {
+                      "type": "number"
+                    },
                     "status": {
                       "type": "string"
                     }
@@ -51474,6 +51499,7 @@
                     "sessions",
                     "price",
                     "validDays",
+                    "coachSharePct",
                     "status"
                   ],
                   "additionalProperties": false
@@ -55042,6 +55068,1498 @@
                   },
                   "required": [
                     "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/members/{memberId}/pt-file": {
+      "get": {
+        "summary": "A member's training file: goals, assessments, packages, sessions, payments and renewal",
+        "tags": [
+          "gym PT"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "gymId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "memberId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "member": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "gender": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "birthDate": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "memberSince": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "usesApp": {
+                          "type": "boolean"
+                        },
+                        "appWorkouts30d": {
+                          "nullable": true,
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "phone",
+                        "gender",
+                        "birthDate",
+                        "memberSince",
+                        "usesApp",
+                        "appWorkouts30d"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "goals": {
+                      "type": "string"
+                    },
+                    "injuries": {
+                      "type": "string"
+                    },
+                    "initial": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "takenOn": {
+                          "type": "string"
+                        },
+                        "coachName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "weightKg": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 20,
+                          "maximum": 400
+                        },
+                        "bodyFatPct": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 2,
+                          "maximum": 75
+                        },
+                        "muscleKg": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 5,
+                          "maximum": 200
+                        },
+                        "waistCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 30,
+                          "maximum": 250
+                        },
+                        "chestCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 30,
+                          "maximum": 250
+                        },
+                        "hipsCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 30,
+                          "maximum": 250
+                        },
+                        "armCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 10,
+                          "maximum": 100
+                        },
+                        "thighCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 20,
+                          "maximum": 150
+                        },
+                        "restingHr": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": 30,
+                          "maximum": 220
+                        },
+                        "goals": {
+                          "type": "string"
+                        },
+                        "injuries": {
+                          "type": "string"
+                        },
+                        "notes": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "takenOn",
+                        "coachName",
+                        "weightKg",
+                        "bodyFatPct",
+                        "muscleKg",
+                        "waistCm",
+                        "chestCm",
+                        "hipsCm",
+                        "armCm",
+                        "thighCm",
+                        "restingHr",
+                        "goals",
+                        "injuries",
+                        "notes",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "latest": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "takenOn": {
+                          "type": "string"
+                        },
+                        "coachName": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "weightKg": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 20,
+                          "maximum": 400
+                        },
+                        "bodyFatPct": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 2,
+                          "maximum": 75
+                        },
+                        "muscleKg": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 5,
+                          "maximum": 200
+                        },
+                        "waistCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 30,
+                          "maximum": 250
+                        },
+                        "chestCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 30,
+                          "maximum": 250
+                        },
+                        "hipsCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 30,
+                          "maximum": 250
+                        },
+                        "armCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 10,
+                          "maximum": 100
+                        },
+                        "thighCm": {
+                          "nullable": true,
+                          "type": "number",
+                          "minimum": 20,
+                          "maximum": 150
+                        },
+                        "restingHr": {
+                          "nullable": true,
+                          "type": "integer",
+                          "minimum": 30,
+                          "maximum": 220
+                        },
+                        "goals": {
+                          "type": "string"
+                        },
+                        "injuries": {
+                          "type": "string"
+                        },
+                        "notes": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "takenOn",
+                        "coachName",
+                        "weightKg",
+                        "bodyFatPct",
+                        "muscleKg",
+                        "waistCm",
+                        "chestCm",
+                        "hipsCm",
+                        "armCm",
+                        "thighCm",
+                        "restingHr",
+                        "goals",
+                        "injuries",
+                        "notes",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "change": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "weightKg": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "bodyFatPct": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "muscleKg": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "waistCm": {
+                          "nullable": true,
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "weightKg",
+                        "bodyFatPct",
+                        "muscleKg",
+                        "waistCm"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "assessments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "takenOn": {
+                            "type": "string"
+                          },
+                          "coachName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "weightKg": {
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 20,
+                            "maximum": 400
+                          },
+                          "bodyFatPct": {
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 2,
+                            "maximum": 75
+                          },
+                          "muscleKg": {
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 5,
+                            "maximum": 200
+                          },
+                          "waistCm": {
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 30,
+                            "maximum": 250
+                          },
+                          "chestCm": {
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 30,
+                            "maximum": 250
+                          },
+                          "hipsCm": {
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 30,
+                            "maximum": 250
+                          },
+                          "armCm": {
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 10,
+                            "maximum": 100
+                          },
+                          "thighCm": {
+                            "nullable": true,
+                            "type": "number",
+                            "minimum": 20,
+                            "maximum": 150
+                          },
+                          "restingHr": {
+                            "nullable": true,
+                            "type": "integer",
+                            "minimum": 30,
+                            "maximum": 220
+                          },
+                          "goals": {
+                            "type": "string"
+                          },
+                          "injuries": {
+                            "type": "string"
+                          },
+                          "notes": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "takenOn",
+                          "coachName",
+                          "weightKg",
+                          "bodyFatPct",
+                          "muscleKg",
+                          "waistCm",
+                          "chestCm",
+                          "hipsCm",
+                          "armCm",
+                          "thighCm",
+                          "restingHr",
+                          "goals",
+                          "injuries",
+                          "notes",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "packages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "nameEn": {
+                            "type": "string"
+                          },
+                          "nameAr": {
+                            "type": "string"
+                          },
+                          "coachUserId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "coachName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "sessionsTotal": {
+                            "type": "number"
+                          },
+                          "sessionsUsed": {
+                            "type": "number"
+                          },
+                          "sessionsLeft": {
+                            "type": "number"
+                          },
+                          "startsOn": {
+                            "type": "string"
+                          },
+                          "endsOn": {
+                            "type": "string"
+                          },
+                          "price": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "amountPaid": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "balance": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "coachEarned": {
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "sessions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "scheduledAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "status": {
+                                  "type": "string"
+                                },
+                                "note": {
+                                  "type": "string"
+                                },
+                                "coachName": {
+                                  "nullable": true,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "scheduledAt",
+                                "status",
+                                "note",
+                                "coachName"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nameEn",
+                          "nameAr",
+                          "coachUserId",
+                          "coachName",
+                          "status",
+                          "sessionsTotal",
+                          "sessionsUsed",
+                          "sessionsLeft",
+                          "startsOn",
+                          "endsOn",
+                          "price",
+                          "amountPaid",
+                          "balance",
+                          "coachEarned",
+                          "sessions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "renewal": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "endsOn": {
+                          "type": "string"
+                        },
+                        "sessionsLeft": {
+                          "type": "number"
+                        },
+                        "due": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "endsOn",
+                        "sessionsLeft",
+                        "due"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "payments": {
+                      "nullable": true,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "number"
+                          },
+                          "method": {
+                            "type": "string"
+                          },
+                          "receiptNo": {
+                            "type": "number"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "amount",
+                          "method",
+                          "receiptNo",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "canEdit": {
+                      "type": "boolean"
+                    },
+                    "seesMoney": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "member",
+                    "goals",
+                    "injuries",
+                    "initial",
+                    "latest",
+                    "change",
+                    "assessments",
+                    "packages",
+                    "renewal",
+                    "payments",
+                    "canEdit",
+                    "seesMoney"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/members/{memberId}/pt-file/assessments": {
+      "post": {
+        "summary": "Add an assessment: measurements, InBody numbers, goals, injuries",
+        "tags": [
+          "gym PT"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "default": "check",
+                    "type": "string",
+                    "enum": [
+                      "initial",
+                      "check"
+                    ]
+                  },
+                  "takenOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "weightKg": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 20,
+                    "maximum": 400
+                  },
+                  "bodyFatPct": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 2,
+                    "maximum": 75
+                  },
+                  "muscleKg": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 5,
+                    "maximum": 200
+                  },
+                  "waistCm": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 30,
+                    "maximum": 250
+                  },
+                  "chestCm": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 30,
+                    "maximum": 250
+                  },
+                  "hipsCm": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 30,
+                    "maximum": 250
+                  },
+                  "armCm": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 10,
+                    "maximum": 100
+                  },
+                  "thighCm": {
+                    "nullable": true,
+                    "type": "number",
+                    "minimum": 20,
+                    "maximum": 150
+                  },
+                  "restingHr": {
+                    "nullable": true,
+                    "type": "integer",
+                    "minimum": 30,
+                    "maximum": 220
+                  },
+                  "goals": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "injuries": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "notes": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "gymId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "memberId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "takenOn": {
+                      "type": "string"
+                    },
+                    "coachName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "weightKg": {
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 20,
+                      "maximum": 400
+                    },
+                    "bodyFatPct": {
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 2,
+                      "maximum": 75
+                    },
+                    "muscleKg": {
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 5,
+                      "maximum": 200
+                    },
+                    "waistCm": {
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 30,
+                      "maximum": 250
+                    },
+                    "chestCm": {
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 30,
+                      "maximum": 250
+                    },
+                    "hipsCm": {
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 30,
+                      "maximum": 250
+                    },
+                    "armCm": {
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 10,
+                      "maximum": 100
+                    },
+                    "thighCm": {
+                      "nullable": true,
+                      "type": "number",
+                      "minimum": 20,
+                      "maximum": 150
+                    },
+                    "restingHr": {
+                      "nullable": true,
+                      "type": "integer",
+                      "minimum": 30,
+                      "maximum": 220
+                    },
+                    "goals": {
+                      "type": "string"
+                    },
+                    "injuries": {
+                      "type": "string"
+                    },
+                    "notes": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "takenOn",
+                    "coachName",
+                    "weightKg",
+                    "bodyFatPct",
+                    "muscleKg",
+                    "waistCm",
+                    "chestCm",
+                    "hipsCm",
+                    "armCm",
+                    "thighCm",
+                    "restingHr",
+                    "goals",
+                    "injuries",
+                    "notes",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/pt/my-desk": {
+      "get": {
+        "summary": "A coach's day: active clients with what each needs, sessions this week, and earnings this month",
+        "tags": [
+          "gym PT"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "query",
+            "name": "coachUserId",
+            "required": false,
+            "description": "Managers can look at another coach"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "gymId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "memberId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "packageName": {
+                            "type": "string"
+                          },
+                          "sessionsLeft": {
+                            "type": "number"
+                          },
+                          "endsOn": {
+                            "type": "string"
+                          },
+                          "nextSession": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastSession": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastAssessment": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "needs": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "assessment",
+                                "renewal",
+                                "no_upcoming"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "memberId",
+                          "name",
+                          "phone",
+                          "packageName",
+                          "sessionsLeft",
+                          "endsOn",
+                          "nextSession",
+                          "lastSession",
+                          "lastAssessment",
+                          "needs"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sessionsThisWeek": {
+                      "type": "number"
+                    },
+                    "doneThisMonth": {
+                      "type": "number"
+                    },
+                    "earnedThisMonth": {
+                      "type": "number"
+                    },
+                    "activeClients": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "clients",
+                    "sessionsThisWeek",
+                    "doneThisMonth",
+                    "earnedThisMonth",
+                    "activeClients"
                   ],
                   "additionalProperties": false
                 }
