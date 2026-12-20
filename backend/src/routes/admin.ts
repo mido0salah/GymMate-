@@ -189,7 +189,7 @@ export const adminRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }
                coalesce(sum(amount) filter (where kind = 'gym_plan'), 0) as gym
         from orders where status = 'paid' and paid_at > now() - interval '30 days'`);
       const shop = await one(sql<Record<string, string>>`
-        select coalesce(sum(items_total), 0) as shop from shop_orders where status in ('paid', 'preparing', 'shipped', 'delivered') and created_at > now() - interval '30 days'`);
+        select coalesce(sum(items_total), 0) as shop from shop_orders where status in ('paid', 'preparing', 'shipped', 'at_gym', 'delivered') and created_at > now() - interval '30 days'`);
       const days = await sql<{ d: string; n: string }>`
         select to_char(d, 'YYYY-MM-DD') as d, (select count(*) from users u where (u.created_at at time zone 'Africa/Cairo')::date = d) as n
         from generate_series((now() at time zone 'Africa/Cairo')::date - 13, (now() at time zone 'Africa/Cairo')::date, interval '1 day') as d

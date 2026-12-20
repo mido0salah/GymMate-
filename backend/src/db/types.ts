@@ -890,6 +890,17 @@ export interface OrdersTable {
   list_amount: ColumnType<string | null, number | string | null | undefined, number | string | null>;
   discount_code_id: string | null;
   gym_offer_id: Generated<string | null>;
+  partner_gym_id: string | null;
+  partner_amount: ColumnType<string, number | string | undefined, number | string>;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface GymPickupPointsTable {
+  branch_id: string;
+  gym_id: string;
+  enabled: Generated<boolean>;
+  capacity: Generated<number>;
+  note: Generated<string>;
   created_at: Timestamp;
   updated_at: Timestamp;
 }
@@ -984,6 +995,7 @@ export interface SellersTable {
   city: string;
   license_no: string;
   shipping_fee: ColumnType<string, number | string | undefined, number | string>;
+  pickup_fee: ColumnType<string, number | string | undefined, number | string>;
   status: Generated<"pending" | "approved" | "rejected" | "suspended">;
   review_note: string | null;
   reviewed_by: string | null;
@@ -1007,7 +1019,7 @@ export interface ProductsTable {
   created_at: Timestamp;
   updated_at: Timestamp;
 }
-export type ShopStatus = "awaiting_payment" | "paid" | "preparing" | "shipped" | "delivered" | "cancelled" | "refunded";
+export type ShopStatus = "awaiting_payment" | "paid" | "preparing" | "shipped" | "at_gym" | "delivered" | "cancelled" | "refunded";
 export interface ShopOrdersTable {
   id: Generated<string>;
   order_id: string;
@@ -1018,10 +1030,18 @@ export interface ShopOrdersTable {
   shipping_fee: Money;
   ship_name: string;
   ship_phone: string;
-  ship_city: string;
-  ship_address: string;
+  ship_city: string | null;
+  ship_address: string | null;
   tracking: string | null;
   stock_released: Generated<boolean>;
+  fulfilment: Generated<"delivery" | "gym_pickup">;
+  pickup_gym_id: string | null;
+  pickup_branch_id: string | null;
+  pickup_code: string | null;
+  pickup_attempts: Generated<number>;
+  arrived_at: Date | null;
+  arrived_by: string | null;
+  collected_by: string | null;
   shipped_at: Date | null;
   delivered_at: Date | null;
   created_at: Timestamp;
@@ -1299,6 +1319,7 @@ export interface DB {
   sellers: SellersTable;
   products: ProductsTable;
   shop_orders: ShopOrdersTable;
+  gym_pickup_points: GymPickupPointsTable;
   shop_order_items: ShopOrderItemsTable;
   ai_requests: AiRequestsTable;
   ai_meal_plans: AiMealPlansTable;

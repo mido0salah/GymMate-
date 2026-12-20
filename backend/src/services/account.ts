@@ -31,7 +31,7 @@ export async function deletionBlockers(db: Kysely<DB>, userId: string): Promise<
   if (gym) out.push({ code: "owns_gym", en: `You own ${gym.name}. Transfer or close the gym first.`, ar: `إنت صاحب ${gym.name}. انقل الملكية أو اقفل الجيم الأول.` });
   const seller = await db.selectFrom("sellers").select(["id"]).where("owner_user_id", "=", userId).executeTakeFirst();
   if (seller) {
-    const open = await db.selectFrom("shop_orders").select("id").where("seller_id", "=", seller.id).where("status", "in", ["paid", "preparing", "shipped"]).executeTakeFirst();
+    const open = await db.selectFrom("shop_orders").select("id").where("seller_id", "=", seller.id).where("status", "in", ["paid", "preparing", "shipped", "at_gym"]).executeTakeFirst();
     if (open) out.push({ code: "open_shop_orders", en: "Deliver or cancel your open shop orders first.", ar: "سلّم أو الغي طلبات المتجر المفتوحة الأول." });
   }
   const accounts: ["coach" | "seller", string][] = [["coach", userId], ...(seller ? [["seller", seller.id] as ["seller", string]] : [])];
@@ -103,7 +103,7 @@ export async function deleteAccount(db: Kysely<DB>, storage: ObjectStorage | nul
     await tx.updateTable("gym_members").set({ user_id: null }).where("user_id", "=", userId).execute();
     await tx.updateTable("sellers").set({ status: "suspended" }).where("owner_user_id", "=", userId).execute();
     await tx.updateTable("products").set({ status: "archived" }).where("seller_id", "in", tx.selectFrom("sellers").select("id").where("owner_user_id", "=", userId)).execute();
-    await tx.updateTable("shop_orders").set({ ship_name: "Deleted user", ship_phone: "+00000000", ship_address: "-" }).where("user_id", "=", userId).where("status", "in", ["delivered", "cancelled", "refunded"]).execute();
+    await tx.updateTable("shop_orders").set({ ship_name: "Deleted user", ship_phone: "+00000000", ship_address: sql<string | null>`case when ship_address is null then null else 'Deleted' end` }).where("user_id", "=", userId).where("status", "in", ["delivered", "cancelled", "refunded"]).execute();
     await del("user_roles", "user_id");
     await tx.updateTable("profiles").set({ display_name: "Deleted user", avatar_path: null, birth_date: null, sex: null, height_cm: null, weight_kg: null, goal: null, activity_level: null, experience: null }).where("user_id", "=", userId).execute();
     // The account row stays as a tombstone so payments and the audit log still point somewhere.
