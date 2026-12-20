@@ -14,7 +14,7 @@ let coach: TestUser, buyer: TestUser, owner: TestUser, admin: TestUser, other: T
 let packageId: string, gymId: string, planId: string;
 const provider = new TestProvider("t".repeat(64));
 const today = localDate();
-const settings = { commissionCoach: 0.15, commissionGym: 0.05, commissionShop: 0.1, holdDays: 7 };
+const settings = { commissionCoach: 0.15, commissionGym: 0.05, commissionShop: 0.1, pickupGymShare: 0.04, holdDays: 7 };
 
 const call = (method: "GET" | "POST" | "PATCH" | "PUT", url: string, user: TestUser, payload?: unknown) =>
   app.inject({ method, url, headers: user.auth, ...(payload !== undefined ? { payload: payload as object } : {}) });

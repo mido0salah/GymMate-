@@ -15,6 +15,8 @@ export interface PaymentSettings {
   commissionCoach: number;
   commissionGym: number;
   commissionShop: number;
+  /** Pickup gym's share of shop goods, out of commissionShop. */
+  pickupGymShare: number;
   holdDays: number;
 }
 
@@ -321,6 +323,7 @@ export async function applyPaymentResult(
     const available = new Date(now.getTime() + s.holdDays * 86_400_000);
     await post(tx, { account: order.payee_type, id: order.payee_id, orderId: order.id, kind: "sale", amount: Number(order.payee_amount), availableAt: available });
     await post(tx, { account: "platform", id: null, orderId: order.id, kind: "commission", amount: Number(order.commission_amount) });
+    if (order.partner_gym_id) await post(tx, { account: "gym", id: order.partner_gym_id, orderId: order.id, kind: "commission", amount: Number(order.partner_amount), availableAt: available });
     await notify(tx, order.user_id, {
       type: "payment.succeeded", titleEn: "Payment received", titleAr: "تم الدفع",
       bodyEn: `${order.title}: ${Number(order.amount).toFixed(2)} EGP`, bodyAr: `${order.title}: ${Number(order.amount).toFixed(2)} جنيه`,
@@ -335,6 +338,7 @@ async function markRefunded(tx: Transaction<DB>, order: Order, now: Date) {
   await tx.updateTable("orders").set({ status: "refunded", refunded_at: now }).where("id", "=", order.id).execute();
   await post(tx, { account: order.payee_type, id: order.payee_id, orderId: order.id, kind: "refund", amount: -Number(order.payee_amount) });
   await post(tx, { account: "platform", id: null, orderId: order.id, kind: "refund", amount: -Number(order.commission_amount) });
+  if (order.partner_gym_id) await post(tx, { account: "gym", id: order.partner_gym_id, orderId: order.id, kind: "refund", amount: -Number(order.partner_amount) });
   if (order.fulfilled_ref && order.kind === "gym_plan") {
     await setActor(tx, null);
     await tx.updateTable("memberships").set({ status: "cancelled", status_reason: "refunded", frozen_on: null, freeze_until: null })

@@ -24,6 +24,7 @@ import { gymClassRoutes } from "./routes/gym-classes.js";
 import { gymStaffRoutes } from "./routes/gym-staff.js";
 import { gymReportRoutes, publicReportRoutes } from "./routes/gym-reports.js";
 import { doorRoutes, gymPosRoutes } from "./routes/gym-pos.js";
+import { gymPickupRoutes } from "./routes/gym-pickup.js";
 import { gymBillingRoutes } from "./routes/gym-billing.js";
 import { gymSalesRoutes } from "./routes/gym-sales.js";
 import { gymFinanceRoutes, publicFinanceRoutes } from "./routes/gym-finance.js";
@@ -241,10 +242,11 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       });
       const payments = {
         db, provider: opts.payments !== undefined ? opts.payments : paymentProviderFor(config), publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, ""),
-        settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, commissionShop: config.COMMISSION_SHOP, holdDays: config.PAYOUT_HOLD_DAYS },
+        settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, commissionShop: config.COMMISSION_SHOP, pickupGymShare: config.PICKUP_GYM_SHARE, holdDays: config.PAYOUT_HOLD_DAYS },
       };
       await v1.register(paymentRoutes, payments);
       await v1.register(shopRoutes, payments);
+      await v1.register(gymPickupRoutes, { db, pickupGymShare: config.PICKUP_GYM_SHARE, commissionShop: config.COMMISSION_SHOP });
       await v1.register(communityRoutes, { db });
       await v1.register(challengeRoutes, { db });
       await v1.register(discoverRoutes, { db });
