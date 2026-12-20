@@ -480,7 +480,15 @@ class GymCard {
   String get crowdLevel => (json['crowd'] as Map)['level'] as String;
   int get inside => ((json['crowd'] as Map)['inside'] as num).toInt();
   List<Map<String, dynamic>> get plans => [for (final p in json['plans'] as List? ?? const []) p as Map<String, dynamic>];
-  num? get fromPrice => plans.isEmpty ? null : plans.map((p) => p['price'] as num).reduce((a, b) => a < b ? a : b);
+  /// Lowest price, after any open offer.
+  num? get fromPrice => plans.isEmpty ? null : plans.map(planPrice).reduce((a, b) => a < b ? a : b);
+
+  /// Open offers the gym runs today (no code needed).
+  List<Map<String, dynamic>> get offers => [for (final o in json['offers'] as List? ?? const []) o as Map<String, dynamic>];
+  bool get sellsOnline => plans.any((p) => p['sellOnline'] == true);
+
+  /// A plan's price after its offer, if it has one.
+  static num planPrice(Map<String, dynamic> p) => (p['offerPrice'] as num?) ?? p['price'] as num;
 }
 
 final discoverGymsProvider = FutureProvider.family<List<GymCard>, ({double? lat, double? lng, String q})>((ref, k) async {

@@ -236,7 +236,7 @@ class OnlinePlansSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lang = ref.watch(langProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(tr(lang, 'جدّد أونلاين', 'Renew online'))),
+      appBar: AppBar(title: Text(tr(lang, 'اشترك أو جدّد أونلاين', 'Join or renew online'))),
       body: AsyncView(
         ref.watch(onlinePlansProvider(gymId)),
         onRetry: () => ref.invalidate(onlinePlansProvider(gymId)),
@@ -252,8 +252,16 @@ class OnlinePlansSheet extends ConsumerWidget {
               Card(
                 child: ListTile(
                   title: Text(p.name(lang)),
-                  subtitle: Text(p.visitLimit == null ? tr(lang, '${p.durationDays} يوم', '${p.durationDays} days') : tr(lang, '${p.visitLimit} زيارة في ${p.durationDays} يوم', '${p.visitLimit} visits in ${p.durationDays} days')),
-                  trailing: Text(egp(p.price, lang), style: Theme.of(context).textTheme.titleMedium),
+                  subtitle: Text([
+                    p.visitLimit == null ? tr(lang, '${p.durationDays} يوم', '${p.durationDays} days') : tr(lang, '${p.visitLimit} زيارة في ${p.durationDays} يوم', '${p.visitLimit} visits in ${p.durationDays} days'),
+                    if (p.offerName != null) p.offerName!,
+                  ].join(' · ')),
+                  trailing: p.offerPrice == null
+                      ? Text(egp(p.price, lang), style: Theme.of(context).textTheme.titleMedium)
+                      : Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text(egp(p.price, lang), style: const TextStyle(decoration: TextDecoration.lineThrough, color: GM.faint, fontSize: 12)),
+                          Text(egp(p.offerPrice!, lang), style: Theme.of(context).textTheme.titleMedium?.copyWith(color: GM.accent)),
+                        ]),
                   onTap: enabled
                       ? () async {
                           final o = await buy(context, ref, kind: 'gym_plan', itemId: p.id);

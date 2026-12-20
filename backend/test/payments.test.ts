@@ -245,6 +245,48 @@ describe("payouts", () => {
   });
 });
 
+describe("gym offers for members", () => {
+  let quarterId: string, offerId: string;
+  it("open offers show on the gym's prices; code offers stay hidden", async () => {
+    quarterId = (await call("POST", `/api/v1/gyms/${gymId}/plans`, owner, { nameEn: "Quarter", nameAr: "٣ شهور", durationDays: 90, price: 1500, sellOnline: true })).json().id;
+    const o = await call("POST", `/api/v1/gyms/${gymId}/offers`, owner, { name: "New year 20%", kind: "percent", value: 20, planIds: [quarterId], endsOn: addDays(today, 10) });
+    expect(o.statusCode).toBe(201);
+    offerId = o.json().id;
+    await call("POST", `/api/v1/gyms/${gymId}/offers`, owner, { name: "Friends", code: "VIP50", kind: "percent", value: 50 });
+    await call("POST", `/api/v1/gyms/${gymId}/offers`, owner, { name: "Ended", kind: "amount", value: 900, endsOn: addDays(today, -1) });
+
+    const online = (await call("GET", `/api/v1/gyms/${gymId}/online-plans`, other)).json().items as { id: string; offerPrice: number | null; offerName: string | null }[];
+    expect(online.find((p) => p.id === quarterId)).toMatchObject({ price: 1500, offerPrice: 1200, offerName: "New year 20%", offerEndsOn: addDays(today, 10) });
+    expect(online.find((p) => p.id === planId)).toMatchObject({ offerPrice: null, offerName: null });
+
+    const gym = (await call("GET", "/api/v1/discover/gyms?q=Iron", other)).json().items[0];
+    expect(gym.offers).toEqual([{ id: offerId, name: "New year 20%", kind: "percent", value: 20, planIds: [quarterId], endsOn: addDays(today, 10) }]);
+    expect(gym.plans.find((p: { id: string }) => p.id === quarterId)).toMatchObject({ sellOnline: true, offerPrice: 1200, offerName: "New year 20%" });
+  });
+
+  it("buying online charges the offer price and the membership records the offer", async () => {
+    const order = (await call("POST", "/api/v1/checkout", other, { kind: "gym_plan", itemId: quarterId, idempotencyKey: "gym-offer-0001" })).json();
+    expect(order.amount).toBe(1200);
+    // The offer ends before the payment comes back: the member still gets what they paid for.
+    await db.updateTable("gym_offers").set({ status: "archived" }).where("id", "=", offerId).execute();
+    expect((await pay(order.id, "pay", 1200)).json().status).toBe("paid");
+    const m = await db.selectFrom("memberships as m").innerJoin("gym_members as g", "g.id", "m.member_id")
+      .select(["m.status", "m.price", "m.list_price", "m.discount", "m.offer_id", "m.amount_paid"]).where("g.user_id", "=", other.id).executeTakeFirstOrThrow();
+    expect(m).toMatchObject({ status: "active", price: "1200.00", list_price: "1500.00", discount: "300.00", offer_id: offerId, amount_paid: "1200.00" });
+    const uses = await db.selectFrom("gym_offers").select("uses").where("id", "=", offerId).executeTakeFirstOrThrow();
+    expect(uses.uses).toBe(1);
+  });
+
+  it("an offer that makes a plan free is for the front desk, not online", async () => {
+    await call("POST", `/api/v1/gyms/${gymId}/offers`, owner, { name: "First month free", kind: "percent", value: 100, planIds: [planId] });
+    const online = (await call("GET", `/api/v1/gyms/${gymId}/online-plans`, other)).json().items as { id: string; offerPrice: number | null }[];
+    expect(online.find((p) => p.id === planId)!.offerPrice).toBeNull();
+    const gym = (await call("GET", "/api/v1/discover/gyms?q=Iron", other)).json().items[0];
+    expect(gym.plans.find((p: { id: string }) => p.id === planId).offerPrice).toBe(0);
+    await db.updateTable("gym_offers").set({ status: "archived" }).where("gym_id", "=", gymId).execute();
+  });
+});
+
 describe("jobs", () => {
   it("expires abandoned checkouts and ends finished coaching", async () => {
     const o = (await call("POST", "/api/v1/checkout", other, { kind: "coach_package", itemId: packageId, idempotencyKey: "abandoned-001" })).json();

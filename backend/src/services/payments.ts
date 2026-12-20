@@ -6,7 +6,7 @@ import { ApiError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { joinCode } from "../lib/qr.js";
 import type { PaymentProvider, PaymentResult } from "../payments/provider.js";
 import { activateLink, closeLink } from "./coaching.js";
-import { addDays, createMembership, localDate, setActor } from "./memberships.js";
+import { addDays, bestOffer, createMembership, localDate, publicOffers, setActor } from "./memberships.js";
 
 type Tx = Kysely<DB> | Transaction<DB>;
 export type Order = Selectable<OrdersTable>;
@@ -95,7 +95,7 @@ export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: P
     const d = item.code ? await coachCodeDiscount(tx, p.coach_user_id, p.id, list, item.code) : null;
     return {
       payeeType: "coach" as const, payeeId: p.coach_user_id, title: `${p.title_en} · ${p.display_name}${d ? ` · ${d.code}` : ""}`, amount: d ? d.price : list, rate: s.commissionCoach,
-      packageId: p.id, planId: null, listAmount: d ? list : null, discountCodeId: d?.codeId ?? null,
+      packageId: p.id, planId: null, listAmount: d ? list : null, discountCodeId: d?.codeId ?? null, gymOfferId: null,
     };
   }
   const plan = await tx
@@ -112,9 +112,17 @@ export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: P
     const queued = await tx.selectFrom("memberships").select("id").where("member_id", "=", member.id).where("status", "=", "pending").executeTakeFirst();
     if (queued) throw conflict("You already have a renewal waiting to start at this gym");
   }
-  const amount = Number(plan.price);
-  if (amount <= 0) throw badRequest("This plan is free; ask the front desk");
-  return { payeeType: "gym" as const, payeeId: plan.gym_id, title: `${plan.name_en} · ${plan.gym_name}`, amount, rate: s.commissionGym, packageId: null, planId: plan.id, listAmount: null, discountCodeId: null };
+  const list = Number(plan.price);
+  if (list <= 0) throw badRequest("This plan is free; ask the front desk");
+  // The gym's best open offer comes off the price, as advertised on the gym's page.
+  const today = localDate();
+  // Something is always paid online: an offer that makes the plan free is for the front desk.
+  const best = bestOffer(await publicOffers(tx, [plan.gym_id], today), plan.id, list, today, true);
+  const amount = best ? Math.round((list - best.discount) * 100) / 100 : list;
+  return {
+    payeeType: "gym" as const, payeeId: plan.gym_id, title: `${plan.name_en} · ${plan.gym_name}${best ? ` · ${best.offer.name}` : ""}`, amount, rate: s.commissionGym,
+    packageId: null, planId: plan.id, listAmount: best ? list : null, discountCodeId: null, gymOfferId: best?.offer.id ?? null,
+  };
 }
 
 /**
@@ -140,6 +148,7 @@ export async function startCheckout(
       user_id: user.id, kind: item.kind, coach_package_id: priced.packageId, plan_id: priced.planId, payee_type: priced.payeeType, payee_id: priced.payeeId,
       title: priced.title.slice(0, 120), amount: priced.amount, commission_rate: priced.rate, commission_amount: split.commission, payee_amount: split.payee,
       provider: provider.name, idempotency_key: idempotencyKey, list_amount: priced.listAmount, discount_code_id: priced.discountCodeId,
+      gym_offer_id: priced.gymOfferId,
     })
     .onConflict((oc) => oc.columns(["user_id", "idempotency_key"]).doNothing())
     .returningAll()
@@ -231,6 +240,9 @@ async function fulfil(tx: Transaction<DB>, order: Order, today: string): Promise
   }
   const m = await createMembership(tx, {
     gymId: plan.gym_id, memberId: member.id, planId: plan.id, amountPaid: Number(order.amount), method: "online", actorUserId: order.user_id, today,
+    paidOffer: order.gym_offer_id && order.list_amount !== null
+      ? { id: order.gym_offer_id, discount: Math.round((Number(order.list_amount) - Number(order.amount)) * 100) / 100 }
+      : undefined,
   });
   return m.id;
 }
