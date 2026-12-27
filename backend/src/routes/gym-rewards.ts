@@ -3,7 +3,8 @@ import { sql } from "kysely";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Db } from "../db/database.js";
 import { audit } from "../lib/audit.js";
-import { notFound } from "../lib/errors.js";
+import { forbidden, notFound } from "../lib/errors.js";
+import { rewardFlags, type RewardFlag } from "../services/reward-flags.js";
 import { adjustPoints, linkReferral, pointsBalance, referralCode, rewardSettings } from "../services/rewards.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
@@ -22,6 +23,14 @@ const SettingsBody = z.object({
   maxRedeemPct: z.number().int().min(1).max(100).describe("Most of a plan's price points can pay"),
   minRedeem: z.number().int().min(1).max(100_000),
 });
+const FlagOut = z.object({
+  key: z.string(), gymId: z.string(), gymName: z.string().optional(),
+  kind: z.enum(["same_contact", "mutual", "burst", "ghost_friend", "self_adjust", "staff_adjust", "self_referral"]), severity: z.enum(["high", "medium"]), at: z.date(),
+  members: z.array(z.object({ id: z.string(), name: z.string() })), staff: z.object({ id: z.string(), name: z.string() }).nullable(),
+  count: z.number().nullable(), points: z.number().nullable(),
+  review: z.object({ outcome: z.enum(["ok", "fraud"]), note: z.string(), at: z.date() }).nullable(),
+});
+const ReviewBody = z.object({ key: z.string().min(3).max(200), outcome: z.enum(["ok", "fraud"]), note: z.string().trim().max(300).default("") });
 const HistoryOut = z.array(z.object({ id: z.string(), kind: z.string(), points: z.number(), note: z.string(), createdAt: z.date() }));
 
 export const gymRewardRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
@@ -153,6 +162,76 @@ export const gymRewardRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { 
         const id = await linkReferral(tx, gymId, memberId, req.body.code, req.user.id);
         await audit(tx, req.auditCtx, { action: "referral.linked", entityType: "gym_referral", entityId: id, gymId });
       });
+      return reply.code(204).send(null);
+    },
+  );
+
+  // ---------------------------------------------------------------- fraud alerts
+  const review = async (req: { user: { id: string }; auditCtx: Parameters<typeof audit>[1] }, gymId: string, b: z.infer<typeof ReviewBody>) => {
+    const flags = await rewardFlags(db, { gymIds: [gymId] });
+    if (!flags.some((f) => f.key === b.key)) throw notFound("Alert");
+    await db.transaction().execute(async (tx) => {
+      await tx.insertInto("reward_flag_reviews").values({ gym_id: gymId, flag_key: b.key, outcome: b.outcome, note: b.note, reviewed_by: req.user.id })
+        .onConflict((oc) => oc.columns(["gym_id", "flag_key"]).doUpdateSet({ outcome: b.outcome, note: b.note, reviewed_by: req.user.id, created_at: new Date() })).execute();
+      await audit(tx, req.auditCtx, { action: "reward_flag.reviewed", entityType: "reward_flag", entityId: null, gymId, after: b });
+    });
+  };
+
+  app.get(
+    "/gyms/:gymId/rewards/flags",
+    {
+      schema: {
+        tags: ["gym rewards"], summary: "Patterns in referrals and points worth checking",
+        description: "Nothing is blocked or taken back automatically. Reviewed alerts come last.",
+        params: GymParams, querystring: z.object({ days: z.coerce.number().int().min(7).max(365).default(90) }),
+        response: { 200: z.object({ items: z.array(FlagOut) }), ...errorResponses },
+      },
+    },
+    async (req) => {
+      req.authz.require("rewards.manage", req.params.gymId);
+      return { items: await rewardFlags(db, { gymIds: [req.params.gymId], days: req.query.days }) };
+    },
+  );
+
+  app.post(
+    "/gyms/:gymId/rewards/flags/review",
+    { schema: { tags: ["gym rewards"], summary: "Mark an alert as checked: fine, or fraud", params: GymParams, body: ReviewBody, response: { 204: z.null(), ...errorResponses } } },
+    async (req, reply) => {
+      req.authz.require("rewards.manage", req.params.gymId);
+      await review(req, req.params.gymId, req.body);
+      return reply.code(204).send(null);
+    },
+  );
+
+  const platformStaff = (authz: { canPlatform(p: string): boolean }) => {
+    if (!authz.canPlatform("platform.admin") && !authz.canPlatform("platform.support")) throw forbidden();
+  };
+  app.get(
+    "/admin/rewards/flags",
+    {
+      schema: {
+        tags: ["admin"], summary: "Reward fraud alerts across all gyms",
+        querystring: z.object({ days: z.coerce.number().int().min(7).max(365).default(30), unreviewed: z.enum(["true", "false"]).default("true").transform((v) => v === "true") }),
+        response: { 200: z.object({ items: z.array(FlagOut) }), ...errorResponses },
+      },
+    },
+    async (req) => {
+      platformStaff(req.authz);
+      let flags: RewardFlag[] = await rewardFlags(db, { days: req.query.days });
+      if (req.query.unreviewed) flags = flags.filter((f) => !f.review);
+      flags = flags.slice(0, 200);
+      const ids = [...new Set(flags.map((f) => f.gymId))];
+      const gyms = new Map(ids.length ? (await db.selectFrom("gyms").select(["id", "name"]).where("id", "in", ids).execute()).map((g) => [g.id, g.name]) : []);
+      return { items: flags.map((f) => ({ ...f, gymName: gyms.get(f.gymId) ?? "" })) };
+    },
+  );
+
+  app.post(
+    "/admin/rewards/flags/review",
+    { schema: { tags: ["admin"], summary: "Mark a gym's alert as checked", body: ReviewBody.extend({ gymId: Uuid }), response: { 204: z.null(), ...errorResponses } } },
+    async (req, reply) => {
+      platformStaff(req.authz);
+      await review(req, req.body.gymId, req.body);
       return reply.code(204).send(null);
     },
   );

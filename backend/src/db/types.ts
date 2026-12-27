@@ -1544,7 +1544,17 @@ export interface FeaturedCoachesTable {
   created_at: Timestamp;
 }
 
+export interface RewardFlagReviewsTable {
+  gym_id: string;
+  flag_key: string;
+  outcome: "ok" | "fraud";
+  note: Generated<string>;
+  reviewed_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface DB {
+  reward_flag_reviews: RewardFlagReviewsTable;
   featured_coaches: FeaturedCoachesTable;
   pass_blackouts: PassBlackoutsTable;
   simulation_scenarios: SimulationScenariosTable;

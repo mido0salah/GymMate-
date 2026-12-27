@@ -7,6 +7,7 @@ import '../payments/payments.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../ui.dart';
+import 'reward_flags.dart';
 
 // Member rewards: points for visits and for bringing a friend, spent as a
 // discount on renewal. The gym sets the values; the member sees their points
@@ -203,6 +204,7 @@ class _RewardsSettingsScreenState extends ConsumerState<RewardsSettingsScreen> {
               Text(tr(lang, 'أصحاب اشتركوا: ${l['referralsJoined']} · مستنيين: ${l['referralsWaiting']}', 'Friends joined: ${l['referralsJoined']} · waiting: ${l['referralsWaiting']}')),
               Text(tr(lang, 'نقاط اتكسبت: ${l['pointsEarned']} · اتصرفت: ${l['pointsSpent']}', 'Points earned: ${l['pointsEarned']} · spent: ${l['pointsSpent']}')),
               Text(tr(lang, 'خصم بالنقاط: ${egp(l['discountGiven'] as num, lang)}', 'Discount from points: ${egp(l['discountGiven'] as num, lang)}')),
+              RewardFlagsSection(gymId: widget.gym.id),
             ],
           );
         },
