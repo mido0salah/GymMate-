@@ -939,6 +939,25 @@ export interface GymCoachPartnersTable {
   created_at: Timestamp;
   updated_at: Timestamp;
 }
+export type EquipmentKind = "barbell" | "dumbbell" | "machine" | "cable" | "bodyweight" | "kettlebell" | "band" | "smith" | "cardio" | "other";
+export interface GymEquipmentTable {
+  id: Generated<string>;
+  gym_id: string;
+  branch_id: string | null;
+  name: string;
+  kind: EquipmentKind;
+  quantity: Generated<number>;
+  status: Generated<"working" | "out_of_order" | "retired">;
+  issue: Generated<string>;
+  reported_by: string | null;
+  reported_at: Date | null;
+  service_every_days: number | null;
+  last_serviced_on: ColumnType<string | null, string | null | undefined, string | null>;
+  note: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
 export interface PaymentEventsTable {
   id: Generated<string>;
   provider: string;
@@ -1356,6 +1375,7 @@ export interface DB {
   shop_orders: ShopOrdersTable;
   gym_pickup_points: GymPickupPointsTable;
   gym_coach_partners: GymCoachPartnersTable;
+  gym_equipment: GymEquipmentTable;
   gym_pt_assessments: GymPtAssessmentsTable;
   shop_order_items: ShopOrderItemsTable;
   ai_requests: AiRequestsTable;

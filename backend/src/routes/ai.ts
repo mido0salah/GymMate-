@@ -9,6 +9,7 @@ import { evaluateFlags } from "../lib/flags.js";
 import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import { visibleExercises } from "./exercises.js";
 import { ProgramOut, loadProgram, strip, writeProgramDays } from "./programs.js";
+import { gymEquipment } from "./gym-equipment.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
 type Feature = "meal_plan" | "program" | "ask" | "food_estimate";
@@ -82,7 +83,9 @@ const FOOD_ESTIMATE_SCHEMA = obj({
 const ProgramReq = z.object({
   daysPerWeek: z.number().int().min(2).max(6),
   minutesPerSession: z.number().int().min(20).max(120),
-  equipment: z.array(z.enum(["barbell", "dumbbell", "machine", "cable", "bodyweight", "kettlebell", "band", "smith", "other"])).min(1),
+  equipment: z.array(z.enum(["barbell", "dumbbell", "machine", "cable", "bodyweight", "kettlebell", "band", "smith", "other"])).default([]),
+  /** Build with what this gym membership's gym has (working equipment), instead of `equipment`. Members only. */
+  gymMemberId: Uuid.optional(),
   goal: z.enum(["lose_fat", "build_muscle", "tone", "maintain"]),
   level: z.enum(["beginner", "intermediate", "advanced"]),
   notes: z.string().trim().max(300).default(""),
@@ -256,14 +259,26 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
 
   /** Asks the model for a program for [profileUserId] from the exercises [catalogUserId] can use. */
   const generateProgram = async (req: FastifyRequest, b: z.infer<typeof ProgramReq>, profileUserId: string, catalogUserId: string) => {
+    let equipment: string[] = b.equipment;
+    let gymLine = "";
+    if (b.gymMemberId) {
+      const m = await db.selectFrom("gym_members as m").innerJoin("gyms as g", "g.id", "m.gym_id").select(["m.gym_id", "m.home_branch_id", "g.name"])
+        .where("m.id", "=", b.gymMemberId).where("m.user_id", "=", profileUserId).where("m.status", "=", "active").executeTakeFirst();
+      if (!m) throw notFound("Membership");
+      const kit = await gymEquipment(db, m.gym_id, m.home_branch_id);
+      if (kit.length === 0) throw badRequest("Your gym hasn't listed its equipment yet. Pick the equipment yourself.");
+      equipment = [...new Set(["bodyweight", ...kit.map((k) => k.kind).filter((k) => k !== "cardio")])];
+      gymLine = `\nThe member trains at a gym that has (working now): ${kit.map((k) => `${k.quantity}x ${k.name} (${k.kind})`).join("; ").slice(0, 2000)}. Plan around this equipment.`;
+    }
+    if (equipment.length === 0) throw badRequest("Pick at least one kind of equipment");
     const catalog = await visibleExercises(db, catalogUserId).select(["id", "slug", "name_en", "primary_muscle", "equipment", "mechanic"])
-      .where("equipment", "in", b.equipment).orderBy("primary_muscle").orderBy("slug").execute();
+      .where("equipment", "in", equipment as never[]).orderBy("primary_muscle").orderBy("slug").execute();
     if (catalog.length < 4) throw badRequest("Not enough exercises for that equipment. Add bodyweight or dumbbells.");
     const bySlug = new Map(catalog.map((e) => [e.slug, e]));
     const who = await profileLine(profileUserId);
     const r = await run(req, "program", (m) => m.json({
       system: `${SAFETY}\nYou design gym programs. Use ONLY exercises from the catalog, by their exact slug. Fit each session in the time given (about 2-3 minutes per working set including rest). Balance muscle groups across the week, put compound lifts first, and keep beginners on simple movements with 2-3 sets.`,
-      user: `<user_input>\nProfile: ${who}\nGoal: ${b.goal}. Level: ${b.level}. Days per week: ${b.daysPerWeek}. Minutes per session: ${b.minutesPerSession}.\nNotes: ${b.notes || "none"}\n</user_input>\nCatalog (slug | name | muscle | equipment | type):\n${catalog.map((e) => `${e.slug} | ${e.name_en} | ${e.primary_muscle} | ${e.equipment} | ${e.mechanic}`).join("\n")}\nReturn ${b.daysPerWeek} training days, short Arabic (Egyptian) and English titles, and a two-sentence explanation in each language.`,
+      user: `<user_input>\nProfile: ${who}\nGoal: ${b.goal}. Level: ${b.level}. Days per week: ${b.daysPerWeek}. Minutes per session: ${b.minutesPerSession}.\nNotes: ${b.notes || "none"}\n</user_input>${gymLine}\nCatalog (slug | name | muscle | equipment | type):\n${catalog.map((e) => `${e.slug} | ${e.name_en} | ${e.primary_muscle} | ${e.equipment} | ${e.mechanic}`).join("\n")}\nReturn ${b.daysPerWeek} training days, short Arabic (Egyptian) and English titles, and a two-sentence explanation in each language.`,
       schema: PROGRAM_SCHEMA,
       parse: (v) => {
         const p = AiProgram.parse(v);

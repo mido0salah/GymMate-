@@ -12,6 +12,7 @@ import '../ui.dart';
 import '../theme.dart';
 import 'billing.dart';
 import 'classes.dart';
+import 'equipment.dart';
 import 'finance.dart';
 import 'gym_admin.dart';
 import 'sales.dart';
@@ -329,6 +330,11 @@ class _Desk extends ConsumerWidget {
           ),
           label: Text(tr(lang, 'طلبات الأعضاء من المتجر', 'Member shop parcels')),
         ),
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EquipmentScreen(gym: gym))),
+          icon: const Icon(Icons.build_outlined, size: 18),
+          label: Text(tr(lang, 'الأجهزة: بلّغ عن عطل', 'Equipment: report a fault')),
+        ),
         Heading(tr(lang, 'آخر دخول', 'Latest entries')),
         AsyncView(
           recent,
@@ -502,6 +508,11 @@ class _Overview extends ConsumerWidget {
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PickupSettingsScreen(gym: gym))),
                       icon: const Icon(Icons.inventory_2_outlined, size: 18),
                       label: Text(tr(lang, 'استلام طلبات المتجر', 'Shop pickup')),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EquipmentScreen(gym: gym))),
+                      icon: const Icon(Icons.fitness_center, size: 18),
+                      label: Text(tr(lang, 'الأجهزة والصيانة', 'Equipment and service')),
                     ),
                     TextButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GymCoachPartnersScreen(gym: gym))),
