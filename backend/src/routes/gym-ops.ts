@@ -11,6 +11,7 @@ import { BUCKETS, type ObjectStorage } from "../lib/storage.js";
 import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import { branchCode, joinCode, verifyMemberToken } from "../lib/qr.js";
 import { addDays, createMembership, daysBetween, localDate, recordCheckIn, setActor } from "../services/memberships.js";
+import { linkReferral } from "../services/rewards.js";
 import { Uuid, errorResponses, patchOf } from "./schemas.js";
 import { crowdLevel, insideByBranch } from "../services/crowd.js";
 
@@ -76,6 +77,7 @@ const SaleTerms = z.object({
   offerId: Uuid.optional(),
   offerCode: z.string().trim().min(3).max(20).optional(),
   dueOn: DateStr.optional(),
+  redeemPoints: z.number().int().min(1).max(1_000_000).optional().describe("Reward points the member spends on this plan"),
 });
 
 const CheckInOut = z.object({
@@ -265,6 +267,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string; sto
           phone: Phone.nullable().default(null),
           homeBranchId: Uuid.nullable().default(null),
           notes: z.string().max(1000).default(""),
+          referralCode: z.string().trim().toUpperCase().regex(/^[A-Z2-9]{6}$/).optional().describe("The code of the member who brought them"),
           membership: SaleTerms.extend({ planId: Uuid, startsOn: DateStr.optional(), amountPaid: Money, method: PayMethod.default("cash") }).optional(),
         }),
         response: { 201: MemberOut.extend({ paymentId: z.string().nullable() }), ...errorResponses },
@@ -286,6 +289,7 @@ export const gymOpsRoutes: FastifyPluginAsyncZod<{ db: Db; qrSecret: string; sto
           ...detailsToRow(b),
         }).returning("id").executeTakeFirstOrThrow();
         let paymentId: string | null = null;
+        if (b.referralCode) await linkReferral(tx, gymId, m.id, b.referralCode, req.user.id);
         if (b.membership) {
           const r = await createMembership(tx, { gymId, memberId: m.id, ...b.membership, branchId: b.homeBranchId, actorUserId: req.user.id, today: today() });
           paymentId = r.paymentId;

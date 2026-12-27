@@ -148,7 +148,28 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   final _code = TextEditingController();
   String _method = 'cash';
   DateTime? _dueOn;
-  bool _busy = false, _manual = false;
+  bool _busy = false, _manual = false, _usePoints = false;
+  Map<String, dynamic>? _points;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(apiProvider).get('/gyms/${widget.gym.id}/members/${widget.memberId}/points').then((r) {
+      if (mounted) setState(() => _points = r as Map<String, dynamic>);
+    }).catchError((_) {});
+  }
+
+  /// What the member's points take off [total] (as the server caps it), and the points used.
+  (double, int) _pointsOff(double total) {
+    final p = _points;
+    if (!_usePoints || p == null || p['enabled'] != true) return (0, 0);
+    final value = (p['pointValue'] as num).toDouble();
+    final cap = (total * (p['maxRedeemPct'] as num) / 100 / value).floor();
+    final used = (p['balance'] as num).toInt().clamp(0, cap < 0 ? 0 : cap);
+    return ((used * value * 100).round() / 100, used);
+  }
+
+  bool get _canUsePoints => _points?['enabled'] == true && (_points!['balance'] as num) >= (_points!['minRedeem'] as num);
 
   @override
   void dispose() {
@@ -173,13 +194,16 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
   }
 
   void _resetPaid(Plan plan, List<Map<String, dynamic>> offers) {
-    final total = plan.price - _off(plan, offers);
+    final before = plan.price - _off(plan, offers);
+    final total = before - _pointsOff(before).$1;
     _paid.text = total % 1 == 0 ? total.toInt().toString() : total.toStringAsFixed(2);
   }
 
   Future<void> _save(Plan plan, List<Map<String, dynamic>> offers) async {
     final lang = ref.read(langProvider);
-    final total = plan.price - _off(plan, offers);
+    final before = plan.price - _off(plan, offers);
+    final (pointsOff, pointsUsed) = _pointsOff(before);
+    final total = before - pointsOff;
     final paid = _num(_paid.text) ?? 0;
     if (paid > total + 0.001) {
       toast(context, tr(lang, 'المدفوع أكتر من السعر', 'Paid is more than the price'));
@@ -209,6 +233,7 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
         if (_manual && _reason.text.trim().isNotEmpty) 'discountReason': _reason.text.trim(),
         if (!_manual && _offerId != null) 'offerId': _offerId,
         if (paid < total && _dueOn != null) 'dueOn': _iso(_dueOn!),
+        if (pointsUsed > 0) 'redeemPoints': pointsUsed,
       }) as Map;
       ref.invalidate(offersProvider(widget.gym.id));
       ref.invalidate(balancesProvider(widget.gym.id));
@@ -253,7 +278,8 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
           final plan = plans.where((p) => p.id == _planId).firstOrNull;
           final fitting = plan == null ? const <Map<String, dynamic>>[] : offers.where((o) => _fits(o, plan)).toList();
           final off = plan == null ? 0.0 : _off(plan, offers);
-          final total = plan == null ? 0.0 : plan.price - off;
+          final (pointsOff, pointsUsed) = plan == null ? (0.0, 0) : _pointsOff(plan.price - off);
+          final total = plan == null ? 0.0 : plan.price - off - pointsOff;
           final paid = _num(_paid.text) ?? 0;
           final rest = total - paid;
           return ListView(padding: const EdgeInsets.all(16), children: [
@@ -322,11 +348,23 @@ class _SaleScreenState extends ConsumerState<SaleScreen> {
                 const SizedBox(height: 8),
                 TextField(controller: _reason, decoration: InputDecoration(labelText: tr(lang, 'السبب (اختياري)', 'Reason (optional)'), border: const OutlineInputBorder())),
               ],
+              if (_canUsePoints)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _usePoints,
+                  onChanged: (v) => setState(() {
+                    _usePoints = v;
+                    _resetPaid(plan, offers);
+                  }),
+                  title: Text(tr(lang, 'استخدم نقاط العضو (${_points!['balance']} نقطة)', "Use the member's points (${_points!['balance']})")),
+                  subtitle: Text(tr(lang, 'لحد ${_points!['maxRedeemPct']}% من السعر', 'Up to ${_points!['maxRedeemPct']}% of the price')),
+                ),
               SectionTitle(tr(lang, 'الدفع', 'Payment')),
               Panel(
                 child: Column(children: [
                   _row(tr(lang, 'السعر', 'Price'), money(plan.price, cur)),
                   if (off > 0) _row(tr(lang, 'الخصم', 'Discount'), '- ${money(off, cur)}', color: GM.good),
+                  if (pointsOff > 0) _row(tr(lang, 'بالنقاط ($pointsUsed نقطة)', 'Points ($pointsUsed)'), '- ${money(pointsOff, cur)}', color: GM.good),
                   _row(tr(lang, 'المطلوب', 'Total'), money(total, cur), bold: true),
                 ]),
               ),
