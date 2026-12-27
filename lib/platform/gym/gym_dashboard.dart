@@ -15,6 +15,7 @@ import 'classes.dart';
 import 'equipment.dart';
 import 'finance.dart';
 import 'gym_admin.dart';
+import 'rewards.dart';
 import 'sales.dart';
 import 'staff.dart';
 import 'pickup.dart';
@@ -510,6 +511,11 @@ class _Overview extends ConsumerWidget {
                       label: Text(tr(lang, 'استلام طلبات المتجر', 'Shop pickup')),
                     ),
                     TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RewardsSettingsScreen(gym: gym))),
+                      icon: const Icon(Icons.stars_outlined, size: 18),
+                      label: Text(tr(lang, 'النقاط والإحالات', 'Points and referrals')),
+                    ),
+                    TextButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EquipmentScreen(gym: gym))),
                       icon: const Icon(Icons.fitness_center, size: 18),
                       label: Text(tr(lang, 'الأجهزة والصيانة', 'Equipment and service')),
@@ -749,12 +755,13 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
   final _phone = TextEditingController();
   final _emergency = TextEditingController();
   final _nid = TextEditingController();
+  final _referral = TextEditingController();
   String? _gender, _birth;
   bool _busy = false;
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _emergency, _nid]) {
+    for (final c in [_name, _phone, _emergency, _nid, _referral]) {
       c.dispose();
     }
     super.dispose();
@@ -778,6 +785,7 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
         if (nid.isNotEmpty) 'nationalId': nid,
         'gender': ?_gender,
         'birthDate': ?_birth,
+        if (_referral.text.trim().isNotEmpty) 'referralCode': _referral.text.trim().toUpperCase(),
       }) as Map;
       final id = r['id'] as String;
       if (sell && mounted) {
@@ -808,7 +816,17 @@ class _AddMemberScreenState extends ConsumerState<AddMemberScreen> {
           onGender: (v) => setState(() => _gender = v),
           onBirthDate: (v) => setState(() => _birth = v),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _referral,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 6,
+          decoration: InputDecoration(
+            labelText: tr(lang, 'كود الصاحب اللي جابه (اختياري)', "Friend's referral code (optional)"),
+            helperText: tr(lang, 'الاتنين ياخدوا نقاط أول ما يدفع', 'Both get points once they pay'),
+          ),
+        ),
+        const SizedBox(height: 12),
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: _busy ? null : () => _save(sell: true),

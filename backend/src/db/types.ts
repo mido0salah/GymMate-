@@ -578,6 +578,7 @@ export interface GymMembersTable {
   birth_date: string | null;
   emergency_phone: string | null;
   national_id: string | null;
+  referral_code: string | null;
   photo_path: string | null;
   follow_up_on: string | null;
   created_by: string | null;
@@ -605,6 +606,7 @@ export interface MembershipsTable {
   list_price: NumNull;
   discount: ColumnType<string, number | string | undefined, number | string>;
   discount_reason: string | null;
+  points_discount: ColumnType<string, number | string | undefined, number | string>;
   offer_id: string | null;
   balance_due_on: string | null;
   created_at: Timestamp;
@@ -957,6 +959,40 @@ export interface GymEquipmentTable {
   created_by: string | null;
   created_at: Timestamp;
   updated_at: Timestamp;
+}
+export interface GymRewardSettingsTable {
+  gym_id: string;
+  enabled: Generated<boolean>;
+  points_per_visit: Generated<number>;
+  referrer_points: Generated<number>;
+  friend_points: Generated<number>;
+  point_value: ColumnType<string, number | string | undefined, number | string>;
+  max_redeem_pct: Generated<number>;
+  min_redeem: Generated<number>;
+  updated_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface GymReferralsTable {
+  id: Generated<string>;
+  gym_id: string;
+  referrer_member_id: string;
+  friend_member_id: string;
+  status: Generated<"pending" | "rewarded">;
+  created_by: string | null;
+  created_at: Timestamp;
+  rewarded_at: Date | null;
+}
+export interface GymPointsTable {
+  id: Generated<string>;
+  gym_id: string;
+  member_id: string;
+  kind: "visit" | "referral" | "friend_bonus" | "redeem" | "adjust";
+  points: number;
+  ref_key: string | null;
+  note: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
 }
 export interface PaymentEventsTable {
   id: Generated<string>;
@@ -1376,6 +1412,9 @@ export interface DB {
   gym_pickup_points: GymPickupPointsTable;
   gym_coach_partners: GymCoachPartnersTable;
   gym_equipment: GymEquipmentTable;
+  gym_reward_settings: GymRewardSettingsTable;
+  gym_referrals: GymReferralsTable;
+  gym_points: GymPointsTable;
   gym_pt_assessments: GymPtAssessmentsTable;
   shop_order_items: ShopOrderItemsTable;
   ai_requests: AiRequestsTable;

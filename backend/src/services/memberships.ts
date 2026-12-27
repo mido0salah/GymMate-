@@ -1,5 +1,6 @@
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { CheckInResult, DB } from "../db/types.js";
+import { awardVisit, pointsDiscount, rewardReferral, spendPoints } from "./rewards.js";
 import { conflict, notFound } from "../lib/errors.js";
 
 type Tx = Kysely<DB> | Transaction<DB>;
@@ -45,6 +46,8 @@ export interface NewMembership {
   paidOffer?: { id: string; discount: number } | undefined;
   /** Sold on installment: the membership runs now, the rest is due on this date. */
   dueOn?: string | undefined;
+  /** Reward points the member spends on this membership (taken off after any offer or discount). */
+  redeemPoints?: number | undefined;
 }
 
 export interface Offer { id: string; kind: "percent" | "amount"; value: string; plan_ids: string[]; starts_on: string | null; ends_on: string | null; max_uses: number | null; uses: number; status: string }
@@ -117,7 +120,9 @@ export async function createMembership(tx: Transaction<DB>, m: NewMembership) {
     await tx.updateTable("gym_offers").set((eb) => ({ uses: eb("uses", "+", 1) })).where("id", "=", offer.id).execute();
   }
   if (discount > listPrice) throw conflict("The discount is more than the plan price");
-  const price = Math.round((listPrice - discount) * 100) / 100;
+  let price = Math.round((listPrice - discount) * 100) / 100;
+  const points = m.redeemPoints ? await pointsDiscount(tx, m.gymId, m.memberId, m.redeemPoints, price) : null;
+  if (points) price = Math.round((price - points.amount) * 100) / 100;
   if (m.amountPaid > price) throw conflict("Payment is more than the plan price");
   if (m.dueOn && m.amountPaid >= price) throw conflict("Nothing is left to pay, so there's no due date");
   if (m.dueOn && m.dueOn < m.today) throw conflict("The due date has passed");
@@ -134,7 +139,7 @@ export async function createMembership(tx: Transaction<DB>, m: NewMembership) {
     .insertInto("memberships")
     .values({
       gym_id: m.gymId, member_id: m.memberId, plan_id: plan.id, status, starts_on: startsOn, ends_on: endsOn, price, amount_paid: m.amountPaid,
-      list_price: listPrice, discount, discount_reason: m.discountReason || null, offer_id: offerId, balance_due_on: m.dueOn ?? null,
+      list_price: listPrice, discount, discount_reason: m.discountReason || null, offer_id: offerId, points_discount: points?.amount ?? 0, balance_due_on: m.dueOn ?? null,
       visit_limit: plan.visit_limit, max_freeze_days: plan.max_freeze_days, created_by: m.actorUserId, status_reason: status === "active" ? "started" : "created",
     })
     .returningAll()
@@ -145,8 +150,10 @@ export async function createMembership(tx: Transaction<DB>, m: NewMembership) {
       gym_id: m.gymId, branch_id: m.branchId ?? null, membership_id: row.id, member_id: m.memberId, amount: m.amountPaid, method: m.method, received_by: m.actorUserId,
     }).returning("id").executeTakeFirstOrThrow();
     paymentId = p.id;
+    await rewardReferral(tx, m.gymId, m.memberId);
   }
-  return { ...row, paymentId };
+  if (points) await spendPoints(tx, m.gymId, m.memberId, points.points, row.id, m.actorUserId);
+  return { ...row, paymentId, pointsUsed: points?.points ?? 0 };
 }
 
 export interface CheckInInput {
@@ -215,6 +222,7 @@ export async function recordCheckIn(tx: Transaction<DB>, c: CheckInInput) {
     .executeTakeFirstOrThrow();
   if (result === "ok" && membership) {
     await tx.updateTable("memberships").set((eb) => ({ visits_used: eb("visits_used", "+", 1) })).where("id", "=", membership.id).execute();
+    await awardVisit(tx, c.gymId, c.memberId!, c.at ? localDate("Africa/Cairo", c.at) : c.today);
   }
   return {
     id: row.id,

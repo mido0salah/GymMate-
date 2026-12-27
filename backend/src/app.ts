@@ -26,6 +26,7 @@ import { gymReportRoutes, publicReportRoutes } from "./routes/gym-reports.js";
 import { doorRoutes, gymPosRoutes } from "./routes/gym-pos.js";
 import { coachPartnerRoutes } from "./routes/coach-partners.js";
 import { gymEquipmentRoutes } from "./routes/gym-equipment.js";
+import { gymRewardRoutes } from "./routes/gym-rewards.js";
 import { gymPickupRoutes } from "./routes/gym-pickup.js";
 import { gymPtFileRoutes } from "./routes/gym-pt-file.js";
 import { gymBillingRoutes } from "./routes/gym-billing.js";
@@ -252,6 +253,7 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(shopRoutes, payments);
       await v1.register(gymPickupRoutes, { db, pickupGymShare: config.PICKUP_GYM_SHARE, commissionShop: config.COMMISSION_SHOP });
       await v1.register(gymEquipmentRoutes, { db });
+      await v1.register(gymRewardRoutes, { db });
       await v1.register(coachPartnerRoutes, { db, coachGymShare: config.COACH_GYM_SHARE, commissionCoach: config.COMMISSION_COACH });
       await v1.register(communityRoutes, { db });
       await v1.register(challengeRoutes, { db });

@@ -13,6 +13,7 @@ import '../ui.dart';
 import '../payments/payments.dart';
 import 'classes.dart';
 import 'pos.dart';
+import 'rewards.dart';
 
 String membershipStatusName(String s, String lang) => switch (s) {
       'active' => tr(lang, 'ساري', 'Active'),
@@ -161,6 +162,11 @@ class _GymCard extends ConsumerWidget {
             ),
           ]),
           const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MyRewardsScreen(gym: gym))),
+            icon: const Icon(Icons.stars_outlined),
+            label: Text(tr(lang, 'نقاطي وادعي صاحبك', 'My points and invite a friend')),
+          ),
           TextButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OnlinePlansSheet(gymId: gym.gymId, gymName: gym.gymName))),
             icon: const Icon(Icons.payments_outlined),
