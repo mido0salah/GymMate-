@@ -111481,6 +111481,1814 @@
         }
       }
     },
+    "/api/v1/admin/simulation": {
+      "get": {
+        "summary": "Starting values from the last 30 days, the result for them, and saved scenarios",
+        "tags": [
+          "admin"
+        ],
+        "description": "Fees, AI price, support and infrastructure costs start at 0: the platform can't know them. Results are what-ifs, not forecasts.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "defaults": {
+                      "type": "object",
+                      "properties": {
+                        "gyms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "membersPerGym": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "activationRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of gym members who use the app"
+                        },
+                        "saasPricePerGym": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000,
+                          "description": "Monthly GymMate subscription per gym"
+                        },
+                        "premiumConversion": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of active members on Premium"
+                        },
+                        "premiumPrice": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "coachingConversion": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of active members buying online coaching in a month"
+                        },
+                        "avgCoachingValue": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "coachCommission": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "coachGymShare": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Referring gym's share of coaching sales, paid out of GymMate's commission"
+                        },
+                        "coachReferredShare": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of coaching sales that come through a gym"
+                        },
+                        "marketplaceBuyerRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of active members ordering supplements in a month"
+                        },
+                        "avgOrderValue": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "shopCommission": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "pickupShare": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Pickup gym's share of goods, paid out of GymMate's commission"
+                        },
+                        "pickupRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of orders picked up at a gym"
+                        },
+                        "passSubscribers": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "passPrice": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "passVisitsPerSubscriber": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 31
+                        },
+                        "passPayoutPerVisit": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "aiCostPerActiveMember": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000,
+                          "description": "Monthly AI cost per active member"
+                        },
+                        "paymentFeeRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Payment provider fee on online payments"
+                        },
+                        "supportCostPerGym": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "infraCostMonthly": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        }
+                      },
+                      "required": [
+                        "gyms",
+                        "membersPerGym",
+                        "activationRate",
+                        "saasPricePerGym",
+                        "premiumConversion",
+                        "premiumPrice",
+                        "coachingConversion",
+                        "avgCoachingValue",
+                        "coachCommission",
+                        "coachGymShare",
+                        "coachReferredShare",
+                        "marketplaceBuyerRate",
+                        "avgOrderValue",
+                        "shopCommission",
+                        "pickupShare",
+                        "pickupRate",
+                        "passSubscribers",
+                        "passPrice",
+                        "passVisitsPerSubscriber",
+                        "passPayoutPerVisit",
+                        "aiCostPerActiveMember",
+                        "paymentFeeRate",
+                        "supportCostPerGym",
+                        "infraCostMonthly"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "result": {
+                      "type": "object",
+                      "properties": {
+                        "totalMembers": {
+                          "type": "number"
+                        },
+                        "activeMembers": {
+                          "type": "number"
+                        },
+                        "gmv": {
+                          "type": "number"
+                        },
+                        "revenue": {
+                          "type": "number"
+                        },
+                        "revenueBySource": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "gmvBySource": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "costs": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "partners": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          }
+                        },
+                        "grossProfit": {
+                          "type": "number"
+                        },
+                        "grossMarginPct": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "contribution": {
+                          "type": "number"
+                        },
+                        "contributionMarginPct": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "revenuePerActiveMember": {
+                          "type": "number"
+                        },
+                        "annualRevenue": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "totalMembers",
+                        "activeMembers",
+                        "gmv",
+                        "revenue",
+                        "revenueBySource",
+                        "gmvBySource",
+                        "costs",
+                        "partners",
+                        "grossProfit",
+                        "grossMarginPct",
+                        "contribution",
+                        "contributionMarginPct",
+                        "revenuePerActiveMember",
+                        "annualRevenue"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "last30Days": {
+                      "type": "object",
+                      "additionalProperties": {}
+                    },
+                    "scenarios": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "inputs": {
+                            "type": "object",
+                            "properties": {
+                              "gyms": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              "membersPerGym": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100000
+                              },
+                              "activationRate": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Share of gym members who use the app"
+                              },
+                              "saasPricePerGym": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000,
+                                "description": "Monthly GymMate subscription per gym"
+                              },
+                              "premiumConversion": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Share of active members on Premium"
+                              },
+                              "premiumPrice": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000
+                              },
+                              "coachingConversion": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Share of active members buying online coaching in a month"
+                              },
+                              "avgCoachingValue": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000
+                              },
+                              "coachCommission": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "coachGymShare": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Referring gym's share of coaching sales, paid out of GymMate's commission"
+                              },
+                              "coachReferredShare": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Share of coaching sales that come through a gym"
+                              },
+                              "marketplaceBuyerRate": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Share of active members ordering supplements in a month"
+                              },
+                              "avgOrderValue": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000
+                              },
+                              "shopCommission": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1
+                              },
+                              "pickupShare": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Pickup gym's share of goods, paid out of GymMate's commission"
+                              },
+                              "pickupRate": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Share of orders picked up at a gym"
+                              },
+                              "passSubscribers": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 10000000
+                              },
+                              "passPrice": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000
+                              },
+                              "passVisitsPerSubscriber": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 31
+                              },
+                              "passPayoutPerVisit": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000
+                              },
+                              "aiCostPerActiveMember": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000,
+                                "description": "Monthly AI cost per active member"
+                              },
+                              "paymentFeeRate": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "Payment provider fee on online payments"
+                              },
+                              "supportCostPerGym": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000
+                              },
+                              "infraCostMonthly": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 10000000
+                              }
+                            },
+                            "required": [
+                              "gyms",
+                              "membersPerGym",
+                              "activationRate",
+                              "saasPricePerGym",
+                              "premiumConversion",
+                              "premiumPrice",
+                              "coachingConversion",
+                              "avgCoachingValue",
+                              "coachCommission",
+                              "coachGymShare",
+                              "coachReferredShare",
+                              "marketplaceBuyerRate",
+                              "avgOrderValue",
+                              "shopCommission",
+                              "pickupShare",
+                              "pickupRate",
+                              "passSubscribers",
+                              "passPrice",
+                              "passVisitsPerSubscriber",
+                              "passPayoutPerVisit",
+                              "aiCostPerActiveMember",
+                              "paymentFeeRate",
+                              "supportCostPerGym",
+                              "infraCostMonthly"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "inputs",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "defaults",
+                    "result",
+                    "last30Days",
+                    "scenarios"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/simulation/run": {
+      "post": {
+        "summary": "Monthly results for a set of assumptions",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "gyms": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "membersPerGym": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "activationRate": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of gym members who use the app"
+                  },
+                  "saasPricePerGym": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000,
+                    "description": "Monthly GymMate subscription per gym"
+                  },
+                  "premiumConversion": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of active members on Premium"
+                  },
+                  "premiumPrice": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "coachingConversion": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of active members buying online coaching in a month"
+                  },
+                  "avgCoachingValue": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "coachCommission": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "coachGymShare": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Referring gym's share of coaching sales, paid out of GymMate's commission"
+                  },
+                  "coachReferredShare": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of coaching sales that come through a gym"
+                  },
+                  "marketplaceBuyerRate": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of active members ordering supplements in a month"
+                  },
+                  "avgOrderValue": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "shopCommission": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "pickupShare": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Pickup gym's share of goods, paid out of GymMate's commission"
+                  },
+                  "pickupRate": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of orders picked up at a gym"
+                  },
+                  "passSubscribers": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "passPrice": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "passVisitsPerSubscriber": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 31
+                  },
+                  "passPayoutPerVisit": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "aiCostPerActiveMember": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000,
+                    "description": "Monthly AI cost per active member"
+                  },
+                  "paymentFeeRate": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Payment provider fee on online payments"
+                  },
+                  "supportCostPerGym": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  },
+                  "infraCostMonthly": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000000
+                  }
+                },
+                "required": [
+                  "gyms",
+                  "membersPerGym",
+                  "activationRate",
+                  "saasPricePerGym",
+                  "premiumConversion",
+                  "premiumPrice",
+                  "coachingConversion",
+                  "avgCoachingValue",
+                  "coachCommission",
+                  "coachGymShare",
+                  "coachReferredShare",
+                  "marketplaceBuyerRate",
+                  "avgOrderValue",
+                  "shopCommission",
+                  "pickupShare",
+                  "pickupRate",
+                  "passSubscribers",
+                  "passPrice",
+                  "passVisitsPerSubscriber",
+                  "passPayoutPerVisit",
+                  "aiCostPerActiveMember",
+                  "paymentFeeRate",
+                  "supportCostPerGym",
+                  "infraCostMonthly"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalMembers": {
+                      "type": "number"
+                    },
+                    "activeMembers": {
+                      "type": "number"
+                    },
+                    "gmv": {
+                      "type": "number"
+                    },
+                    "revenue": {
+                      "type": "number"
+                    },
+                    "revenueBySource": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    "gmvBySource": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    "costs": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    "partners": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    "grossProfit": {
+                      "type": "number"
+                    },
+                    "grossMarginPct": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "contribution": {
+                      "type": "number"
+                    },
+                    "contributionMarginPct": {
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "revenuePerActiveMember": {
+                      "type": "number"
+                    },
+                    "annualRevenue": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "totalMembers",
+                    "activeMembers",
+                    "gmv",
+                    "revenue",
+                    "revenueBySource",
+                    "gmvBySource",
+                    "costs",
+                    "partners",
+                    "grossProfit",
+                    "grossMarginPct",
+                    "contribution",
+                    "contributionMarginPct",
+                    "revenuePerActiveMember",
+                    "annualRevenue"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/simulation/scenarios": {
+      "post": {
+        "summary": "Save a scenario",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 80
+                  },
+                  "inputs": {
+                    "type": "object",
+                    "properties": {
+                      "gyms": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "membersPerGym": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "activationRate": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Share of gym members who use the app"
+                      },
+                      "saasPricePerGym": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000,
+                        "description": "Monthly GymMate subscription per gym"
+                      },
+                      "premiumConversion": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Share of active members on Premium"
+                      },
+                      "premiumPrice": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      },
+                      "coachingConversion": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Share of active members buying online coaching in a month"
+                      },
+                      "avgCoachingValue": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      },
+                      "coachCommission": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "coachGymShare": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Referring gym's share of coaching sales, paid out of GymMate's commission"
+                      },
+                      "coachReferredShare": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Share of coaching sales that come through a gym"
+                      },
+                      "marketplaceBuyerRate": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Share of active members ordering supplements in a month"
+                      },
+                      "avgOrderValue": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      },
+                      "shopCommission": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "pickupShare": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Pickup gym's share of goods, paid out of GymMate's commission"
+                      },
+                      "pickupRate": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Share of orders picked up at a gym"
+                      },
+                      "passSubscribers": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      },
+                      "passPrice": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      },
+                      "passVisitsPerSubscriber": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 31
+                      },
+                      "passPayoutPerVisit": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      },
+                      "aiCostPerActiveMember": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000,
+                        "description": "Monthly AI cost per active member"
+                      },
+                      "paymentFeeRate": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1,
+                        "description": "Payment provider fee on online payments"
+                      },
+                      "supportCostPerGym": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      },
+                      "infraCostMonthly": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10000000
+                      }
+                    },
+                    "required": [
+                      "gyms",
+                      "membersPerGym",
+                      "activationRate",
+                      "saasPricePerGym",
+                      "premiumConversion",
+                      "premiumPrice",
+                      "coachingConversion",
+                      "avgCoachingValue",
+                      "coachCommission",
+                      "coachGymShare",
+                      "coachReferredShare",
+                      "marketplaceBuyerRate",
+                      "avgOrderValue",
+                      "shopCommission",
+                      "pickupShare",
+                      "pickupRate",
+                      "passSubscribers",
+                      "passPrice",
+                      "passVisitsPerSubscriber",
+                      "passPayoutPerVisit",
+                      "aiCostPerActiveMember",
+                      "paymentFeeRate",
+                      "supportCostPerGym",
+                      "infraCostMonthly"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "inputs"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "inputs": {
+                      "type": "object",
+                      "properties": {
+                        "gyms": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "membersPerGym": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "activationRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of gym members who use the app"
+                        },
+                        "saasPricePerGym": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000,
+                          "description": "Monthly GymMate subscription per gym"
+                        },
+                        "premiumConversion": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of active members on Premium"
+                        },
+                        "premiumPrice": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "coachingConversion": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of active members buying online coaching in a month"
+                        },
+                        "avgCoachingValue": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "coachCommission": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "coachGymShare": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Referring gym's share of coaching sales, paid out of GymMate's commission"
+                        },
+                        "coachReferredShare": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of coaching sales that come through a gym"
+                        },
+                        "marketplaceBuyerRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of active members ordering supplements in a month"
+                        },
+                        "avgOrderValue": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "shopCommission": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "pickupShare": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Pickup gym's share of goods, paid out of GymMate's commission"
+                        },
+                        "pickupRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Share of orders picked up at a gym"
+                        },
+                        "passSubscribers": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "passPrice": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "passVisitsPerSubscriber": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 31
+                        },
+                        "passPayoutPerVisit": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "aiCostPerActiveMember": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000,
+                          "description": "Monthly AI cost per active member"
+                        },
+                        "paymentFeeRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1,
+                          "description": "Payment provider fee on online payments"
+                        },
+                        "supportCostPerGym": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        "infraCostMonthly": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        }
+                      },
+                      "required": [
+                        "gyms",
+                        "membersPerGym",
+                        "activationRate",
+                        "saasPricePerGym",
+                        "premiumConversion",
+                        "premiumPrice",
+                        "coachingConversion",
+                        "avgCoachingValue",
+                        "coachCommission",
+                        "coachGymShare",
+                        "coachReferredShare",
+                        "marketplaceBuyerRate",
+                        "avgOrderValue",
+                        "shopCommission",
+                        "pickupShare",
+                        "pickupRate",
+                        "passSubscribers",
+                        "passPrice",
+                        "passVisitsPerSubscriber",
+                        "passPayoutPerVisit",
+                        "aiCostPerActiveMember",
+                        "paymentFeeRate",
+                        "supportCostPerGym",
+                        "infraCostMonthly"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "inputs",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/simulation/scenarios/{id}": {
+      "delete": {
+        "summary": "Delete a saved scenario",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "nullable": true,
+                  "enum": [
+                    null
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/discover/gyms": {
       "get": {
         "summary": "Gyms near you",
