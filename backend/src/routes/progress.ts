@@ -194,6 +194,60 @@ export const progressRoutes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { d
     },
   );
 
+  app.post(
+    "/measurements/import",
+    {
+      schema: {
+        tags: ["progress"],
+        summary: "Bring in weight and body fat from Health Connect or Apple Health",
+        description: "Only fills days and values that are empty: anything the member or their coach typed is never overwritten. One value per day; the latest reading of the day should be sent.",
+        body: z.object({
+          source: z.enum(["health_connect", "apple_health"]),
+          items: z.array(z.object({
+            date: DateStr,
+            weightKg: z.number().min(25).max(350).nullable().default(null),
+            bodyFatPct: z.number().min(2).max(70).nullable().default(null),
+          }).refine((i) => i.weightKg !== null || i.bodyFatPct !== null, { message: "Give a weight or a body fat" })).min(1).max(400),
+        }),
+        response: { 200: z.object({ added: z.number(), filled: z.number(), skipped: z.number() }), ...errorResponses },
+      },
+    },
+    async (req) => {
+      const latest = new Map<string, { weightKg: number | null; bodyFatPct: number | null }>();
+      for (const i of req.body.items) {
+        const d = new Date(`${i.date}T00:00:00Z`);
+        if (Number.isNaN(d.getTime()) || d.getTime() > Date.now() + 86_400_000) throw badRequest(`Invalid or future date: ${i.date}`);
+        const prev = latest.get(i.date);
+        latest.set(i.date, { weightKg: i.weightKg ?? prev?.weightKg ?? null, bodyFatPct: i.bodyFatPct ?? prev?.bodyFatPct ?? null });
+      }
+      const uid = req.subject.userId;
+      const note = req.body.source === "health_connect" ? "Health Connect" : "Apple Health";
+      return db.transaction().execute(async (tx) => {
+        const existing = new Map(
+          (await tx.selectFrom("measurements").select(["measured_on", "weight_kg", "body_fat_pct"]).where("user_id", "=", uid).where("measured_on", "in", [...latest.keys()]).forUpdate().execute())
+            .map((r) => [String(r.measured_on), r]),
+        );
+        let added = 0, filled = 0, skipped = 0;
+        for (const [date, v] of latest) {
+          const e = existing.get(date);
+          if (!e) {
+            await tx.insertInto("measurements").values({ user_id: uid, measured_on: date, weight_kg: v.weightKg, body_fat_pct: v.bodyFatPct, notes: note }).execute();
+            added++;
+            continue;
+          }
+          const set: { weight_kg?: number; body_fat_pct?: number } = {};
+          if (e.weight_kg === null && v.weightKg !== null) set.weight_kg = v.weightKg;
+          if (e.body_fat_pct === null && v.bodyFatPct !== null) set.body_fat_pct = v.bodyFatPct;
+          if (Object.keys(set).length) {
+            await tx.updateTable("measurements").set(set).where("user_id", "=", uid).where("measured_on", "=", date).execute();
+            filled++;
+          } else skipped++;
+        }
+        return { added, filled, skipped };
+      });
+    },
+  );
+
   app.delete(
     "/measurements/:date",
     { schema: { tags: ["progress"], params: z.object({ date: DateStr }), response: { 204: z.null(), ...errorResponses } } },
