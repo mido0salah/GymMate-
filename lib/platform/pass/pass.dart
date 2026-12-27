@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../corporate/corporate.dart' show CorporateInvitations, myCorporateProvider;
 import '../gym/my_gym_screen.dart' show ScanBranchScreen;
 import '../payments/payments.dart' show buy, egp;
 import '../state.dart';
@@ -37,8 +38,12 @@ class PassScreen extends ConsumerWidget {
           final gyms = _list(p['gyms']);
           final visits = _list(p['visits']);
           return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(passProvider),
+            onRefresh: () async {
+              ref.invalidate(passProvider);
+              ref.invalidate(myCorporateProvider);
+            },
             child: ListView(padding: const EdgeInsets.all(16), children: [
+              CorporateInvitations(onChanged: () => ref.invalidate(passProvider)),
               Card(
                 color: theme.colorScheme.primaryContainer,
                 child: Padding(
@@ -48,7 +53,8 @@ class PassScreen extends ConsumerWidget {
                     Text('$credits', style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w700)),
                     for (final s in passes)
                       Text(tr(lang, '${s['nameAr']}: ${s['creditsTotal'] - s['creditsUsed']} من ${s['creditsTotal']} لحد ${s['endsOn']}',
-                          '${s['nameEn']}: ${s['creditsTotal'] - s['creditsUsed']} of ${s['creditsTotal']} until ${s['endsOn']}')),
+                          '${s['nameEn']}: ${s['creditsTotal'] - s['creditsUsed']} of ${s['creditsTotal']} until ${s['endsOn']}') +
+                          (s['companyName'] == null ? '' : tr(lang, ' · على حساب ${s['companyName']}', ' · paid by ${s['companyName']}'))),
                     if (passes.isEmpty) Text(tr(lang, 'اشترك مرة واحدة واتمرن في أي جيم شريك.', 'One pass, train at any partner gym.')),
                     const SizedBox(height: 12),
                     FilledButton.icon(

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../corporate/corporate.dart' show AdminCompanies;
 import '../payments/payments.dart' show egp, urlOpenerProvider;
 import '../state.dart';
 import '../ui.dart';
@@ -33,6 +34,7 @@ final _sections = [
   _Section(Icons.payments_outlined, 'التحويلات', 'Payouts', () => const _Payouts()),
   _Section(Icons.receipt_long_outlined, 'الطلبات', 'Orders', () => const _Orders()),
   _Section(Icons.confirmation_number_outlined, 'الباس', 'Pass', () => const _Pass()),
+  _Section(Icons.apartment_outlined, 'الشركات', 'Companies', () => const AdminCompanies()),
   _Section(Icons.people_outline, 'المستخدمين', 'Users', () => const _Users()),
   _Section(Icons.toggle_on_outlined, 'المميزات', 'Features', () => const _Flags()),
 ];
