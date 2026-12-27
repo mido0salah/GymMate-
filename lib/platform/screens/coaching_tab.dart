@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../coach/coach_brand.dart' show CoachReputation, MyTransformationsSection, myTransformationsProvider, rateCoach, starsRow;
 import '../coach/coach_business.dart' show IntakeFormScreen;
 import '../coach/coach_partners.dart';
+import '../coach/coach_match.dart' show CoachMatchSection, coachMatchProvider;
 import '../state.dart';
 import '../ui.dart';
 import 'chat_screen.dart';
@@ -28,6 +29,7 @@ class _CoachingTabState extends ConsumerState<CoachingTab> {
     ref.invalidate(conversationsProvider);
     ref.invalidate(myTransformationsProvider);
     ref.invalidate(recommendedCoachesProvider);
+    ref.invalidate(coachMatchProvider);
     await ref.read(myCoachesProvider.future);
   }
 
@@ -46,6 +48,7 @@ class _CoachingTabState extends ConsumerState<CoachingTab> {
             builder: (links) => Column(children: [for (final l in links) _LinkCard(link: l)]),
           ),
           const MyTransformationsSection(),
+          const CoachMatchSection(),
           const RecommendedCoachesSection(),
           SectionTitle(tr(lang, 'دوّر على كوتش', 'Find a coach')),
           SingleChildScrollView(

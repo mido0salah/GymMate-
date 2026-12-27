@@ -1532,7 +1532,20 @@ export interface SimulationScenariosTable {
   created_at: Timestamp;
 }
 
+export interface FeaturedCoachesTable {
+  id: Generated<string>;
+  coach_user_id: string;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  amount: ColumnType<string, number | undefined, number>;
+  note: Generated<string>;
+  status: Generated<"active" | "ended">;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface DB {
+  featured_coaches: FeaturedCoachesTable;
   pass_blackouts: PassBlackoutsTable;
   simulation_scenarios: SimulationScenariosTable;
   corporate_accounts: CorporateAccountsTable;

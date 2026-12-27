@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../corporate/corporate.dart' show AdminCompanies;
 import 'simulation.dart' show SimulationScreen;
+import '../coach/coach_match.dart' show AdminFeaturedCoaches;
 import '../payments/payments.dart' show egp, urlOpenerProvider;
 import '../state.dart';
 import '../ui.dart';
@@ -31,6 +32,7 @@ final _sections = [
   _Section(Icons.store_mall_directory_outlined, 'الجيمات', 'Gyms', () => const _Gyms()),
   _Section(Icons.workspace_premium_outlined, 'اشتراكات الجيمات', 'Gym billing', () => const _Billing()),
   _Section(Icons.verified_outlined, 'الكوتشات', 'Coaches', () => const _Certifications()),
+  _Section(Icons.campaign_outlined, 'إعلانات الكوتشات', 'Sponsored', () => const AdminFeaturedCoaches()),
   _Section(Icons.storefront_outlined, 'البايعين', 'Sellers', () => const _Sellers()),
   _Section(Icons.payments_outlined, 'التحويلات', 'Payouts', () => const _Payouts()),
   _Section(Icons.receipt_long_outlined, 'الطلبات', 'Orders', () => const _Orders()),
