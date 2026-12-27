@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../challenges/challenges.dart' show OwnerChallengesScreen;
 import '../payments/payments.dart' show egp;
 import '../state.dart';
 import '../theme.dart' show Pill;
@@ -248,7 +249,17 @@ class CorporateScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                SectionTitle(tr(lang, 'الموظفين', 'Employees')),
+                if (!admin)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.emoji_events_outlined),
+                    title: Text(tr(lang, 'تحديات الشركة', 'Company challenges')),
+                    subtitle: Text(tr(lang, 'نافسوا مع بعض بالزيارات أو التمارين', 'Compete on visits or workouts')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => OwnerChallengesScreen(basePath: '/corporate/$id/challenges', forGym: false, forCompany: true))),
+                  ),
+                ),
+              SectionTitle(tr(lang, 'الموظفين', 'Employees')),
                 if (people.isEmpty) Text(tr(lang, 'لسه مفيش حد.', 'No one yet.')),
                 for (final e in people)
                   Card(

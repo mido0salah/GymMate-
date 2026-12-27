@@ -33,6 +33,7 @@ String metricName(String m, String lang) => switch (m) {
       'workouts' => tr(lang, 'عدد التمارين', 'Workouts'),
       'volume_kg' => tr(lang, 'إجمالي الأوزان (كجم)', 'Total volume (kg)'),
       'minutes' => tr(lang, 'دقايق التمرين', 'Training minutes'),
+      'pass_visits' => tr(lang, 'زيارات GymMate Pass', 'GymMate Pass visits'),
       _ => tr(lang, 'زيارات الجيم', 'Gym visits'),
     };
 
@@ -142,6 +143,9 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                         label: Text(tr(lang, 'اشترك في التحدي', 'Join the challenge')),
                       ),
               ),
+            if (c.ownerKind == 'corporate' && !c.joined)
+              Text(tr(lang, 'لو اشتركت، اسمك ونتيجتك هيظهروا للزمايل اللي اشتركوا ولمسؤولين الشركة. الاشتراك اختياري.',
+                  'If you join, your name and score show to colleagues who joined and to your company\'s managers. Joining is optional.'), style: theme.textTheme.bodySmall),
             SectionTitle(tr(lang, 'الترتيب (${c.participants})', 'Leaderboard (${c.participants})')),
             if (c.top.isEmpty) Text(tr(lang, 'لسه محدش اشترك. كن الأول!', 'Nobody joined yet. Be the first!')),
             for (final r in c.top)
@@ -161,11 +165,11 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
   }
 }
 
-/// The coach's or the gym's challenges. [basePath] is `/coach/challenges` or `/gyms/<id>/challenges`.
+/// The coach's, the gym's or the company's challenges. [basePath] is `/coach/challenges`, `/gyms/<id>/challenges` or `/corporate/<id>/challenges`.
 class OwnerChallengesScreen extends ConsumerWidget {
-  const OwnerChallengesScreen({super.key, required this.basePath, required this.forGym});
+  const OwnerChallengesScreen({super.key, required this.basePath, required this.forGym, this.forCompany = false});
   final String basePath;
-  final bool forGym;
+  final bool forGym, forCompany;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -176,7 +180,7 @@ class OwnerChallengesScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: Text(tr(lang, 'تحدي جديد', 'New challenge')),
         onPressed: () async {
-          final made = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NewChallengeScreen(basePath: basePath, forGym: forGym)));
+          final made = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NewChallengeScreen(basePath: basePath, forGym: forGym, forCompany: forCompany)));
           if (made == true) ref.invalidate(ownedChallengesProvider(basePath));
         },
       ),
@@ -186,7 +190,10 @@ class OwnerChallengesScreen extends ConsumerWidget {
         builder: (list) => list.isEmpty
             ? Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(forGym
+                child: Text(forCompany
+                    ? tr(lang, 'اعمل تحدي للموظفين (مثلاً أكتر زيارات بالباس في الشهر) وهيوصلهم إشعار. الاشتراك اختياري، واللوحة بتوري اللي اشتركوا بس.',
+                        'Start a challenge for employees (e.g. most pass visits this month); they get a notification. Joining is their choice, and the board shows only those who joined.')
+                    : forGym
                     ? tr(lang, 'اعمل تحدي للأعضاء (مثلاً أكتر زيارات في الشهر) وهيوصلهم إشعار. التحديات بتخلي الناس تيجي أكتر وتجدد.',
                         'Start a challenge for members (e.g. most visits this month); they get a notification. Challenges bring people in more often and help renewals.')
                     : tr(lang, 'اعمل تحدي لعملائك (مثلاً أكتر تمارين في الشهر) وهيوصلهم إشعار.', 'Start a challenge for your clients (e.g. most workouts this month); they get a notification.')),
@@ -222,9 +229,9 @@ class OwnerChallengesScreen extends ConsumerWidget {
 }
 
 class NewChallengeScreen extends ConsumerStatefulWidget {
-  const NewChallengeScreen({super.key, required this.basePath, required this.forGym});
+  const NewChallengeScreen({super.key, required this.basePath, required this.forGym, this.forCompany = false});
   final String basePath;
-  final bool forGym;
+  final bool forGym, forCompany;
   @override
   ConsumerState<NewChallengeScreen> createState() => _NewChallengeScreenState();
 }
@@ -234,7 +241,7 @@ class _NewChallengeScreenState extends ConsumerState<NewChallengeScreen> {
   final _desc = TextEditingController();
   final _goal = TextEditingController();
   final _prize = TextEditingController();
-  late String _metric = widget.forGym ? 'check_ins' : 'workouts';
+  late String _metric = widget.forCompany ? 'pass_visits' : widget.forGym ? 'check_ins' : 'workouts';
   DateTime _start = DateTime.now();
   int _days = 30;
   bool _busy = false;
@@ -274,7 +281,7 @@ class _NewChallengeScreenState extends ConsumerState<NewChallengeScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = ref.watch(langProvider);
-    final metrics = ['workouts', 'minutes', 'volume_kg', if (widget.forGym) 'check_ins'];
+    final metrics = ['workouts', 'minutes', 'volume_kg', if (widget.forGym) 'check_ins', if (widget.forCompany) 'pass_visits'];
     return Scaffold(
       appBar: AppBar(title: Text(tr(lang, 'تحدي جديد', 'New challenge'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [

@@ -1396,12 +1396,13 @@ export interface WaterLogsTable {
 
 export interface ChallengesTable {
   id: Generated<string>;
-  owner_kind: "coach" | "gym";
+  owner_kind: "coach" | "gym" | "corporate";
   coach_user_id: string | null;
   gym_id: string | null;
+  corporate_id: ColumnType<string | null, string | null | undefined, string | null>;
   title: string;
   description: Generated<string>;
-  metric: "workouts" | "volume_kg" | "minutes" | "check_ins";
+  metric: "workouts" | "volume_kg" | "minutes" | "check_ins" | "pass_visits";
   goal: ColumnType<string | null, number | null | undefined, number | null>;
   prize: Generated<string>;
   starts_on: DateStr;

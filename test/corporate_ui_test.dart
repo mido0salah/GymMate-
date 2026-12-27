@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymmate/platform/api/api_client.dart';
+import 'package:gymmate/platform/challenges/challenges.dart';
 import 'package:gymmate/platform/corporate/corporate.dart';
 import 'package:gymmate/platform/pass/pass.dart';
 import 'package:gymmate/platform/state.dart';
@@ -177,5 +178,42 @@ void main() {
     expect(find.text('Nile Bank'), findsOneWidget);
     expect(find.text('6 مفعّل من 10 مقعد · عليها 3000 ج.م'), findsOneWidget);
     expect(find.text('متأخرة'), findsOneWidget);
+  });
+  testWidgets('a manager starts a company challenge scored by pass visits', (t) async {
+    t.view.physicalSize = const Size(1080, 4000);
+    addTearDown(t.view.resetPhysicalSize);
+    final writes = await _pump(
+      t,
+      const NewChallengeScreen(basePath: '/corporate/$companyId/challenges', forGym: false, forCompany: true),
+      (path) => {
+        'id': 'ch1',
+        'ownerKind': 'corporate',
+        'ownerName': 'Nile Bank',
+        'coachUserId': null,
+        'gymId': null,
+        'corporateId': companyId,
+        'title': 'Move',
+        'description': '',
+        'metric': 'pass_visits',
+        'goal': null,
+        'prize': '',
+        'startsOn': '2026-12-27',
+        'endsOn': '2027-01-26',
+        'status': 'active',
+        'phase': 'live',
+        'participants': 0,
+        'joined': false,
+        'myScore': null,
+        'myRank': null,
+        'top': [],
+        'reached': 4,
+      },
+    );
+    expect(find.text('زيارات GymMate Pass'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'Move more');
+    await t.tap(find.byIcon(Icons.emoji_events));
+    await t.pumpAndSettle();
+    expect(writes.single, contains('POST /api/v1/corporate/$companyId/challenges'));
+    expect(writes.single, contains('"metric":"pass_visits"'));
   });
 }
