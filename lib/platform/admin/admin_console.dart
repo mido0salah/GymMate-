@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../corporate/corporate.dart' show AdminCompanies;
 import 'simulation.dart' show SimulationScreen;
 import '../coach/coach_match.dart' show AdminFeaturedCoaches;
+import '../gym/reward_flags.dart' show AdminRewardFlags;
 import '../payments/payments.dart' show egp, urlOpenerProvider;
 import '../state.dart';
 import '../ui.dart';
@@ -39,6 +40,7 @@ final _sections = [
   _Section(Icons.confirmation_number_outlined, 'الباس', 'Pass', () => const _Pass()),
   _Section(Icons.apartment_outlined, 'الشركات', 'Companies', () => const AdminCompanies()),
   _Section(Icons.calculate_outlined, 'الحسابات', 'Simulation', () => const SimulationScreen()),
+  _Section(Icons.gpp_maybe_outlined, 'تنبيهات النقاط', 'Reward alerts', () => const AdminRewardFlags()),
   _Section(Icons.people_outline, 'المستخدمين', 'Users', () => const _Users()),
   _Section(Icons.toggle_on_outlined, 'المميزات', 'Features', () => const _Flags()),
 ];
