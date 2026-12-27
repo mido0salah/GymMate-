@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../corporate/corporate.dart' show AdminCompanies;
+import 'simulation.dart' show SimulationScreen;
 import '../payments/payments.dart' show egp, urlOpenerProvider;
 import '../state.dart';
 import '../ui.dart';
@@ -35,6 +36,7 @@ final _sections = [
   _Section(Icons.receipt_long_outlined, 'الطلبات', 'Orders', () => const _Orders()),
   _Section(Icons.confirmation_number_outlined, 'الباس', 'Pass', () => const _Pass()),
   _Section(Icons.apartment_outlined, 'الشركات', 'Companies', () => const AdminCompanies()),
+  _Section(Icons.calculate_outlined, 'الحسابات', 'Simulation', () => const SimulationScreen()),
   _Section(Icons.people_outline, 'المستخدمين', 'Users', () => const _Users()),
   _Section(Icons.toggle_on_outlined, 'المميزات', 'Features', () => const _Flags()),
 ];
@@ -77,11 +79,21 @@ class _AdminConsoleState extends ConsumerState<AdminConsole> {
             ),
       body: wide
           ? Row(children: [
-              NavigationRail(
-                selectedIndex: _i,
-                labelType: NavigationRailLabelType.all,
-                onDestinationSelected: (i) => setState(() => _i = i),
-                destinations: [for (final x in _sections) NavigationRailDestination(icon: Icon(x.icon), label: Text(tr(lang, x.ar, x.en)))],
+              // Scrolls when the sections don't fit the window's height.
+              LayoutBuilder(
+                builder: (context, c) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: c.maxHeight),
+                    child: IntrinsicHeight(
+                      child: NavigationRail(
+                        selectedIndex: _i,
+                        labelType: NavigationRailLabelType.all,
+                        onDestinationSelected: (i) => setState(() => _i = i),
+                        destinations: [for (final x in _sections) NavigationRailDestination(icon: Icon(x.icon), label: Text(tr(lang, x.ar, x.en)))],
+                      ),
+                    ),
+                  ),
+                ),
               ),
               const VerticalDivider(width: 1),
               Expanded(child: Align(alignment: Alignment.topCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: body))),

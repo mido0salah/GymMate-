@@ -113,7 +113,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.text('12500 ج.م'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('1200'), 200, scrollable: find.byType(Scrollable).first);
+    await t.scrollUntilVisible(find.text('1200'), 200, scrollable: find.byType(Scrollable).at(1));
     expect(find.text('أرقام المنصة (آخر 30 يوم)'), findsOneWidget);
     expect(find.text('5200'), findsOneWidget);
 
@@ -126,6 +126,10 @@ void main() {
     expect(posts.single, 'POST /api/v1/admin/reports/r1/resolve {"action":"remove"}');
     expect(find.text('مفيش بلاغات مفتوحة 🎉'), findsOneWidget);
 
+    await t.pump(const Duration(seconds: 5)); // let the toast go
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('المميزات').last);
+    await t.pumpAndSettle();
     await t.tap(find.text('المميزات').last);
     await t.pumpAndSettle();
     await t.tap(find.byType(Switch));

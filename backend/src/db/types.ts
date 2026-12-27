@@ -1514,7 +1514,16 @@ export interface CorporateInvoicesTable {
   created_at: Timestamp;
 }
 
+export interface SimulationScenariosTable {
+  id: Generated<string>;
+  name: string;
+  inputs: Json;
+  created_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface DB {
+  simulation_scenarios: SimulationScenariosTable;
   corporate_accounts: CorporateAccountsTable;
   corporate_managers: CorporateManagersTable;
   corporate_contracts: CorporateContractsTable;
