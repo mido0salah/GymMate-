@@ -301,6 +301,7 @@ class CheckInResult {
   String? get gymName => json['gymName'] as String?;
   String? get photoUrl => json['photoUrl'] as String?;
   Map<String, dynamic>? get membership => json['membership'] as Map<String, dynamic>?;
+  int? get creditsLeft => (json['creditsLeft'] as num?)?.toInt();
 }
 
 class AppNotification {
