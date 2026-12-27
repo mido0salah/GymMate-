@@ -1053,12 +1053,13 @@ export interface PassSubscriptionsTable {
   id: Generated<string>;
   user_id: string;
   plan_id: string;
-  order_id: string;
+  order_id: string | null;
+  corporate_contract_id: ColumnType<string | null, string | null | undefined, string | null>;
   starts_on: DateStr;
   ends_on: DateStr;
   credits_total: number;
   credits_used: Generated<number>;
-  status: Generated<"active" | "refunded">;
+  status: Generated<"active" | "refunded" | "revoked">;
   created_at: Timestamp;
 }
 export interface PassVisitsTable {
@@ -1451,7 +1452,73 @@ export interface GymInvoicesTable {
   created_at: Timestamp;
 }
 
+export interface CorporateAccountsTable {
+  id: Generated<string>;
+  name: string;
+  contact_name: Generated<string>;
+  contact_phone: string | null;
+  contact_email: string | null;
+  status: Generated<"active" | "paused" | "ended">;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface CorporateManagersTable {
+  corporate_id: string;
+  user_id: string;
+  added_by: string | null;
+  created_at: Timestamp;
+}
+export interface CorporateContractsTable {
+  id: Generated<string>;
+  corporate_id: string;
+  pass_plan_id: string;
+  seats: number;
+  price_per_seat: ColumnType<string, number, number>;
+  starts_on: DateStr;
+  ends_on: DateStr;
+  status: Generated<"active" | "cancelled">;
+  note: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface CorporateEmployeesTable {
+  id: Generated<string>;
+  corporate_id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  user_id: string | null;
+  status: Generated<"invited" | "active" | "declined" | "removed">;
+  invited_by: string | null;
+  joined_at: Date | null;
+  removed_at: Date | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+export interface CorporateInvoicesTable {
+  id: Generated<string>;
+  contract_id: string;
+  period_start: DateStr;
+  period_end: DateStr;
+  seats: number;
+  amount: ColumnType<string, number, number>;
+  due_on: DateStr;
+  status: Generated<"due" | "paid" | "void">;
+  paid_at: Date | null;
+  method: "cash" | "bank_transfer" | "wallet" | "card" | "instapay" | null;
+  reference: string | null;
+  recorded_by: string | null;
+  created_at: Timestamp;
+}
+
 export interface DB {
+  corporate_accounts: CorporateAccountsTable;
+  corporate_managers: CorporateManagersTable;
+  corporate_contracts: CorporateContractsTable;
+  corporate_employees: CorporateEmployeesTable;
+  corporate_invoices: CorporateInvoicesTable;
   billing_tiers: BillingTiersTable;
   gym_billing: GymBillingTable;
   gym_invoices: GymInvoicesTable;

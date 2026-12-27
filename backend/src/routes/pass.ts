@@ -8,6 +8,7 @@ import { distanceM, parseBranchCode } from "../lib/qr.js";
 import { localDate } from "../services/memberships.js";
 import { notify } from "../services/payments.js";
 import { creditsLeft, recordPassVisit } from "../services/pass.js";
+import { grantCorporateCredits } from "../services/corporate.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
 // GymMate Pass: members buy monthly credits from GymMate and spend them at
@@ -48,7 +49,10 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
             plans: z.array(PlanOut),
             gyms: z.array(z.object({ gymId: z.string(), name: z.string(), city: z.string(), creditsPerVisit: z.number(), branches: z.number(), photoUrl: z.string().nullable() })),
             creditsLeft: z.number(),
-            passes: z.array(z.object({ id: z.string(), nameEn: z.string(), nameAr: z.string(), creditsTotal: z.number(), creditsUsed: z.number(), startsOn: z.string(), endsOn: z.string() })),
+            passes: z.array(z.object({
+              id: z.string(), nameEn: z.string(), nameAr: z.string(), creditsTotal: z.number(), creditsUsed: z.number(), startsOn: z.string(), endsOn: z.string(),
+              companyName: z.string().nullable().describe("Set when the employee's company pays for this pass"),
+            })),
             visits: z.array(VisitOut),
           }),
         },
@@ -56,6 +60,7 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
     },
     async (req) => {
       const today = localDate();
+      await db.transaction().execute((tx) => grantCorporateCredits(tx, req.user.id, today));
       const plans = await db.selectFrom("pass_plans").selectAll().where("status", "=", "active").orderBy("price").execute();
       const gyms = await db.selectFrom("pass_partners as p").innerJoin("gyms as g", "g.id", "p.gym_id")
         .select(["g.id", "g.name", "g.city", "p.credits_per_visit",
@@ -63,7 +68,8 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
           sql<string | null>`(select b.photo_urls[1] from gym_branches b where b.gym_id = g.id and b.status = 'active' and cardinality(b.photo_urls) > 0 order by b.created_at limit 1)`.as("photo")])
         .where("p.status", "=", "active").where("g.status", "=", "active").orderBy("p.credits_per_visit").orderBy("g.name").execute();
       const passes = await db.selectFrom("pass_subscriptions as s").innerJoin("pass_plans as p", "p.id", "s.plan_id")
-        .select(["s.id", "p.name_en", "p.name_ar", "s.credits_total", "s.credits_used", "s.starts_on", "s.ends_on"])
+        .leftJoin("corporate_contracts as cc", "cc.id", "s.corporate_contract_id").leftJoin("corporate_accounts as ca", "ca.id", "cc.corporate_id")
+        .select(["s.id", "p.name_en", "p.name_ar", "s.credits_total", "s.credits_used", "s.starts_on", "s.ends_on", "ca.name as company"])
         .where("s.user_id", "=", req.user.id).where("s.status", "=", "active").where("s.ends_on", ">=", today).orderBy("s.ends_on").execute();
       const visits = await db.selectFrom("pass_visits as v").innerJoin("gyms as g", "g.id", "v.gym_id").innerJoin("gym_branches as b", "b.id", "v.branch_id")
         .select(["v.id", "v.gym_id", "g.name as gym_name", "b.name as branch_name", "v.credits", "v.created_at"])
@@ -72,7 +78,7 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
         plans: plans.map(toPlan),
         gyms: gyms.map((g) => ({ gymId: g.id, name: g.name, city: g.city, creditsPerVisit: g.credits_per_visit!, branches: g.branches, photoUrl: g.photo })),
         creditsLeft: await creditsLeft(db, req.user.id, today),
-        passes: passes.map((p) => ({ id: p.id, nameEn: p.name_en, nameAr: p.name_ar, creditsTotal: p.credits_total, creditsUsed: p.credits_used, startsOn: p.starts_on, endsOn: p.ends_on })),
+        passes: passes.map((p) => ({ id: p.id, nameEn: p.name_en, nameAr: p.name_ar, creditsTotal: p.credits_total, creditsUsed: p.credits_used, startsOn: p.starts_on, endsOn: p.ends_on, companyName: p.company })),
         visits: visits.map((v) => ({ id: v.id, gymId: v.gym_id, gymName: v.gym_name, branchName: v.branch_name, credits: v.credits, payout: 0, at: v.created_at, memberName: null })),
       };
     },
@@ -122,10 +128,14 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
           return { ...base, id: null, at: new Date(), result: "too_far" as const, creditsLeft: await creditsLeft(db, req.user.id, localDate()) };
         }
       }
-      const r = await db.transaction().execute((tx) => recordPassVisit(tx, {
-        userId: req.user.id, gymId: branch.gym_id, branchId: branch.id, creditsPerVisit: branch.credits_per_visit!, payoutPerVisit: Number(branch.payout_per_visit),
-        holdDays, device, today: localDate(),
-      }));
+      const today = localDate();
+      const r = await db.transaction().execute(async (tx) => {
+        await grantCorporateCredits(tx, req.user.id, today);
+        return recordPassVisit(tx, {
+          userId: req.user.id, gymId: branch.gym_id, branchId: branch.id, creditsPerVisit: branch.credits_per_visit!, payoutPerVisit: Number(branch.payout_per_visit),
+          holdDays, device, today,
+        });
+      });
       return { ...base, id: r.visitId, at: r.at, result: r.result, credits: r.credits, creditsLeft: r.creditsLeft };
     },
   );

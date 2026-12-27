@@ -9,6 +9,7 @@ import '../ui.dart';
 import 'profile_setup_screen.dart';
 import 'privacy_screen.dart';
 import '../admin/admin_console.dart';
+import '../corporate/corporate.dart' show CorporateManagerLinks;
 import '../pass/pass.dart';
 import '../payments/payments.dart';
 import '../premium/premium.dart';
@@ -93,6 +94,7 @@ class ProfileTab extends ConsumerWidget {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PassScreen())),
         ),
       ),
+      const CorporateManagerLinks(),
       Card(
         child: ListTile(
           leading: const Icon(Icons.receipt_long),

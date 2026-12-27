@@ -158,6 +158,7 @@ export async function exportData(db: Kysely<DB>, userId: string) {
     shopOrders: await q("shop_orders", "user_id"),
     passSubscriptions: await q("pass_subscriptions", "user_id"),
     passVisits: await q("pass_visits", "user_id"),
+    corporateEmployees: await q("corporate_employees", "user_id"),
     posts: await q("posts", "author_user_id"),
     comments: await q("post_comments", "author_user_id"),
     following: (await db.selectFrom("follows").select("followee_id").where("follower_id", "=", userId).execute()).map((f) => f.followee_id),
