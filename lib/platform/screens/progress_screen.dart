@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../health/health_sync.dart' show HealthConnectCard;
 import '../state.dart';
 import 'report_screen.dart';
 import '../ui.dart';
@@ -133,6 +134,7 @@ class ProgressScreen extends ConsumerWidget {
             },
           ),
           MuscleMapCard(clientId: clientId),
+          if (clientId == null) const HealthConnectCard(),
           SectionTitle(
             tr(lang, 'الوزن', 'Body weight'),
             trailing: clientId == null ? TextButton.icon(onPressed: () => _addWeight(context, ref), icon: const Icon(Icons.add), label: Text(tr(lang, 'سجّل', 'Add'))) : null,

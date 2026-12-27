@@ -21,7 +21,7 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "com.gymmate.gymmate"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // Health Connect client (package:health 14) needs API 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -33,7 +33,7 @@ android {
         applicationId = "com.gymmate.gymmate"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = 23 // ML Kit pose detection
+        minSdk = 26 // Health Connect (ML Kit pose detection needs 23)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
