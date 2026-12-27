@@ -20,7 +20,7 @@ final urlOpenerProvider = Provider<Future<bool> Function(Uri)>((ref) => (uri) =>
 Future<Order?> buy(BuildContext context, WidgetRef ref, {required String kind, required String itemId, String? code}) async {
   final lang = ref.read(langProvider);
   try {
-    final o = Order(await ref.read(apiProvider).post('/checkout', {'kind': kind, 'itemId': itemId, 'idempotencyKey': newId(), 'code': ?code}) as Map<String, dynamic>);
+    final o = Order(await ref.read(apiProvider).post('/checkout', {'kind': kind, if (itemId.isNotEmpty) 'itemId': itemId, 'idempotencyKey': newId(), 'code': ?code}) as Map<String, dynamic>);
     if (o.checkoutUrl == null) throw StateError(tr(lang, 'صفحة الدفع مش متاحة', 'No payment page'));
     await ref.read(urlOpenerProvider)(Uri.parse(o.checkoutUrl!));
     if (!context.mounted) return null;

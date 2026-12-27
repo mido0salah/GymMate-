@@ -49,6 +49,9 @@ const Env = z
     AI_MODEL: z.string().default("claude-opus-5-5"),
     /** Requests per user, per AI feature, per 24 hours. */
     AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(200).default(10),
+    // GymMate Premium for members, per 30 days in EGP. Unset = not sold.
+    PREMIUM_PRICE: z.coerce.number().min(10).max(10_000).optional(),
+    AI_PREMIUM_DAILY_LIMIT: z.coerce.number().int().min(1).max(500).default(40),
     /** Phones older than this get 426 update_required (they send x-app-version). */
     MIN_APP_VERSION: z.string().regex(/^\d+(\.\d+){0,2}$/).optional(),
     /** Days to keep read notifications and AI request logs before the nightly purge. */

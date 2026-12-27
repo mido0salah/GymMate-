@@ -127,6 +127,7 @@ Upload `build/web` to any static host (Firebase Hosting, Netlify, Cloudflare Pag
 
 - [ ] Legal review of `backend/public/privacy.html` and `backend/public/terms.html` (Egyptian Personal Data Protection Law 151/2020; consumer protection for the shop).
 - [ ] Commission rates confirmed (`COMMISSION_COACH`, `COMMISSION_GYM`, `COMMISSION_SHOP`, `PICKUP_GYM_SHARE`, the pickup gym's part of the shop commission, and `COACH_GYM_SHARE`, the recommending gym's part of the coaching commission).
+- [ ] GymMate Premium price decided and set (`PREMIUM_PRICE`, EGP per 30 days; unset = not sold) with `AI_PREMIUM_DAILY_LIMIT`.
 - [ ] Paymob live mode tested with a real small payment and a refund.
 - [ ] One real gym onboarded end to end: plans, staff, members, check-in at the door.
 - [ ] Two or three real coaches published and verified.

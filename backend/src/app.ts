@@ -242,12 +242,13 @@ export async function buildApp(config: Config, db: Db, opts: { verify?: TokenVer
       await v1.register(gymFinanceRoutes, { db, qrSecret, publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, "") });
       await v1.register(myGymRoutes, { db, qrSecret });
       await v1.register(aiRoutes, {
-        db, dailyLimit: config.AI_DAILY_LIMIT,
+        db, dailyLimit: config.AI_DAILY_LIMIT, premiumDailyLimit: config.AI_PREMIUM_DAILY_LIMIT,
         model: opts.ai !== undefined ? opts.ai : config.ANTHROPIC_API_KEY ? new ClaudeModel(config.ANTHROPIC_API_KEY, config.AI_MODEL) : null,
       });
       const payments = {
         db, provider: opts.payments !== undefined ? opts.payments : paymentProviderFor(config), publicApiUrl: config.PUBLIC_API_URL?.replace(/\/$/, ""),
-        settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, commissionShop: config.COMMISSION_SHOP, pickupGymShare: config.PICKUP_GYM_SHARE, coachGymShare: config.COACH_GYM_SHARE, holdDays: config.PAYOUT_HOLD_DAYS },
+        settings: { commissionCoach: config.COMMISSION_COACH, commissionGym: config.COMMISSION_GYM, commissionShop: config.COMMISSION_SHOP, pickupGymShare: config.PICKUP_GYM_SHARE, coachGymShare: config.COACH_GYM_SHARE, premiumPrice: config.PREMIUM_PRICE, holdDays: config.PAYOUT_HOLD_DAYS },
+        freeAiLimit: config.AI_DAILY_LIMIT, premiumAiLimit: config.AI_PREMIUM_DAILY_LIMIT,
       };
       await v1.register(paymentRoutes, payments);
       await v1.register(shopRoutes, payments);

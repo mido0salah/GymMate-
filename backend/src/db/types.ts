@@ -893,10 +893,10 @@ export type OrderStatus = "pending" | "paid" | "failed" | "expired" | "refunded"
 export interface OrdersTable {
   id: Generated<string>;
   user_id: string;
-  kind: "coach_package" | "gym_plan" | "shop";
+  kind: "coach_package" | "gym_plan" | "shop" | "premium";
   coach_package_id: string | null;
   plan_id: string | null;
-  payee_type: "coach" | "gym" | "seller";
+  payee_type: "coach" | "gym" | "seller" | "platform";
   payee_id: string;
   title: string;
   amount: Money;
@@ -992,6 +992,15 @@ export interface GymPointsTable {
   ref_key: string | null;
   note: Generated<string>;
   created_by: string | null;
+  created_at: Timestamp;
+}
+export interface PremiumPeriodsTable {
+  id: Generated<string>;
+  user_id: string;
+  order_id: string;
+  starts_on: ColumnType<string, string, string>;
+  ends_on: ColumnType<string, string, string>;
+  status: Generated<"active" | "refunded">;
   created_at: Timestamp;
 }
 export interface PaymentEventsTable {
@@ -1415,6 +1424,7 @@ export interface DB {
   gym_reward_settings: GymRewardSettingsTable;
   gym_referrals: GymReferralsTable;
   gym_points: GymPointsTable;
+  premium_periods: PremiumPeriodsTable;
   gym_pt_assessments: GymPtAssessmentsTable;
   shop_order_items: ShopOrderItemsTable;
   ai_requests: AiRequestsTable;

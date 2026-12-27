@@ -10,6 +10,7 @@ import { PageQuery, decodeCursor, page } from "../lib/pagination.js";
 import { visibleExercises } from "./exercises.js";
 import { ProgramOut, loadProgram, strip, writeProgramDays } from "./programs.js";
 import { gymEquipment } from "./gym-equipment.js";
+import { premiumUntil } from "../services/premium.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
 type Feature = "meal_plan" | "program" | "ask" | "food_estimate";
@@ -116,7 +117,9 @@ const ASK_SCHEMA = obj({ answer: str, see_professional: { type: "boolean" } });
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v)));
 
-export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; dailyLimit: number }> = async (app, { db, model, dailyLimit }) => {
+export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; dailyLimit: number; premiumDailyLimit?: number }> = async (app, { db, model, dailyLimit, premiumDailyLimit }) => {
+  /** The member's daily limit per feature: higher with GymMate Premium. */
+  const limitFor = async (userId: string) => (premiumDailyLimit && (await premiumUntil(db, userId)) ? premiumDailyLimit : dailyLimit);
   app.addHook("onRequest", app.authenticate);
 
   const flagOn = async (req: FastifyRequest, key: string) => {
@@ -137,9 +140,10 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
     if (!(await flagOn(req, FLAG[feature]))) throw forbidden("This feature is turned off");
     const used = await db.selectFrom("ai_requests").select((eb) => eb.fn.countAll<string>().as("n")).where("user_id", "=", req.user.id).where("feature", "=", feature)
       .where("status", "in", ["ok", "invalid", "error"]).where("created_at", ">", sql<Date>`now() - interval '24 hours'`).executeTakeFirstOrThrow();
-    if (Number(used.n) >= dailyLimit) {
+    const limit = await limitFor(req.user.id);
+    if (Number(used.n) >= limit) {
       await log(req.user.id, feature, "limited");
-      throw new ApiError(429, "ai_limit", `You've used this ${dailyLimit} times today. Try again tomorrow.`);
+      throw new ApiError(429, "ai_limit", `You've used this ${limit} times today. Try again tomorrow.`);
     }
     const started = Date.now();
     try {
@@ -416,7 +420,7 @@ export const aiRoutes: FastifyPluginAsyncZod<{ db: Db; model: AiModel | null; da
     async (req) => {
       const rows = await db.selectFrom("ai_requests").select(["feature", (eb) => eb.fn.countAll<string>().as("n")]).where("user_id", "=", req.user.id)
         .where("status", "in", ["ok", "invalid", "error"]).where("created_at", ">", sql<Date>`now() - interval '24 hours'`).groupBy("feature").execute();
-      return { limit: dailyLimit, used: Object.fromEntries(rows.map((r) => [r.feature, Number(r.n)])), available: model !== null };
+      return { limit: await limitFor(req.user.id), used: Object.fromEntries(rows.map((r) => [r.feature, Number(r.n)])), available: model !== null };
     },
   );
 };
