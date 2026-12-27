@@ -6,6 +6,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../challenges/challenges.dart';
 import '../api/models.dart';
+import '../coach/coach_partners.dart';
 import '../state.dart';
 import '../ui.dart';
 import '../theme.dart';
@@ -501,6 +502,11 @@ class _Overview extends ConsumerWidget {
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PickupSettingsScreen(gym: gym))),
                       icon: const Icon(Icons.inventory_2_outlined, size: 18),
                       label: Text(tr(lang, 'استلام طلبات المتجر', 'Shop pickup')),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GymCoachPartnersScreen(gym: gym))),
+                      icon: const Icon(Icons.handshake_outlined, size: 18),
+                      label: Text(tr(lang, 'كوتشات أونلاين بنرشّحهم', 'Coaches we recommend')),
                     ),
                     TextButton.icon(
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BrandScreen(gym: gym))),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../coach/coach_brand.dart' show CoachReputation, MyTransformationsSection, myTransformationsProvider, rateCoach, starsRow;
 import '../coach/coach_business.dart' show IntakeFormScreen;
+import '../coach/coach_partners.dart';
 import '../state.dart';
 import '../ui.dart';
 import 'chat_screen.dart';
@@ -19,12 +20,14 @@ class CoachingTab extends ConsumerStatefulWidget {
 
 class _CoachingTabState extends ConsumerState<CoachingTab> {
   String? _specialty;
+  final _compare = <String>[];
 
   Future<void> _refresh() async {
     ref.invalidate(myCoachesProvider);
     ref.invalidate(coachSearchProvider);
     ref.invalidate(conversationsProvider);
     ref.invalidate(myTransformationsProvider);
+    ref.invalidate(recommendedCoachesProvider);
     await ref.read(myCoachesProvider.future);
   }
 
@@ -43,6 +46,7 @@ class _CoachingTabState extends ConsumerState<CoachingTab> {
             builder: (links) => Column(children: [for (final l in links) _LinkCard(link: l)]),
           ),
           const MyTransformationsSection(),
+          const RecommendedCoachesSection(),
           SectionTitle(tr(lang, 'دوّر على كوتش', 'Find a coach')),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -59,6 +63,21 @@ class _CoachingTabState extends ConsumerState<CoachingTab> {
             ]),
           ),
           const SizedBox(height: 8),
+          Text(
+            _compare.length < 2
+                ? tr(lang, 'علّم على 2 لـ 4 كوتشات عشان تقارن بينهم', 'Tick 2 to 4 coaches to compare them')
+                : tr(lang, 'مختار ${_compare.length} كوتشات', '${_compare.length} coaches picked'),
+            style: const TextStyle(fontSize: 13),
+          ),
+          if (_compare.length >= 2)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachCompareScreen(ids: [..._compare]))),
+                icon: const Icon(Icons.compare_arrows),
+                label: Text(tr(lang, 'قارن (${_compare.length})', 'Compare (${_compare.length})')),
+              ),
+            ),
           AsyncView(
             ref.watch(coachSearchProvider(_specialty)),
             onRetry: () => ref.invalidate(coachSearchProvider(_specialty)),
@@ -74,7 +93,16 @@ class _CoachingTabState extends ConsumerState<CoachingTab> {
                             if (c.verified) const Padding(padding: EdgeInsetsDirectional.only(start: 4), child: Icon(Icons.verified, size: 16)),
                           ]),
                           subtitle: Text(c.headline.isNotEmpty ? c.headline : c.specialties.map((s) => specialtyName(s, lang)).join(' · '), maxLines: 2),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: Checkbox(
+                            value: _compare.contains(c.userId),
+                            onChanged: (v) => setState(() {
+                              if (v == true && _compare.length < 4) {
+                                _compare.add(c.userId);
+                              } else {
+                                _compare.remove(c.userId);
+                              }
+                            }),
+                          ),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachDetailScreen(coach: c))),
                         ),
                       ),

@@ -17,6 +17,8 @@ export interface PaymentSettings {
   commissionShop: number;
   /** Pickup gym's share of shop goods, out of commissionShop. */
   pickupGymShare: number;
+  /** A recommending gym's share of coaching sold to its members, out of commissionCoach. */
+  coachGymShare?: number;
   holdDays: number;
 }
 
@@ -82,6 +84,17 @@ export async function coachCodeDiscount(tx: Tx, coachUserId: string, packageId: 
   return { codeId: c.id, code, discount, price: Math.round((price - discount) * 100) / 100 };
 }
 
+/**
+ * The gym that sent this member to this coach: a verified gym the buyer is an
+ * active member of, that recommends the coach. The longest partnership wins.
+ */
+export async function referringGym(tx: Tx, userId: string, coachUserId: string): Promise<string | null> {
+  const r = await tx.selectFrom("gym_coach_partners as cp").innerJoin("gym_members as m", "m.gym_id", "cp.gym_id").innerJoin("gyms as g", "g.id", "cp.gym_id")
+    .select("cp.gym_id").where("cp.coach_user_id", "=", coachUserId).where("cp.status", "=", "active").where("m.user_id", "=", userId).where("m.status", "=", "active")
+    .where("g.status", "=", "active").where("g.verification_status", "=", "verified").orderBy("cp.created_at").orderBy("cp.gym_id").executeTakeFirst();
+  return r?.gym_id ?? null;
+}
+
 /** Looks up what's being bought and checks the buyer may buy it. */
 export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: PaymentSettings) {
   if (item.kind === "coach_package") {
@@ -95,9 +108,11 @@ export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: P
     if (p.coach_user_id === userId) throw badRequest("You can't buy your own package");
     const list = Number(p.price);
     const d = item.code ? await coachCodeDiscount(tx, p.coach_user_id, p.id, list, item.code) : null;
+    const partner = await referringGym(tx, userId, p.coach_user_id);
     return {
       payeeType: "coach" as const, payeeId: p.coach_user_id, title: `${p.title_en} · ${p.display_name}${d ? ` · ${d.code}` : ""}`, amount: d ? d.price : list, rate: s.commissionCoach,
       packageId: p.id, planId: null, listAmount: d ? list : null, discountCodeId: d?.codeId ?? null, gymOfferId: null,
+      partnerGymId: partner, partnerRate: partner ? Math.min(s.coachGymShare ?? 0, s.commissionCoach) : 0,
     };
   }
   const plan = await tx
@@ -124,6 +139,7 @@ export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: P
   return {
     payeeType: "gym" as const, payeeId: plan.gym_id, title: `${plan.name_en} · ${plan.gym_name}${best ? ` · ${best.offer.name}` : ""}`, amount, rate: s.commissionGym,
     packageId: null, planId: plan.id, listAmount: best ? list : null, discountCodeId: null, gymOfferId: best?.offer.id ?? null,
+    partnerGymId: null, partnerRate: 0,
   };
 }
 
@@ -144,11 +160,14 @@ export async function startCheckout(
   if (existing) return existing;
   const priced = await priceItem(db, user.id, item, s);
   const split = splitAmount(priced.amount, priced.rate);
+  // The referring gym's share comes out of the platform's commission, never the coach's.
+  const partner = Math.min(split.commission, round2(priced.amount * priced.partnerRate));
   const order = await db
     .insertInto("orders")
     .values({
       user_id: user.id, kind: item.kind, coach_package_id: priced.packageId, plan_id: priced.planId, payee_type: priced.payeeType, payee_id: priced.payeeId,
-      title: priced.title.slice(0, 120), amount: priced.amount, commission_rate: priced.rate, commission_amount: split.commission, payee_amount: split.payee,
+      title: priced.title.slice(0, 120), amount: priced.amount, commission_rate: priced.rate, commission_amount: round2(split.commission - partner), payee_amount: split.payee,
+      partner_gym_id: partner > 0 ? priced.partnerGymId : null, partner_amount: partner > 0 ? partner : 0,
       provider: provider.name, idempotency_key: idempotencyKey, list_amount: priced.listAmount, discount_code_id: priced.discountCodeId,
       gym_offer_id: priced.gymOfferId,
     })

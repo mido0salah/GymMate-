@@ -41,6 +41,7 @@ const Env = z
     COMMISSION_SHOP: z.coerce.number().min(0).max(0.5).default(0.1),
     /** Pickup gym's share of a shop order's goods, paid out of GymMate's commission (0.04 = 4%, capped at COMMISSION_SHOP). */
     PICKUP_GYM_SHARE: z.coerce.number().min(0).max(0.5).default(0.04),
+    COACH_GYM_SHARE: z.coerce.number().min(0).max(0.5).default(0.05),
     /** Days a sale is held (refund window) before it can be paid out. */
     PAYOUT_HOLD_DAYS: z.coerce.number().int().min(0).max(60).default(7),
     /** Claude API key for AI meal plans, programs and Q&A. Unset: AI features answer 503. */
