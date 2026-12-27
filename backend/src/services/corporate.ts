@@ -64,3 +64,36 @@ export async function seatsTaken(tx: Tx, corporateId: string): Promise<number> {
     .where("corporate_id", "=", corporateId).where("status", "in", ["invited", "active"]).executeTakeFirstOrThrow();
   return r.n;
 }
+
+/**
+ * Reminds company managers and GymMate billing admins before a contract ends,
+ * 30 and 7 days ahead, unless a later contract already follows it.
+ */
+export async function runCorporateJobs(db: Kysely<DB>, today: string): Promise<{ reminded: number }> {
+  const ending = await db.selectFrom("corporate_contracts as c").innerJoin("corporate_accounts as a", "a.id", "c.corporate_id")
+    .select(["c.id", "c.corporate_id", "c.ends_on", "a.name"])
+    .where("c.status", "=", "active").where("a.status", "=", "active")
+    .where("c.ends_on", ">=", today).where("c.ends_on", "<=", addDays(today, 30))
+    .where((eb) => eb.not(eb.exists(eb.selectFrom("corporate_contracts as n").select("n.id").whereRef("n.corporate_id", "=", "c.corporate_id")
+      .where("n.status", "=", "active").whereRef("n.ends_on", ">", "c.ends_on"))))
+    .execute();
+  if (ending.length === 0) return { reminded: 0 };
+  const admins = (await db.selectFrom("user_roles as ur").innerJoin("role_permissions as rp", "rp.role_code", "ur.role_code").innerJoin("users as u", "u.id", "ur.user_id")
+    .select("ur.user_id").distinct().where("rp.permission_code", "=", "platform.billing").where("u.status", "=", "active").execute()).map((r) => r.user_id);
+  let reminded = 0;
+  for (const c of ending) {
+    const days = dayNo(c.ends_on) - dayNo(today);
+    const step = days <= 7 ? 7 : 30;
+    const managers = (await db.selectFrom("corporate_managers").select("user_id").where("corporate_id", "=", c.corporate_id).execute()).map((m) => m.user_id);
+    for (const u of new Set([...managers, ...admins])) {
+      const r = await db.insertInto("notifications").values({
+        user_id: u, type: "corporate.contract_ending",
+        title_en: `${c.name}: the GymMate Pass contract ends ${c.ends_on}`, title_ar: `${c.name}: عقد GymMate Pass بيخلص ${c.ends_on}`,
+        body_en: `${days} days left. Renew so employees keep their credits.`, body_ar: `فاضل ${days} يوم. جدّد عشان الموظفين ميخسروش الكريدت.`,
+        data: JSON.stringify({ corporateId: c.corporate_id, contractId: c.id }), dedupe_key: `corporate-ending:${c.id}:${step}`,
+      }).onConflict((oc) => oc.columns(["user_id", "dedupe_key"]).where("dedupe_key", "is not", null).doNothing()).returning("id").executeTakeFirst();
+      if (r) reminded++;
+    }
+  }
+  return { reminded };
+}
