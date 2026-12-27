@@ -6,6 +6,7 @@ import { ApiError, badRequest, conflict, notFound } from "../lib/errors.js";
 import { joinCode } from "../lib/qr.js";
 import type { PaymentProvider, PaymentResult } from "../payments/provider.js";
 import { activateLink, closeLink } from "./coaching.js";
+import { PLATFORM_PAYEE, PREMIUM_DAYS } from "./premium.js";
 import { addDays, bestOffer, createMembership, localDate, publicOffers, setActor } from "./memberships.js";
 
 type Tx = Kysely<DB> | Transaction<DB>;
@@ -19,6 +20,8 @@ export interface PaymentSettings {
   pickupGymShare: number;
   /** A recommending gym's share of coaching sold to its members, out of commissionCoach. */
   coachGymShare?: number;
+  /** GymMate Premium price per 30 days; unset means it isn't sold. */
+  premiumPrice?: number | undefined;
   holdDays: number;
 }
 
@@ -65,8 +68,9 @@ export async function notify(
 }
 
 export interface CheckoutItem {
-  kind: "coach_package" | "gym_plan";
-  itemId: string;
+  kind: "coach_package" | "gym_plan" | "premium";
+  /** The package or plan (not used for premium). */
+  itemId?: string | undefined;
   /** A coach's discount code (coach packages only). */
   code?: string | undefined;
 }
@@ -97,12 +101,20 @@ export async function referringGym(tx: Tx, userId: string, coachUserId: string):
 
 /** Looks up what's being bought and checks the buyer may buy it. */
 export async function priceItem(tx: Tx, userId: string, item: CheckoutItem, s: PaymentSettings) {
+  if (item.kind === "premium") {
+    if (!s.premiumPrice) throw notFound("Premium");
+    return {
+      payeeType: "platform" as const, payeeId: PLATFORM_PAYEE, title: `GymMate Premium · ${PREMIUM_DAYS} days`, amount: s.premiumPrice, rate: 1,
+      packageId: null, planId: null, listAmount: null, discountCodeId: null, gymOfferId: null, partnerGymId: null, partnerRate: 0,
+    };
+  }
+  if (!item.itemId) throw badRequest("itemId is required");
   if (item.kind === "coach_package") {
     const p = await tx
       .selectFrom("coach_packages as p")
       .innerJoin("coach_profiles as c", "c.user_id", "p.coach_user_id")
       .select(["p.id", "p.coach_user_id", "p.title_en", "p.price", "p.status", "c.status as coach_status", "c.display_name"])
-      .where("p.id", "=", item.itemId)
+      .where("p.id", "=", item.itemId!)
       .executeTakeFirst();
     if (!p || p.status !== "active" || p.coach_status !== "published") throw notFound("Package");
     if (p.coach_user_id === userId) throw badRequest("You can't buy your own package");
@@ -209,6 +221,14 @@ async function post(tx: Tx, e: { account: AccountType; id: string | null; orderI
 
 /** Gives the buyer what they paid for. Returns the membership or subscription id. */
 async function fulfil(tx: Transaction<DB>, order: Order, today: string): Promise<string> {
+  if (order.kind === "premium") {
+    const last = await tx.selectFrom("premium_periods").select("ends_on").where("user_id", "=", order.user_id).where("status", "=", "active")
+      .orderBy("ends_on", "desc").executeTakeFirst();
+    const startsOn = last && last.ends_on >= today ? addDays(last.ends_on, 1) : today;
+    const p = await tx.insertInto("premium_periods").values({ user_id: order.user_id, order_id: order.id, starts_on: startsOn, ends_on: addDays(startsOn, PREMIUM_DAYS - 1) })
+      .returning("id").executeTakeFirstOrThrow();
+    return p.id;
+  }
   if (order.kind === "shop") {
     const so = await tx.selectFrom("shop_orders as s").innerJoin("sellers as v", "v.id", "s.seller_id").select(["s.id", "s.stock_released", "v.owner_user_id"])
       .where("s.order_id", "=", order.id).forUpdate().executeTakeFirstOrThrow();
@@ -366,6 +386,9 @@ async function markRefunded(tx: Transaction<DB>, order: Order, now: Date) {
   if (order.kind === "shop") {
     await releaseStock(tx, order.id);
     await tx.updateTable("shop_orders").set({ status: "refunded" }).where("order_id", "=", order.id).execute();
+  }
+  if (order.fulfilled_ref && order.kind === "premium") {
+    await tx.updateTable("premium_periods").set({ status: "refunded" }).where("id", "=", order.fulfilled_ref).execute();
   }
   if (order.fulfilled_ref && order.kind === "coach_package") {
     const sub = await tx.updateTable("coach_subscriptions").set({ status: "refunded" }).where("id", "=", order.fulfilled_ref).returning("coach_client_id").executeTakeFirst();

@@ -10,6 +10,7 @@ import 'profile_setup_screen.dart';
 import 'privacy_screen.dart';
 import '../admin/admin_console.dart';
 import '../payments/payments.dart';
+import '../premium/premium.dart';
 import '../shop/shop.dart';
 import '../community/community.dart';
 import '../roles/persona.dart';
@@ -31,6 +32,7 @@ class ProfileTab extends ConsumerWidget {
         subtitle: Text(me.email ?? ''),
       ),
       const SizedBox(height: 8),
+      const PremiumCard(),
       Card(
         child: Column(children: [
           ListTile(

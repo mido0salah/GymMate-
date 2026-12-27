@@ -11,6 +11,7 @@ import {
   applyPaymentResult, walletView, refundOrder, requestPayout, reviewPayout, startCheckout, type Order, type PaymentSettings,
 } from "../services/payments.js";
 import { bestOffer, localDate, publicOffers } from "../services/memberships.js";
+import { PREMIUM_DAYS, premiumUntil } from "../services/premium.js";
 import { Uuid, errorResponses, patchOf } from "./schemas.js";
 
 const OrderOut = z.object({
@@ -72,9 +73,11 @@ button{width:100%;padding:16px;font-size:18px;border-radius:12px;border:0;margin
 .note{color:#666;font-size:14px}</style></head><body>${body}</body></html>`;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export const paymentRoutes: FastifyPluginAsyncZod<{ db: Db; provider: PaymentProvider | null; settings: PaymentSettings; publicApiUrl?: string | undefined }> = async (
+export const paymentRoutes: FastifyPluginAsyncZod<{
+  db: Db; provider: PaymentProvider | null; settings: PaymentSettings; publicApiUrl?: string | undefined; freeAiLimit?: number; premiumAiLimit?: number;
+}> = async (
   app,
-  { db, provider, settings, publicApiUrl },
+  { db, provider, settings, publicApiUrl, freeAiLimit = 10, premiumAiLimit = 40 },
 ) => {
   const baseUrl = (req: FastifyRequest) => publicApiUrl ?? `${req.protocol}://${req.headers.host}`;
 
@@ -246,7 +249,7 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
         config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
         schema: {
           tags: ["payments"], summary: "Start paying for a coach package or a gym plan. Open checkoutUrl, then poll GET /me/orders/:id.",
-          body: z.object({ kind: z.enum(["coach_package", "gym_plan"]), itemId: Uuid, idempotencyKey: z.string().min(8).max(80), code: z.string().trim().min(3).max(20).optional() }),
+          body: z.object({ kind: z.enum(["coach_package", "gym_plan", "premium"]), itemId: Uuid.optional().describe("Not used for premium"), idempotencyKey: z.string().min(8).max(80), code: z.string().trim().min(3).max(20).optional() }),
           response: { 200: OrderOut, 201: OrderOut, ...errorResponses, 503: errorResponses[400] },
         },
       },
@@ -255,6 +258,19 @@ const j=await r.json();document.getElementById('st').textContent=j.status;locati
         const o = await startCheckout(db, provider, settings, req.user, { kind: req.body.kind, itemId: req.body.itemId, code: req.body.kind === "coach_package" ? req.body.code : undefined }, req.body.idempotencyKey, baseUrl(req));
         return reply.code(201).send(toOrder(o));
       },
+    );
+    s.get(
+      "/me/premium",
+      {
+        schema: {
+          tags: ["payments"], summary: "GymMate Premium: whether it's sold, its price, and until when I have it",
+          response: { 200: z.object({ available: z.boolean(), price: z.number().nullable(), days: z.number(), activeUntil: z.string().nullable(), aiDailyLimit: z.number(), freeAiDailyLimit: z.number() }), ...errorResponses },
+        },
+      },
+      async (req) => ({
+        available: provider !== null && !!settings.premiumPrice, price: settings.premiumPrice ?? null, days: PREMIUM_DAYS,
+        activeUntil: await premiumUntil(db, req.user.id), aiDailyLimit: premiumAiLimit, freeAiDailyLimit: freeAiLimit,
+      }),
     );
     s.get("/me/orders", { schema: { tags: ["payments"], summary: "My payments", querystring: PageQuery, response: { 200: z.object({ items: z.array(OrderOut), nextCursor: z.string().nullable() }), ...errorResponses } } }, async (req) => {
       const c = decodeCursor(req.query.cursor);
