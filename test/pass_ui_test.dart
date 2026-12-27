@@ -83,4 +83,75 @@ void main() {
     await t.pumpAndSettle();
     expect(writes.last, 'PUT /api/v1/gyms/$gymId/pass {"paused":true}');
   });
+
+  testWidgets('a partner gym sets hours, a daily cap and closed days', (t) async {
+    t.view.physicalSize = const Size(1080, 6000);
+    addTearDown(t.view.resetPhysicalSize);
+    final writes = await _pump(
+      t,
+      const GymPassScreen(gymId: gymId),
+      (path) => {
+        'partner': {
+          'gymId': gymId,
+          'gymName': 'Iron Temple',
+          'city': 'Cairo',
+          'status': 'active',
+          'requestedPayout': 60,
+          'note': '',
+          'creditsPerVisit': 3,
+          'payoutPerVisit': 55,
+          'reviewNote': null,
+          'approvedAt': '2026-12-01T10:00:00Z',
+          'createdAt': '2026-12-01T10:00:00Z',
+          'accessFrom': null,
+          'accessTo': null,
+          'dailyCapacity': null,
+        },
+        'verified': true,
+        'blackouts': [
+          {'date': '2027-01-07', 'reason': 'Christmas'},
+        ],
+        'stats': {'visits30d': 0, 'earned30d': 0, 'visitsToday': 0},
+        'visits': [],
+      },
+    );
+    expect(find.text('2027-01-07 · Christmas'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'من (HH:MM)'), '10:00');
+    await t.enterText(find.widgetWithText(TextField, 'لحد (HH:MM)'), '16:00');
+    await t.enterText(find.widgetWithText(TextField, 'أقصى عدد في اليوم'), '20');
+    await t.tap(find.text('حفظ القواعد'));
+    await t.pumpAndSettle();
+    expect(writes.single, 'PUT /api/v1/gyms/$gymId/pass {"rules":{"accessFrom":"10:00","accessTo":"16:00","dailyCapacity":20}}');
+    await t.tap(find.byTooltip('افتحه'));
+    await t.pumpAndSettle();
+    expect(writes.last, 'DELETE /api/v1/gyms/$gymId/pass/blackouts/2027-01-07 ');
+  });
+
+  testWidgets('members see a gym that is full today', (t) async {
+    await _pump(
+      t,
+      const PassScreen(),
+      (path) => {
+        'plans': [],
+        'gyms': [
+          {
+            'gymId': gymId,
+            'name': 'Iron Temple',
+            'city': 'Cairo',
+            'creditsPerVisit': 3,
+            'branches': 1,
+            'photoUrl': null,
+            'accessFrom': '10:00',
+            'accessTo': '16:00',
+            'closedToday': false,
+            'spotsLeftToday': 0,
+          },
+        ],
+        'creditsLeft': 5,
+        'passes': [],
+        'visits': [],
+      },
+    );
+    expect(find.text('Cairo · 1 فرع · من 10:00 لـ 16:00 · الأماكن خلصت النهارده'), findsOneWidget);
+  });
 }

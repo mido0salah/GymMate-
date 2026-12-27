@@ -1046,8 +1046,18 @@ export interface PassPartnersTable {
   review_note: string | null;
   approved_at: Date | null;
   reviewed_by: string | null;
+  access_from: ColumnType<string | null, string | null | undefined, string | null>;
+  access_to: ColumnType<string | null, string | null | undefined, string | null>;
+  daily_capacity: ColumnType<number | null, number | null | undefined, number | null>;
   created_at: Timestamp;
   updated_at: Timestamp;
+}
+export interface PassBlackoutsTable {
+  gym_id: string;
+  on_date: DateStr;
+  reason: Generated<string>;
+  created_by: string | null;
+  created_at: Timestamp;
 }
 export interface PassSubscriptionsTable {
   id: Generated<string>;
@@ -1523,6 +1533,7 @@ export interface SimulationScenariosTable {
 }
 
 export interface DB {
+  pass_blackouts: PassBlackoutsTable;
   simulation_scenarios: SimulationScenariosTable;
   corporate_accounts: CorporateAccountsTable;
   corporate_managers: CorporateManagersTable;

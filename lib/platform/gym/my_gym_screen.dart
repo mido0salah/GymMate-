@@ -330,6 +330,9 @@ String checkInResultText(String r, String lang) => switch (r) {
       'invalid_code' => tr(lang, 'الكود مش صحيح أو قديم', 'Invalid or old code'),
       'too_far' => tr(lang, 'لازم تكون في الجيم وتسمح بالموقع', 'You need to be at the gym with location on'),
       'no_credits' => tr(lang, 'الكريدت مش كفاية', 'Not enough credits'),
+      'outside_hours' => tr(lang, 'الجيم مش بيستقبل الباس في الوقت ده', "The gym doesn't take pass visits at this hour"),
+      'closed_today' => tr(lang, 'الجيم مقفول للباس النهارده', 'The gym is closed to the pass today'),
+      'full' => tr(lang, 'أماكن الباس النهارده خلصت', "Today's pass spots are taken"),
       'banned' => tr(lang, 'ممنوع من الدخول', 'Entry not allowed'),
       _ => r,
     };
