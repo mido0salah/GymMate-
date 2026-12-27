@@ -95,7 +95,13 @@ class PassScreen extends ConsumerWidget {
                   child: ListTile(
                     leading: const Icon(Icons.fitness_center),
                     title: Text(g['name'] as String),
-                    subtitle: Text(tr(lang, '${g['city']} · ${g['branches']} فرع', '${g['city']} · ${g['branches']} branches')),
+                    subtitle: Text([
+                      tr(lang, '${g['city']} · ${g['branches']} فرع', '${g['city']} · ${g['branches']} branches'),
+                      if (g['accessFrom'] != null) tr(lang, 'من ${g['accessFrom']} لـ ${g['accessTo']}', '${g['accessFrom']}–${g['accessTo']}'),
+                      if (g['closedToday'] == true) tr(lang, 'مقفول النهارده', 'Closed today')
+                      else if (g['spotsLeftToday'] == 0) tr(lang, 'الأماكن خلصت النهارده', 'Full today')
+                      else if (g['spotsLeftToday'] != null) tr(lang, 'فاضل ${g['spotsLeftToday']} مكان النهارده', '${g['spotsLeftToday']} spots left today'),
+                    ].join(' · ')),
                     trailing: Text(tr(lang, '${g['creditsPerVisit']} كريدت', '${g['creditsPerVisit']} credits'), style: theme.textTheme.titleSmall),
                   ),
                 ),
@@ -211,6 +217,7 @@ class GymPassScreen extends ConsumerWidget {
                 ]),
               ),
             ),
+            if (partner != null && (status == 'active' || status == 'paused')) _Rules(gymId: gymId, partner: partner, blackouts: _list(r['blackouts'])),
             Row(children: [
               StatTile(tr(lang, 'زيارات النهارده', 'Visits today'), '${stats['visitsToday']}'),
               StatTile(tr(lang, 'زيارات 30 يوم', 'Visits, 30 days'), '${stats['visits30d']}'),
@@ -229,6 +236,96 @@ class GymPassScreen extends ConsumerWidget {
               ),
           ]);
         },
+      ),
+    );
+  }
+}
+
+/// The gym's own pass rules: hours, a daily cap and closed dates.
+class _Rules extends ConsumerStatefulWidget {
+  const _Rules({required this.gymId, required this.partner, required this.blackouts});
+  final String gymId;
+  final _Json partner;
+  final List<_Json> blackouts;
+  @override
+  ConsumerState<_Rules> createState() => _RulesState();
+}
+
+class _RulesState extends ConsumerState<_Rules> {
+  late final _from = TextEditingController(text: widget.partner['accessFrom'] as String? ?? '');
+  late final _to = TextEditingController(text: widget.partner['accessTo'] as String? ?? '');
+  late final _cap = TextEditingController(text: widget.partner['dailyCapacity']?.toString() ?? '');
+
+  @override
+  void dispose() {
+    for (final c in [_from, _to, _cap]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _call(Future<void> Function() f, String done) async {
+    try {
+      await f();
+      ref.invalidate(gymPassProvider(widget.gymId));
+      if (mounted) toast(context, done);
+    } catch (e) {
+      if (mounted) showError(context, ref, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lang = ref.watch(langProvider);
+    final api = ref.read(apiProvider);
+    String? t(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(tr(lang, 'قواعد الباس', 'Pass rules'), style: Theme.of(context).textTheme.titleMedium),
+          Text(tr(lang, 'حدد الساعات اللي أعضاء الباس يقدروا ييجوا فيها (مثلاً الأوقات الهادية)، وأقصى عدد في اليوم. سيبها فاضية لو مفيش حد.',
+              'Set the hours pass members may come (e.g. quiet hours) and the most a day. Leave empty for no limit.'), style: Theme.of(context).textTheme.bodySmall),
+          Row(children: [
+            Expanded(child: TextField(controller: _from, decoration: InputDecoration(labelText: tr(lang, 'من (HH:MM)', 'From (HH:MM)')))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _to, decoration: InputDecoration(labelText: tr(lang, 'لحد (HH:MM)', 'Until (HH:MM)')))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _cap, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: tr(lang, 'أقصى عدد في اليوم', 'Most a day')))),
+          ]),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () => _call(() => api.put('/gyms/${widget.gymId}/pass', {'rules': {'accessFrom': t(_from), 'accessTo': t(_to), 'dailyCapacity': int.tryParse(_cap.text.trim())}}),
+                tr(lang, 'القواعد اتحفظت', 'Rules saved')),
+            child: Text(tr(lang, 'حفظ القواعد', 'Save rules')),
+          ),
+          const Divider(),
+          Row(children: [
+            Expanded(child: Text(tr(lang, 'أيام مقفولة للباس', 'Days closed to the pass'), style: Theme.of(context).textTheme.titleSmall)),
+            TextButton.icon(
+              icon: const Icon(Icons.event_busy_outlined),
+              label: Text(tr(lang, 'إضافة يوم', 'Add a day')),
+              onPressed: () async {
+                final now = DateTime.now();
+                final d = await showDatePicker(context: context, firstDate: now, lastDate: now.add(const Duration(days: 365)), initialDate: now);
+                if (d == null) return;
+                await _call(() => api.post('/gyms/${widget.gymId}/pass/blackouts', {'date': d.toIso8601String().substring(0, 10)}), tr(lang, 'اليوم اتقفل', 'Day closed'));
+              },
+            ),
+          ]),
+          if (widget.blackouts.isEmpty) Text(tr(lang, 'مفيش.', 'None.')),
+          for (final b in widget.blackouts)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              title: Text('${b['date']}${(b['reason'] as String).isEmpty ? '' : ' · ${b['reason']}'}'),
+              trailing: IconButton(
+                tooltip: tr(lang, 'افتحه', 'Open it'),
+                icon: const Icon(Icons.close),
+                onPressed: () => _call(() => api.delete('/gyms/${widget.gymId}/pass/blackouts/${b['date']}'), tr(lang, 'اليوم اتفتح', 'Day opened')),
+              ),
+            ),
+        ]),
       ),
     );
   }

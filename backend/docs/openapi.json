@@ -105297,6 +105297,21 @@
                           "photoUrl": {
                             "nullable": true,
                             "type": "string"
+                          },
+                          "accessFrom": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "accessTo": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "closedToday": {
+                            "type": "boolean"
+                          },
+                          "spotsLeftToday": {
+                            "nullable": true,
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -105305,7 +105320,11 @@
                           "city",
                           "creditsPerVisit",
                           "branches",
-                          "photoUrl"
+                          "photoUrl",
+                          "accessFrom",
+                          "accessTo",
+                          "closedToday",
+                          "spotsLeftToday"
                         ],
                         "additionalProperties": false
                       }
@@ -105501,7 +105520,10 @@
                         "ok",
                         "duplicate",
                         "no_credits",
-                        "too_far"
+                        "too_far",
+                        "outside_hours",
+                        "closed_today",
+                        "full"
                       ]
                     },
                     "memberId": {
@@ -105784,6 +105806,18 @@
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
+                        },
+                        "accessFrom": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "accessTo": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "dailyCapacity": {
+                          "nullable": true,
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -105797,12 +105831,34 @@
                         "payoutPerVisit",
                         "reviewNote",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "accessFrom",
+                        "accessTo",
+                        "dailyCapacity"
                       ],
                       "additionalProperties": false
                     },
                     "verified": {
                       "type": "boolean"
+                    },
+                    "blackouts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "stats": {
                       "type": "object",
@@ -105873,6 +105929,7 @@
                   "required": [
                     "partner",
                     "verified",
+                    "blackouts",
                     "stats",
                     "visits"
                   ],
@@ -106089,6 +106146,43 @@
                     "required": [
                       "paused"
                     ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "rules": {
+                        "type": "object",
+                        "properties": {
+                          "accessFrom": {
+                            "nullable": true,
+                            "description": "Pass members may scan in from (Cairo time). Null with accessTo for any time.",
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                          },
+                          "accessTo": {
+                            "nullable": true,
+                            "description": "Until; earlier than accessFrom means past midnight",
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                          },
+                          "dailyCapacity": {
+                            "nullable": true,
+                            "description": "Most pass visits a day; null for no limit",
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10000
+                          }
+                        },
+                        "required": [
+                          "accessFrom",
+                          "accessTo",
+                          "dailyCapacity"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "rules"
+                    ]
                   }
                 ]
               }
@@ -106157,6 +106251,18 @@
                         "createdAt": {
                           "type": "string",
                           "format": "date-time"
+                        },
+                        "accessFrom": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "accessTo": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "dailyCapacity": {
+                          "nullable": true,
+                          "type": "number"
                         }
                       },
                       "required": [
@@ -106170,12 +106276,34 @@
                         "payoutPerVisit",
                         "reviewNote",
                         "approvedAt",
-                        "createdAt"
+                        "createdAt",
+                        "accessFrom",
+                        "accessTo",
+                        "dailyCapacity"
                       ],
                       "additionalProperties": false
                     },
                     "verified": {
                       "type": "boolean"
+                    },
+                    "blackouts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "stats": {
                       "type": "object",
@@ -106246,6 +106374,778 @@
                   "required": [
                     "partner",
                     "verified",
+                    "blackouts",
+                    "stats",
+                    "visits"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/pass/blackouts": {
+      "post": {
+        "summary": "Close the gym to pass members on a date (holiday, event)",
+        "tags": [
+          "pass"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "reason": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "date"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "gymId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "partner": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "gymId": {
+                          "type": "string"
+                        },
+                        "gymName": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "requestedPayout": {
+                          "type": "number"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "creditsPerVisit": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "payoutPerVisit": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "reviewNote": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "approvedAt": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "accessFrom": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "accessTo": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "dailyCapacity": {
+                          "nullable": true,
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "gymId",
+                        "gymName",
+                        "city",
+                        "status",
+                        "requestedPayout",
+                        "note",
+                        "creditsPerVisit",
+                        "payoutPerVisit",
+                        "reviewNote",
+                        "approvedAt",
+                        "createdAt",
+                        "accessFrom",
+                        "accessTo",
+                        "dailyCapacity"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "blackouts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "visits30d": {
+                          "type": "number"
+                        },
+                        "earned30d": {
+                          "type": "number"
+                        },
+                        "visitsToday": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "visits30d",
+                        "earned30d",
+                        "visitsToday"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "visits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "gymId": {
+                            "type": "string"
+                          },
+                          "gymName": {
+                            "type": "string"
+                          },
+                          "branchName": {
+                            "type": "string"
+                          },
+                          "credits": {
+                            "type": "number"
+                          },
+                          "payout": {
+                            "type": "number"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "memberName": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "gymId",
+                          "gymName",
+                          "branchName",
+                          "credits",
+                          "payout",
+                          "at",
+                          "memberName"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "partner",
+                    "verified",
+                    "blackouts",
+                    "stats",
+                    "visits"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "details": {}
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gyms/{gymId}/pass/blackouts/{date}": {
+      "delete": {
+        "summary": "Open a closed date again",
+        "tags": [
+          "pass"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "gymId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "in": "path",
+            "name": "date",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "partner": {
+                      "nullable": true,
+                      "type": "object",
+                      "properties": {
+                        "gymId": {
+                          "type": "string"
+                        },
+                        "gymName": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "requestedPayout": {
+                          "type": "number"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "creditsPerVisit": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "payoutPerVisit": {
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "reviewNote": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "approvedAt": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "accessFrom": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "accessTo": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "dailyCapacity": {
+                          "nullable": true,
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "gymId",
+                        "gymName",
+                        "city",
+                        "status",
+                        "requestedPayout",
+                        "note",
+                        "creditsPerVisit",
+                        "payoutPerVisit",
+                        "reviewNote",
+                        "approvedAt",
+                        "createdAt",
+                        "accessFrom",
+                        "accessTo",
+                        "dailyCapacity"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "blackouts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "visits30d": {
+                          "type": "number"
+                        },
+                        "earned30d": {
+                          "type": "number"
+                        },
+                        "visitsToday": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "visits30d",
+                        "earned30d",
+                        "visitsToday"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "visits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "gymId": {
+                            "type": "string"
+                          },
+                          "gymName": {
+                            "type": "string"
+                          },
+                          "branchName": {
+                            "type": "string"
+                          },
+                          "credits": {
+                            "type": "number"
+                          },
+                          "payout": {
+                            "type": "number"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "memberName": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "gymId",
+                          "gymName",
+                          "branchName",
+                          "credits",
+                          "payout",
+                          "at",
+                          "memberName"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "partner",
+                    "verified",
+                    "blackouts",
                     "stats",
                     "visits"
                   ],
@@ -106518,6 +107418,18 @@
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "accessFrom": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "accessTo": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "dailyCapacity": {
+                            "nullable": true,
+                            "type": "number"
                           }
                         },
                         "required": [
@@ -106531,7 +107443,10 @@
                           "payoutPerVisit",
                           "reviewNote",
                           "approvedAt",
-                          "createdAt"
+                          "createdAt",
+                          "accessFrom",
+                          "accessTo",
+                          "dailyCapacity"
                         ],
                         "additionalProperties": false
                       }
@@ -106770,12 +107685,12 @@
                   "durationDays": {
                     "default": 30,
                     "type": "integer",
-                    "minimum": 7,
+                    "minimum": 1,
                     "maximum": 90
                   },
                   "price": {
                     "type": "number",
-                    "minimum": 50,
+                    "minimum": 10,
                     "maximum": 100000,
                     "multipleOf": 0.01
                   }
@@ -107359,6 +108274,18 @@
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "accessFrom": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "accessTo": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "dailyCapacity": {
+                      "nullable": true,
+                      "type": "number"
                     }
                   },
                   "required": [
@@ -107372,7 +108299,10 @@
                     "payoutPerVisit",
                     "reviewNote",
                     "approvedAt",
-                    "createdAt"
+                    "createdAt",
+                    "accessFrom",
+                    "accessTo",
+                    "dailyCapacity"
                   ],
                   "additionalProperties": false
                 }

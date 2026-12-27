@@ -3,11 +3,11 @@ import { sql } from "kysely";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { Db } from "../db/database.js";
 import { audit } from "../lib/audit.js";
-import { conflict, forbidden, notFound } from "../lib/errors.js";
+import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { distanceM, parseBranchCode } from "../lib/qr.js";
 import { localDate } from "../services/memberships.js";
 import { notify } from "../services/payments.js";
-import { creditsLeft, recordPassVisit } from "../services/pass.js";
+import { creditsLeft, passGate, recordPassVisit } from "../services/pass.js";
 import { grantCorporateCredits } from "../services/corporate.js";
 import { Uuid, errorResponses } from "./schemas.js";
 
@@ -22,21 +22,25 @@ const toPlan = (p: PlanRow) => ({ id: p.id, nameEn: p.name_en, nameAr: p.name_ar
 const PartnerOut = z.object({
   gymId: z.string(), gymName: z.string(), city: z.string(), status: z.string(), requestedPayout: z.number(), note: z.string(),
   creditsPerVisit: z.number().nullable(), payoutPerVisit: z.number().nullable(), reviewNote: z.string().nullable(), approvedAt: z.date().nullable(), createdAt: z.date(),
+  accessFrom: z.string().nullable(), accessTo: z.string().nullable(), dailyCapacity: z.number().nullable(),
 });
 type PartnerRow = {
   gym_id: string; name: string; city: string; status: string; requested_payout: string; note: string; credits_per_visit: number | null; payout_per_visit: string | null;
-  review_note: string | null; approved_at: Date | null; created_at: Date;
+  review_note: string | null; approved_at: Date | null; created_at: Date; access_from: string | null; access_to: string | null; daily_capacity: number | null;
 };
+const hhmm = (t: string | null) => (t === null ? null : t.slice(0, 5));
 const toPartner = (p: PartnerRow) => ({
   gymId: p.gym_id, gymName: p.name, city: p.city, status: p.status, requestedPayout: Number(p.requested_payout), note: p.note, creditsPerVisit: p.credits_per_visit,
   payoutPerVisit: p.payout_per_visit === null ? null : Number(p.payout_per_visit), reviewNote: p.review_note, approvedAt: p.approved_at, createdAt: p.created_at,
+  accessFrom: hhmm(p.access_from), accessTo: hhmm(p.access_to), dailyCapacity: p.daily_capacity,
 });
+const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
 const VisitOut = z.object({ id: z.string(), gymId: z.string(), gymName: z.string(), branchName: z.string(), credits: z.number(), payout: z.number(), at: z.date(), memberName: z.string().nullable() });
 
-export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = async (app, { db, holdDays }) => {
+export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number; now?: () => Date }> = async (app, { db, holdDays, now = () => new Date() }) => {
   app.addHook("onRequest", app.authenticate);
   const partnerQuery = () => db.selectFrom("pass_partners as p").innerJoin("gyms as g", "g.id", "p.gym_id")
-    .select(["p.gym_id", "g.name", "g.city", "p.status", "p.requested_payout", "p.note", "p.credits_per_visit", "p.payout_per_visit", "p.review_note", "p.approved_at", "p.created_at"]);
+    .select(["p.gym_id", "g.name", "g.city", "p.status", "p.requested_payout", "p.note", "p.credits_per_visit", "p.payout_per_visit", "p.review_note", "p.approved_at", "p.created_at", "p.access_from", "p.access_to", "p.daily_capacity"]);
 
   // ------------------------------------------------------------- member
   app.get(
@@ -47,7 +51,10 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
         response: {
           200: z.object({
             plans: z.array(PlanOut),
-            gyms: z.array(z.object({ gymId: z.string(), name: z.string(), city: z.string(), creditsPerVisit: z.number(), branches: z.number(), photoUrl: z.string().nullable() })),
+            gyms: z.array(z.object({
+              gymId: z.string(), name: z.string(), city: z.string(), creditsPerVisit: z.number(), branches: z.number(), photoUrl: z.string().nullable(),
+              accessFrom: z.string().nullable(), accessTo: z.string().nullable(), closedToday: z.boolean(), spotsLeftToday: z.number().nullable(),
+            })),
             creditsLeft: z.number(),
             passes: z.array(z.object({
               id: z.string(), nameEn: z.string(), nameAr: z.string(), creditsTotal: z.number(), creditsUsed: z.number(), startsOn: z.string(), endsOn: z.string(),
@@ -63,7 +70,9 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
       await db.transaction().execute((tx) => grantCorporateCredits(tx, req.user.id, today));
       const plans = await db.selectFrom("pass_plans").selectAll().where("status", "=", "active").orderBy("price").execute();
       const gyms = await db.selectFrom("pass_partners as p").innerJoin("gyms as g", "g.id", "p.gym_id")
-        .select(["g.id", "g.name", "g.city", "p.credits_per_visit",
+        .select(["g.id", "g.name", "g.city", "p.credits_per_visit", "p.access_from", "p.access_to", "p.daily_capacity",
+          sql<boolean>`exists (select 1 from pass_blackouts x where x.gym_id = g.id and x.on_date = ${today}::date)`.as("closed"),
+          sql<number>`(select count(*)::int from pass_visits v where v.gym_id = g.id and v.visited_on = ${today}::date)`.as("used"),
           sql<number>`(select count(*)::int from gym_branches b where b.gym_id = g.id and b.status = 'active')`.as("branches"),
           sql<string | null>`(select b.photo_urls[1] from gym_branches b where b.gym_id = g.id and b.status = 'active' and cardinality(b.photo_urls) > 0 order by b.created_at limit 1)`.as("photo")])
         .where("p.status", "=", "active").where("g.status", "=", "active").orderBy("p.credits_per_visit").orderBy("g.name").execute();
@@ -76,7 +85,10 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
         .where("v.user_id", "=", req.user.id).orderBy("v.created_at", "desc").limit(20).execute();
       return {
         plans: plans.map(toPlan),
-        gyms: gyms.map((g) => ({ gymId: g.id, name: g.name, city: g.city, creditsPerVisit: g.credits_per_visit!, branches: g.branches, photoUrl: g.photo })),
+        gyms: gyms.map((g) => ({
+          gymId: g.id, name: g.name, city: g.city, creditsPerVisit: g.credits_per_visit!, branches: g.branches, photoUrl: g.photo,
+          accessFrom: hhmm(g.access_from), accessTo: hhmm(g.access_to), closedToday: g.closed, spotsLeftToday: g.daily_capacity === null ? null : Math.max(0, g.daily_capacity - g.used),
+        })),
         creditsLeft: await creditsLeft(db, req.user.id, today),
         passes: passes.map((p) => ({ id: p.id, nameEn: p.name_en, nameAr: p.name_ar, creditsTotal: p.credits_total, creditsUsed: p.credits_used, startsOn: p.starts_on, endsOn: p.ends_on, companyName: p.company })),
         visits: visits.map((v) => ({ id: v.id, gymId: v.gym_id, gymName: v.gym_name, branchName: v.branch_name, credits: v.credits, payout: 0, at: v.created_at, memberName: null })),
@@ -99,7 +111,7 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
         }),
         response: {
           200: z.object({
-            id: z.string().nullable(), at: z.date(), result: z.enum(["ok", "duplicate", "no_credits", "too_far"]), memberId: z.null(), memberName: z.string().nullable(),
+            id: z.string().nullable(), at: z.date(), result: z.enum(["ok", "duplicate", "no_credits", "too_far", "outside_hours", "closed_today", "full"]), memberId: z.null(), memberName: z.string().nullable(),
             gymName: z.string(), membership: z.null(), credits: z.number(), creditsLeft: z.number(),
           }),
           ...errorResponses,
@@ -112,7 +124,7 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
       const branch = parsed
         ? await db.selectFrom("gym_branches as b").innerJoin("gyms as g", "g.id", "b.gym_id").leftJoin("pass_partners as p", "p.gym_id", "b.gym_id")
             .select(["b.id", "b.gym_id", "b.qr_secret", "b.latitude", "b.longitude", "b.checkin_radius_m", "b.status", "g.name", "g.status as gym_status",
-              "p.status as pass_status", "p.credits_per_visit", "p.payout_per_visit"])
+              "p.status as pass_status", "p.credits_per_visit", "p.payout_per_visit", "p.access_from", "p.access_to", "p.daily_capacity"])
             .where("b.id", "=", parsed.branchId).executeTakeFirst()
         : undefined;
       if (!branch || branch.status !== "active" || branch.qr_secret !== parsed!.secret) throw notFound("Branch code");
@@ -134,6 +146,7 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
         return recordPassVisit(tx, {
           userId: req.user.id, gymId: branch.gym_id, branchId: branch.id, creditsPerVisit: branch.credits_per_visit!, payoutPerVisit: Number(branch.payout_per_visit),
           holdDays, device, today,
+          gate: () => passGate(tx, { gymId: branch.gym_id, accessFrom: branch.access_from, accessTo: branch.access_to, dailyCapacity: branch.daily_capacity }, today, now()),
         });
       });
       return { ...base, id: r.visitId, at: r.at, result: r.result, credits: r.credits, creditsLeft: r.creditsLeft };
@@ -144,6 +157,7 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
   const G = z.object({ gymId: Uuid });
   const GymPassOut = z.object({
     partner: PartnerOut.nullable(), verified: z.boolean(),
+    blackouts: z.array(z.object({ date: z.string(), reason: z.string() })),
     stats: z.object({ visits30d: z.number(), earned30d: z.number(), visitsToday: z.number() }),
     visits: z.array(VisitOut),
   });
@@ -163,8 +177,10 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
       .leftJoin("profiles as pr", "pr.user_id", "v.user_id")
       .select(["v.id", "v.gym_id", "g.name as gym_name", "b.name as branch_name", "v.credits", "v.payout_amount", "v.created_at", "pr.display_name"])
       .where("v.gym_id", "=", gymId).orderBy("v.created_at", "desc").limit(30).execute();
+    const blackouts = await db.selectFrom("pass_blackouts").select(["on_date", "reason"]).where("gym_id", "=", gymId).where("on_date", ">=", today).orderBy("on_date").limit(60).execute();
     return {
       partner: partner ? toPartner(partner) : null, verified: gym.verification_status === "verified",
+      blackouts: blackouts.map((b) => ({ date: b.on_date, reason: b.reason })),
       stats: { visits30d: s.v30, earned30d: withMoney ? Number(s.e30) : 0, visitsToday: s.today },
       visits: visits.map((v) => ({
         id: v.id, gymId: v.gym_id, gymName: v.gym_name, branchName: v.branch_name, credits: v.credits, payout: withMoney ? Number(v.payout_amount) : 0, at: v.created_at,
@@ -188,6 +204,13 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
         body: z.union([
           z.object({ requestedPayout: z.number().min(10).max(5000).multipleOf(0.01), note: z.string().trim().max(500).default("") }),
           z.object({ paused: z.boolean() }),
+          z.object({
+            rules: z.object({
+              accessFrom: Time.nullable().describe("Pass members may scan in from (Cairo time). Null with accessTo for any time."),
+              accessTo: Time.nullable().describe("Until; earlier than accessFrom means past midnight"),
+              dailyCapacity: z.number().int().min(1).max(10_000).nullable().describe("Most pass visits a day; null for no limit"),
+            }).refine((x) => (x.accessFrom === null) === (x.accessTo === null) && (x.accessFrom === null || x.accessFrom !== x.accessTo), { message: "Give both hours, different from each other, or neither" }),
+          }),
         ]),
         response: { 200: GymPassOut, ...errorResponses },
       },
@@ -199,7 +222,13 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
       if (!gym) throw notFound("Gym");
       const cur = await db.selectFrom("pass_partners").selectAll().where("gym_id", "=", gymId).executeTakeFirst();
       const body = req.body;
-      if ("paused" in body) {
+      if ("rules" in body) {
+        if (!cur || !["active", "paused"].includes(cur.status)) throw conflict("GymMate hasn't approved this gym for the pass yet");
+        const x = body.rules;
+        await db.updateTable("pass_partners").set({ access_from: x.accessFrom, access_to: x.accessTo, daily_capacity: x.dailyCapacity }).where("gym_id", "=", gymId).execute();
+        await audit(db, req.auditCtx, { action: "pass.rules", entityType: "pass_partner", entityId: gymId, gymId,
+          before: { accessFrom: hhmm(cur.access_from), accessTo: hhmm(cur.access_to), dailyCapacity: cur.daily_capacity }, after: x });
+      } else if ("paused" in body) {
         if (!cur || !["active", "paused"].includes(cur.status)) throw conflict("GymMate hasn't approved this gym for the pass yet");
         const status = body.paused ? "paused" : "active";
         await db.updateTable("pass_partners").set({ status }).where("gym_id", "=", gymId).execute();
@@ -213,6 +242,35 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
         await audit(db, req.auditCtx, { action: "pass.apply", entityType: "pass_partner", entityId: gymId, gymId, before: cur ?? undefined, after: body });
       }
       return gymView(gymId, true);
+    },
+  );
+
+  const BlackoutIn = z.object({ date: z.string().date(), reason: z.string().trim().max(120).default("") });
+  app.post(
+    "/gyms/:gymId/pass/blackouts",
+    { schema: { tags: ["pass"], summary: "Close the gym to pass members on a date (holiday, event)", params: G, body: BlackoutIn, response: { 200: GymPassOut, ...errorResponses } } },
+    async (req) => {
+      const { gymId } = req.params;
+      req.authz.require("gym.update", gymId);
+      const cur = await db.selectFrom("pass_partners").select("status").where("gym_id", "=", gymId).executeTakeFirst();
+      if (!cur || !["active", "paused"].includes(cur.status)) throw conflict("GymMate hasn't approved this gym for the pass yet");
+      if (req.body.date < localDate()) throw badRequest("That date has passed");
+      await db.insertInto("pass_blackouts").values({ gym_id: gymId, on_date: req.body.date, reason: req.body.reason, created_by: req.user.id })
+        .onConflict((oc) => oc.columns(["gym_id", "on_date"]).doUpdateSet({ reason: req.body.reason })).execute();
+      await audit(db, req.auditCtx, { action: "pass.blackout_add", entityType: "pass_partner", entityId: gymId, gymId, after: req.body });
+      return gymView(gymId, req.authz.can("revenue.read", gymId));
+    },
+  );
+  app.delete(
+    "/gyms/:gymId/pass/blackouts/:date",
+    { schema: { tags: ["pass"], summary: "Open a closed date again", params: G.extend({ date: z.string().date() }), response: { 200: GymPassOut, ...errorResponses } } },
+    async (req) => {
+      const { gymId, date } = req.params;
+      req.authz.require("gym.update", gymId);
+      const d = await db.deleteFrom("pass_blackouts").where("gym_id", "=", gymId).where("on_date", "=", date).executeTakeFirst();
+      if (Number(d.numDeletedRows) === 0) throw notFound("Closed date");
+      await audit(db, req.auditCtx, { action: "pass.blackout_remove", entityType: "pass_partner", entityId: gymId, gymId, before: { date } });
+      return gymView(gymId, req.authz.can("revenue.read", gymId));
     },
   );
 
@@ -254,7 +312,7 @@ export const passRoutes: FastifyPluginAsyncZod<{ db: Db; holdDays: number }> = a
 
   const PlanIn = z.object({
     nameEn: z.string().trim().min(2).max(60), nameAr: z.string().trim().min(2).max(60),
-    credits: z.number().int().min(1).max(500), durationDays: z.number().int().min(7).max(90).default(30), price: z.number().min(50).max(100_000).multipleOf(0.01),
+    credits: z.number().int().min(1).max(500), durationDays: z.number().int().min(1).max(90).default(30), price: z.number().min(10).max(100_000).multipleOf(0.01),
   });
   app.post("/admin/pass/plans", { schema: { tags: ["admin"], summary: "Add a pass plan", body: PlanIn, response: { 201: PlanOut, ...errorResponses } } }, async (req, reply) => {
     adminOnly((p) => req.authz.canPlatform(p));

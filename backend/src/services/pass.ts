@@ -23,9 +23,38 @@ export async function creditsLeft(tx: Tx, userId: string, today: string): Promis
   return Number(r.left);
 }
 
+export type GateResult = "outside_hours" | "closed_today" | "full";
 export type VisitResult =
   | { result: "ok" | "duplicate"; visitId: string; at: Date; credits: number; creditsLeft: number }
-  | { result: "no_credits"; visitId: null; at: Date; credits: number; creditsLeft: number };
+  | { result: "no_credits" | GateResult; visitId: null; at: Date; credits: number; creditsLeft: number };
+
+/** Cairo wall-clock time as HH:MM. */
+export function cairoTime(at: Date): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+}
+
+/** Is HH:MM inside [from, to)? A window with from later than to runs past midnight. */
+export function withinHours(t: string, from: string, to: string): boolean {
+  return from < to ? t >= from && t < to : t >= from || t < to;
+}
+
+/**
+ * The gym's own pass rules: hours, closed dates and a daily cap. Takes a
+ * per-gym lock so two scans can't both take the last spot.
+ */
+export async function passGate(
+  tx: Transaction<DB>, g: { gymId: string; accessFrom: string | null; accessTo: string | null; dailyCapacity: number | null }, today: string, at: Date,
+): Promise<GateResult | null> {
+  if (g.accessFrom && g.accessTo && !withinHours(cairoTime(at), g.accessFrom.slice(0, 5), g.accessTo.slice(0, 5))) return "outside_hours";
+  const closed = await tx.selectFrom("pass_blackouts").select("on_date").where("gym_id", "=", g.gymId).where("on_date", "=", today).executeTakeFirst();
+  if (closed) return "closed_today";
+  if (g.dailyCapacity !== null) {
+    await sql`select pg_advisory_xact_lock(hashtext(${`pass-gym:${g.gymId}`}))`.execute(tx);
+    const n = await tx.selectFrom("pass_visits").select(sql<number>`count(*)::int`.as("n")).where("gym_id", "=", g.gymId).where("visited_on", "=", today).executeTakeFirstOrThrow();
+    if (n.n >= g.dailyCapacity) return "full";
+  }
+  return null;
+}
 
 /**
  * Spends credits for a visit and pays the gym. One visit per member, gym and
@@ -33,7 +62,11 @@ export type VisitResult =
  */
 export async function recordPassVisit(
   tx: Transaction<DB>,
-  v: { userId: string; gymId: string; branchId: string; creditsPerVisit: number; payoutPerVisit: number; holdDays: number; device: Record<string, unknown>; today: string; now?: Date },
+  v: {
+    userId: string; gymId: string; branchId: string; creditsPerVisit: number; payoutPerVisit: number; holdDays: number; device: Record<string, unknown>; today: string; now?: Date;
+    /** The gym's rules, checked after a same-day rescan (which stays free) and before spending credits. */
+    gate?: () => Promise<GateResult | null>;
+  },
 ): Promise<VisitResult> {
   const now = v.now ?? new Date();
   // Serialize a member's visits so two scans can't spend the same credits.
@@ -41,6 +74,8 @@ export async function recordPassVisit(
   const same = await tx.selectFrom("pass_visits").select(["id", "created_at", "credits"])
     .where("user_id", "=", v.userId).where("gym_id", "=", v.gymId).where("visited_on", "=", v.today).executeTakeFirst();
   if (same) return { result: "duplicate", visitId: same.id, at: same.created_at, credits: same.credits, creditsLeft: await creditsLeft(tx, v.userId, v.today) };
+  const blocked = v.gate ? await v.gate() : null;
+  if (blocked) return { result: blocked, visitId: null, at: now, credits: v.creditsPerVisit, creditsLeft: await creditsLeft(tx, v.userId, v.today) };
 
   const sub = await tx.selectFrom("pass_subscriptions").select(["id"])
     .where("user_id", "=", v.userId).where("status", "=", "active").where("starts_on", "<=", v.today).where("ends_on", ">=", v.today)
